@@ -13,3 +13,47 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+model Hospital {
+  id        String   @id @default(uuid()) @db.Uuid
+  name      String
+  address   String?
+  createdAt DateTime @default(now())
+
+  // Relationships
+  profiles  Profile[]
+  invites   Invite[]
+}
+
+model Profile {
+  id         String   @id @db.Uuid  
+  hospitalId String?  @db.Uuid
+  role       Role
+  createdAt  DateTime @default(now())
+
+  // Relationships
+  hospital   Hospital? @relation(fields: [hospitalId], references: [id])
+
+  @@map("profiles")
+}
+
+enum Role {
+  admin
+  scheduler
+  staff
+}
+
+model Invite {
+  id         String   @id @default(uuid())
+  email      String
+  role       Role
+  hospitalId String   @db.Uuid
+  token      String   @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+
+  // Relationships
+  hospital   Hospital @relation(fields: [hospitalId], references: [id])
+
+  @@map("invites")
+}
