@@ -4,18 +4,26 @@
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import Image from "next/image";
 
 export default function LoginPage() {
   const [form, setForm] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [showPwd, setShowPwd] = useState(false);
   const router = useRouter();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleLogin = async () => {
+  const handleLogin = async (e?: React.FormEvent) => {
+    e?.preventDefault();
     setLoading(true);
     setError("");
 
@@ -65,32 +73,105 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="max-w-md mx-auto mt-10 space-y-4">
-      <h1 className="text-xl font-semibold">Login</h1>
-      <input
-        name="email"
-        type="email"
-        placeholder="Email"
-        value={form.email}
-        onChange={handleChange}
-        className="w-full p-2 border rounded"
-      />
-      <input
-        name="password"
-        type="password"
-        placeholder="Password"
-        value={form.password}
-        onChange={handleChange}
-        className="w-full p-2 border rounded"
-      />
-      <button
-        onClick={handleLogin}
-        disabled={loading}
-        className="w-full bg-blue-600 text-white py-2 rounded"
-      >
-        {loading ? "Logging in..." : "Login"}
-      </button>
-      {error && <p className="text-red-500">{error}</p>}
-    </div>
+    <main className="min-h-screen bg-background">
+      {/* Responsive layout:
+          - Mobile: top hero image, form below
+          - md+: split screen with divider */}
+      <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
+        <div className="relative h-56 sm:h-72 md:h-auto md:min-h-screen">
+          <Image
+            src="/images/auth-side.png"
+            alt="Stethoscope with a red heart on white background"
+            fill
+            priority
+            className="object-cover"
+            sizes="(min-width: 768px) 50vw, 100vw"
+          />
+        </div>
+
+        <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
+          <div className="w-full max-w-md">
+            <header className="mb-6 sm:mb-8">
+              <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
+                Welcome back
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Sign in to your account
+              </p>
+            </header>
+
+            {error && (
+              <Alert variant="destructive" className="mb-6">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            <form className="space-y-6" onSubmit={handleLogin}>
+              {/* Email */}
+              <div className="space-y-2">
+                <Label htmlFor="email" className="text-[13px] text-foreground">
+                  Email
+                </Label>
+                <Input
+                  id="email"
+                  name="email"
+                  type="email"
+                  placeholder="name@hospital.com"
+                  value={form.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  className="h-10 rounded-md border border-input bg-background placeholder:text-muted-foreground"
+                  required
+                />
+              </div>
+
+              {/* Password */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="password"
+                  className="text-[13px] text-foreground"
+                >
+                  Password
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    name="password"
+                    type={showPwd ? "text" : "password"}
+                    placeholder="Password"
+                    value={form.password}
+                    onChange={handleChange}
+                    autoComplete="current-password"
+                    className="h-10 rounded-md border border-input bg-background pr-10 placeholder:text-muted-foreground"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwd((s) => !s)}
+                    aria-label={showPwd ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted-foreground hover:text-foreground"
+                  >
+                    {showPwd ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              >
+                {loading ? "Logging in..." : "Login"}
+              </Button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
   );
 }
