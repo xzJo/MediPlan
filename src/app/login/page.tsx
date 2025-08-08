@@ -24,6 +24,8 @@ export default function LoginPage() {
       password: form.password,
     });
 
+    console.log("Sign in result:", { data, error });
+
     if (error || !data.user) {
       setLoading(false);
       setError(error?.message || "Login failed");
@@ -38,12 +40,14 @@ export default function LoginPage() {
     });
 
     const result = await res.json();
+    console.log("User role result:", result);
     setLoading(false);
 
     if (res.ok) {
       // Redirect based on role
       switch (result.role) {
         case "admin":
+          console.log("Redirecting to admin dashboard...");
           router.push("/admin");
           break;
         case "scheduler":
