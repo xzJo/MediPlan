@@ -1,7 +1,13 @@
 // app/register-admin/page.tsx
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
+import Image from "next/image";
 
 export default function RegisterAdminPage() {
   const [form, setForm] = useState({
@@ -11,6 +17,7 @@ export default function RegisterAdminPage() {
     hospitalAddress: "",
   });
 
+  const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
@@ -18,7 +25,9 @@ export default function RegisterAdminPage() {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
-  const handleSubmit = async () => {
+  const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+
     setLoading(true);
     setError("");
 
@@ -38,49 +47,189 @@ export default function RegisterAdminPage() {
     }
   };
 
+  const pwdRules = useMemo(() => {
+    const pwd = form.password;
+    return {
+      length: pwd.length >= 8,
+      lower: /[a-z]/.test(pwd),
+      upper: /[A-Z]/.test(pwd),
+      number: /[0-9]/.test(pwd),
+    };
+  }, [form.password]);
+
   return (
-    <div className="max-w-md mx-auto mt-10 space-y-4">
-      <h1 className="text-xl font-semibold">Register Admin</h1>
-      <input
-        type="email"
-        name="email"
-        placeholder="Email"
-        value={form.email}
-        onChange={handleChange}
-        className="w-full p-2 border rounded"
+    <main className="min-h-screen bg-background">
+      {/* Responsive layout:
+          - Mobile: image hero on top, form below
+          - md+: image fills left column, form on right with divider */}
+      <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
+        <div className="relative h-56 sm:h-72 md:h-auto md:min-h-screen">
+          <Image
+            src="/images/auth-side.png"
+            alt="Stethoscope with a red heart on white background"
+            fill
+            priority
+            className="object-cover"
+            sizes="(min-width: 768px) 50vw, 100vw"
+          />
+        </div>
+
+        <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
+          <div className="w-full max-w-md">
+            <header className="mb-6 sm:mb-8">
+              <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
+                Welcome to MediPlan
+              </h1>
+              <p className="mt-2 text-sm text-muted-foreground">
+                Create your admin account
+              </p>
+            </header>
+
+            {error && (
+              <Alert variant="destructive" className="mb-6">
+                <AlertCircle className="h-4 w-4" />
+                <AlertDescription>{error}</AlertDescription>
+              </Alert>
+            )}
+
+            <form className="space-y-6" onSubmit={handleSubmit}>
+              {/* Work email */}
+              <div className="space-y-2">
+                <Label htmlFor="email" className="text-[13px] text-foreground">
+                  Work email
+                </Label>
+                <Input
+                  id="email"
+                  type="email"
+                  name="email"
+                  placeholder="name@hospital.com"
+                  value={form.email}
+                  onChange={handleChange}
+                  autoComplete="email"
+                  className="h-10 rounded-md border border-input bg-background placeholder:text-muted-foreground"
+                  required
+                />
+              </div>
+
+              {/* Password */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="password"
+                  className="text-[13px] text-foreground"
+                >
+                  Password
+                </Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPwd ? "text" : "password"}
+                    name="password"
+                    placeholder="Password"
+                    value={form.password}
+                    onChange={handleChange}
+                    autoComplete="new-password"
+                    className="h-10 rounded-md border border-input bg-background pr-10 placeholder:text-muted-foreground"
+                    required
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPwd((s) => !s)}
+                    aria-label={showPwd ? "Hide password" : "Show password"}
+                    className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted-foreground hover:text-foreground"
+                  >
+                    {showPwd ? (
+                      <EyeOff className="size-4" />
+                    ) : (
+                      <Eye className="size-4" />
+                    )}
+                  </button>
+                </div>
+
+                {/* Requirements */}
+                <ul className="mt-2 grid gap-2">
+                  <Requirement
+                    met={pwdRules.length}
+                    text="At least 8 characters long"
+                  />
+                  <Requirement
+                    met={pwdRules.lower}
+                    text="At least one lowercase letter"
+                  />
+                  <Requirement
+                    met={pwdRules.upper}
+                    text="At least one uppercase letter"
+                  />
+                  <Requirement
+                    met={pwdRules.number}
+                    text="At least one number"
+                  />
+                </ul>
+              </div>
+
+              {/* Hospital name */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="hospitalName"
+                  className="text-[13px] text-foreground"
+                >
+                  Hospital name
+                </Label>
+                <Input
+                  id="hospitalName"
+                  type="text"
+                  name="hospitalName"
+                  placeholder="Your hospital name"
+                  value={form.hospitalName}
+                  onChange={handleChange}
+                  className="h-10 rounded-md border border-input bg-background placeholder:text-muted-foreground"
+                  required
+                />
+              </div>
+
+              {/* Hospital address (optional) */}
+              <div className="space-y-2">
+                <Label
+                  htmlFor="hospitalAddress"
+                  className="text-[13px] text-foreground"
+                >
+                  Hospital address (optional)
+                </Label>
+                <Input
+                  id="hospitalAddress"
+                  type="text"
+                  name="hospitalAddress"
+                  placeholder="Street, City, State"
+                  value={form.hospitalAddress}
+                  onChange={handleChange}
+                  className="h-10 rounded-md border border-input bg-background placeholder:text-muted-foreground"
+                />
+              </div>
+
+              <Button
+                type="submit"
+                disabled={loading}
+                className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+              >
+                {loading ? "Registering..." : "Register Admin"}
+              </Button>
+            </form>
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function Requirement({ met, text }: { met: boolean; text: string }) {
+  return (
+    <li className="flex items-start gap-2 text-sm">
+      <CheckCircle2
+        className={`mt-0.5 size-4 ${met ? "text-primary" : "text-muted-foreground"}`}
+        aria-hidden="true"
       />
-      <input
-        type="password"
-        name="password"
-        placeholder="Password"
-        value={form.password}
-        onChange={handleChange}
-        className="w-full p-2 border rounded"
-      />
-      <input
-        type="text"
-        name="hospitalName"
-        placeholder="Hospital Name"
-        value={form.hospitalName}
-        onChange={handleChange}
-        className="w-full p-2 border rounded"
-      />
-      <input
-        type="text"
-        name="hospitalAddress"
-        placeholder="Hospital Address (optional)"
-        value={form.hospitalAddress}
-        onChange={handleChange}
-        className="w-full p-2 border rounded"
-      />
-      <button
-        onClick={handleSubmit}
-        disabled={loading}
-        className="w-full bg-blue-600 text-white py-2 rounded"
-      >
-        {loading ? "Registering..." : "Register Admin"}
-      </button>
-      {error && <p className="text-red-500">{error}</p>}
-    </div>
+      <span className={met ? "text-foreground" : "text-muted-foreground"}>
+        {text}
+      </span>
+    </li>
   );
 }
