@@ -5,6 +5,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Loader } from "@/components/loader";
+import { Button } from "@/components/ui/button";
 
 export default function AdminDashboard() {
   const router = useRouter();
@@ -39,7 +40,25 @@ export default function AdminDashboard() {
     checkRole();
   }, []);
 
+  const handleLogout = async () => {
+    // Ends the session on client and server (via cookie removal)
+    await supabase.auth.signOut();
+    router.replace("/login");
+  };
+
   if (loading) return <Loader fullscreen />;
 
-  return <div>Welcome to the admin dashboard</div>;
+  return (
+    <div className="p-4">
+      <div className="flex justify-between items-center mb-4">
+        <h1 className="text-xl font-semibold">
+          Welcome to the admin dashboard
+        </h1>
+        <Button onClick={handleLogout} variant="outline">
+          Logout
+        </Button>
+      </div>
+      {/* Dashboard content goes here */}
+    </div>
+  );
 }
