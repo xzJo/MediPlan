@@ -36,6 +36,7 @@ model Profile {
   id         String   @id @db.Uuid  
   hospitalId String?  @db.Uuid
   role       Role
+  name       String?   
   staffId     String? @unique @db.Uuid
   createdAt  DateTime @default(now())
 
