@@ -9,7 +9,7 @@ export default function AdminLayout({
   return (
     <>
       <TopNav />
-      <main className="p-4">{children}</main>
+      <main className="px-4 sm:px-6 py-6">{children}</main>
     </>
   );
 }
