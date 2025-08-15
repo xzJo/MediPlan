@@ -1,4 +1,7 @@
 {
+  "Loader": {
+    "loading": "加载中..."
+  },
   "RegisterAdmin": {
     "title": "欢迎使用美迪班",
     "subtitle": "创建您的管理员账户",

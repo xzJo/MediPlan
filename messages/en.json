@@ -1,4 +1,5 @@
 {
+  "Loader": { "loading": "Loading..." },
   "RegisterAdmin": {
     "title": "Welcome to MediPlan",
     "subtitle": "Create your admin account",
