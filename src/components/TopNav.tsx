@@ -3,7 +3,8 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { Link } from "@/i18n/navigation";
 import { Menu, X } from "lucide-react";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import {
@@ -27,6 +28,8 @@ interface UserProfile {
 }
 
 export function TopNav() {
+  const t = useTranslations("TopNav");
+
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
   const router = useRouter();
@@ -34,18 +37,14 @@ export function TopNav() {
 
   // Role-based navigation
   const roleLinks: Record<UserProfile["role"], NavLink[]> = {
-    admin: [
-      { href: "/dashboard", label: "Dashboard" },
-      { href: "/admin/staff", label: "Staff" },
-      { href: "/departments", label: "Departments" },
-    ],
+    admin: [{ href: "/admin/staff", label: t("staff") }],
     scheduler: [
-      { href: "/schedule", label: "Schedule" },
-      { href: "/appointments", label: "Appointments" },
+      { href: "/schedule", label: "test" },
+      { href: "/appointments", label: "test" },
     ],
     staff: [
-      { href: "/my-schedule", label: "My Schedule" },
-      { href: "/tasks", label: "Tasks" },
+      { href: "/my-schedule", label: "test" },
+      { href: "/tasks", label: "test" },
     ],
   };
 
@@ -128,7 +127,7 @@ export function TopNav() {
         {/* Right: Role + Avatar */}
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-500 capitalize">
-            {profile.role}
+            {t(profile.role.charAt(0) + profile.role.slice(1))}
           </span>
 
           <DropdownMenu>
@@ -140,14 +139,14 @@ export function TopNav() {
 
             <DropdownMenuContent align="end" className="w-48">
               <DropdownMenuLabel>
-                {profile.name || "My Account"}
+                {profile.name || t("myAccount")}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
               <DropdownMenuItem asChild>
-                <Link href="/settings">Settings</Link>
+                <Link href="/settings">{t("settings")}</Link>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleLogout}>
-                Log out
+                {t("logOut")}
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>

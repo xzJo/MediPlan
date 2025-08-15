@@ -23,5 +23,13 @@
     "password": "Password",
     "loginButton": "Login",
     "loggingInButton": "Logging in"
+  },
+  "TopNav": {
+    "admin": "Admin",
+    "scheduler": "Scheduler",
+    "staff": "Staff",
+    "myAccount": "My Account",
+    "settings": "Settings",
+    "logOut": "Log out"
   }
 }

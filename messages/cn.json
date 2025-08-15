@@ -25,5 +25,13 @@
     "password": "密码",
     "loginButton": "登录",
     "loggingInButton": "正在登录"
+  },
+  "TopNav": {
+    "admin": "管理员",
+    "scheduler": "排班员",
+    "staff": "员工管理",
+    "myAccount": "我的账户",
+    "settings": "设置",
+    "logOut": "登出"
   }
 }
