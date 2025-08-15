@@ -2,6 +2,7 @@
 "use client";
 
 import { useState } from "react";
+import { useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
@@ -12,6 +13,8 @@ import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 
 export default function LoginPage() {
+  const t = useTranslations("Login");
+
   const [form, setForm] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -89,10 +92,10 @@ export default function LoginPage() {
           <div className="w-full max-w-md">
             <header className="mb-6 sm:mb-8">
               <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
-                Welcome back
+                {t("title")}
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Sign in to your account
+                {t("subtitle")}
               </p>
             </header>
 
@@ -107,13 +110,13 @@ export default function LoginPage() {
               {/* Email */}
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-[13px] text-foreground">
-                  Email
+                  {t("workEmail")}
                 </Label>
                 <Input
                   id="email"
                   name="email"
                   type="email"
-                  placeholder="name@hospital.com"
+                  placeholder="name@example.com"
                   value={form.email}
                   onChange={handleChange}
                   autoComplete="email"
@@ -128,14 +131,14 @@ export default function LoginPage() {
                   htmlFor="password"
                   className="text-[13px] text-foreground"
                 >
-                  Password
+                  {t("password")}
                 </Label>
                 <div className="relative">
                   <Input
                     id="password"
                     name="password"
                     type={showPwd ? "text" : "password"}
-                    placeholder="Password"
+                    placeholder={t("password")}
                     value={form.password}
                     onChange={handleChange}
                     autoComplete="current-password"
@@ -162,7 +165,7 @@ export default function LoginPage() {
                 disabled={loading}
                 className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
-                {loading ? "Logging in..." : "Login"}
+                {loading ? t("loggingInButton") : t("loginButton")}
               </Button>
             </form>
           </div>

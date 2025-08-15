@@ -14,5 +14,13 @@
     "registerButton": "注册管理员",
     "registeringButton": "正在注册...",
     "adminRegistered": "管理员已注册！请验证您的邮箱。"
+  },
+  "Login": {
+    "title": "欢迎回来",
+    "subtitle": "登录到您的账户",
+    "workEmail": "工作邮箱",
+    "password": "密码",
+    "loginButton": "登录",
+    "loggingInButton": "正在登录"
   }
 }

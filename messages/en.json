@@ -14,5 +14,13 @@
     "registerButton": "Register Admin",
     "registeringButton": "Registering...",
     "adminRegistered": "Admin registered! Please verify your email."
+  },
+  "Login": {
+    "title": "Welcome back",
+    "subtitle": "Sign in to your account",
+    "workEmail": "Work email",
+    "password": "Password",
+    "loginButton": "Login",
+    "loggingInButton": "Logging in"
   }
 }
