@@ -1,14 +1,14 @@
-// app/register-admin/page.tsx
+// app/[locale]/register-admin/page.tsx
 "use client";
 
 import { useMemo, useState } from "react";
+import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
-import { useTranslations } from "next-intl";
 
 export default function RegisterAdminPage() {
   const t = useTranslations("RegisterAdmin");
@@ -46,7 +46,7 @@ export default function RegisterAdminPage() {
     if (!res.ok) {
       setError(data.error);
     } else {
-      alert("Admin registered! Please verify your email.");
+      alert(t("adminRegistered"));
     }
   };
 
@@ -84,7 +84,7 @@ export default function RegisterAdminPage() {
                 {t("title")}
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                Create your admin account
+                {t("subtitle")}
               </p>
             </header>
 
@@ -99,13 +99,13 @@ export default function RegisterAdminPage() {
               {/* Work email */}
               <div className="space-y-2">
                 <Label htmlFor="email" className="text-[13px] text-foreground">
-                  Work email
+                  {t("workEmail")}
                 </Label>
                 <Input
                   id="email"
                   type="email"
                   name="email"
-                  placeholder="name@hospital.com"
+                  placeholder="name@example.com"
                   value={form.email}
                   onChange={handleChange}
                   autoComplete="email"
@@ -120,14 +120,14 @@ export default function RegisterAdminPage() {
                   htmlFor="password"
                   className="text-[13px] text-foreground"
                 >
-                  Password
+                  {t("password")}
                 </Label>
                 <div className="relative">
                   <Input
                     id="password"
                     type={showPwd ? "text" : "password"}
                     name="password"
-                    placeholder="Password"
+                    placeholder={t("password")}
                     value={form.password}
                     onChange={handleChange}
                     autoComplete="new-password"
@@ -152,19 +152,19 @@ export default function RegisterAdminPage() {
                 <ul className="mt-2 grid gap-2">
                   <Requirement
                     met={pwdRules.length}
-                    text="At least 8 characters long"
+                    text={t("passwordReqChar")}
                   />
                   <Requirement
                     met={pwdRules.lower}
-                    text="At least one lowercase letter"
+                    text={t("passwordReqUppercase")}
                   />
                   <Requirement
                     met={pwdRules.upper}
-                    text="At least one uppercase letter"
+                    text={t("passwordReqLowercase")}
                   />
                   <Requirement
                     met={pwdRules.number}
-                    text="At least one number"
+                    text={t("passwordReqNum")}
                   />
                 </ul>
               </div>
@@ -175,13 +175,13 @@ export default function RegisterAdminPage() {
                   htmlFor="hospitalName"
                   className="text-[13px] text-foreground"
                 >
-                  Hospital name
+                  {t("hospitalName")}
                 </Label>
                 <Input
                   id="hospitalName"
                   type="text"
                   name="hospitalName"
-                  placeholder="Your hospital name"
+                  placeholder={t("hospitalName")}
                   value={form.hospitalName}
                   onChange={handleChange}
                   className="h-10 rounded-md border border-input bg-background placeholder:text-muted-foreground"
@@ -195,13 +195,13 @@ export default function RegisterAdminPage() {
                   htmlFor="hospitalAddress"
                   className="text-[13px] text-foreground"
                 >
-                  Hospital address (optional)
+                  {t("hospitalAddress")}
                 </Label>
                 <Input
                   id="hospitalAddress"
                   type="text"
                   name="hospitalAddress"
-                  placeholder="Street, City, State"
+                  placeholder={t("hospitalAddressPlaceholder")}
                   value={form.hospitalAddress}
                   onChange={handleChange}
                   className="h-10 rounded-md border border-input bg-background placeholder:text-muted-foreground"
@@ -213,7 +213,7 @@ export default function RegisterAdminPage() {
                 disabled={loading}
                 className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
               >
-                {loading ? "Registering..." : "Register Admin"}
+                {loading ? t("registeringButton") : t("registerButton")}
               </Button>
             </form>
           </div>

@@ -4,7 +4,15 @@
     "subtitle": "创建您的管理员账户",
     "workEmail": "工作邮箱",
     "password": "密码",
+    "passwordReqChar": "至少 8 个字符",
+    "passwordReqUppercase": "至少包含一个小写字母",
+    "passwordReqLowercase": "至少包含一个大写字母",
+    "passwordReqNum": "至少包含一个数字",
     "hospitalName": "医院名称",
-    "hospitalAddress": "医院地址"
+    "hospitalAddress": "医院地址（可选）",
+    "hospitalAddressPlaceholder": "街道，城市，州/省",
+    "registerButton": "注册管理员",
+    "registeringButton": "正在注册...",
+    "adminRegistered": "管理员已注册！请验证您的邮箱。"
   }
 }

@@ -4,7 +4,15 @@
     "subtitle": "Create your admin account",
     "workEmail": "Work email",
     "password": "Password",
+    "passwordReqChar": "At least 8 characters long",
+    "passwordReqUppercase": "At least one lowercase letter",
+    "passwordReqLowercase": "At least one uppercase letter",
+    "passwordReqNum": "At least one number",
     "hospitalName": "Hospital name",
-    "hospitalAddress": "Hospital address"
+    "hospitalAddress": "Hospital address (optional)",
+    "hospitalAddressPlaceholder": "Street, City, State",
+    "registerButton": "Register Admin",
+    "registeringButton": "Registering...",
+    "adminRegistered": "Admin registered! Please verify your email."
   }
 }
