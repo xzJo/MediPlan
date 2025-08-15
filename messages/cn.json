@@ -1,0 +1,10 @@
+{
+  "RegisterAdmin": {
+    "title": "欢迎使用美迪班",
+    "subtitle": "创建您的管理员账户",
+    "workEmail": "工作邮箱",
+    "password": "密码",
+    "hospitalName": "医院名称",
+    "hospitalAddress": "医院地址"
+  }
+}

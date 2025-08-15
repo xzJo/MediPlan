@@ -8,8 +8,11 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
+import { useTranslations } from "next-intl";
 
 export default function RegisterAdminPage() {
+  const t = useTranslations("RegisterAdmin");
+
   const [form, setForm] = useState({
     email: "",
     password: "",
@@ -78,7 +81,7 @@ export default function RegisterAdminPage() {
           <div className="w-full max-w-md">
             <header className="mb-6 sm:mb-8">
               <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
-                Welcome to MediPlan
+                {t("title")}
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
                 Create your admin account
