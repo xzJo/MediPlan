@@ -35,6 +35,23 @@
     "logOut": "登出",
     "manageHospital": "医院管理"
   },
+  "ManageHospital": {
+    "title": "管理医院",
+    "options": {
+      "departments": {
+        "title": "科室",
+        "description": "管理医院科室"
+      },
+      "levels": {
+        "title": "级别",
+        "description": "管理员工级别"
+      },
+      "shiftTypes": {
+        "title": "班次类型",
+        "description": "管理不同的班次类型"
+      }
+    }
+  },
   "DepartmentsPage": {
     "title": "科室管理",
     "loading": "加载中…",

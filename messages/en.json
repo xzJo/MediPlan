@@ -33,6 +33,23 @@
     "logOut": "Log out",
     "manageHospital": "Manage hospital"
   },
+  "ManageHospital": {
+    "title": "Manage Hospital",
+    "options": {
+      "departments": {
+        "title": "Departments",
+        "description": "Manage hospital departments"
+      },
+      "levels": {
+        "title": "Levels",
+        "description": "Manage staff levels"
+      },
+      "shiftTypes": {
+        "title": "Shift Types",
+        "description": "Manage different shift types"
+      }
+    }
+  },
   "DepartmentsPage": {
     "title": "Manage Departments",
     "loading": "Loading…",
