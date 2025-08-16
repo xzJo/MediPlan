@@ -16,6 +16,20 @@ import {
 import { Input } from "@/components/ui/input";
 import { X, Pencil } from "lucide-react";
 
+// error keys
+type ErrorKey =
+  | "notAuthenticated"
+  | "hospitalNotFound"
+  | "loadFailed"
+  | "addFailed"
+  | "deleteFailed"
+  | "renameFailed"
+  | "duplicateDepartment"
+  | "missingRequired"
+  | "noPermission"
+  | "network"
+  | "unknown";
+
 type DeptRow = { id: string; name: string };
 
 export default function DepartmentsPage() {
@@ -25,7 +39,17 @@ export default function DepartmentsPage() {
   const [departments, setDepartments] = useState<DeptRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string>("");
+  const [error, setError] = useState<ErrorKey | "">("");
+
+  // map supabase error messages
+  const mapError = (msg?: string): ErrorKey => {
+    if (!msg) return "unknown";
+    if (msg.includes("duplicate key")) return "duplicateDepartment";
+    if (msg.includes("permission")) return "noPermission";
+    if (msg.includes("null value")) return "missingRequired";
+    if (msg.includes("network")) return "network";
+    return "unknown";
+  };
 
   // Add dialog
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -52,7 +76,7 @@ export default function DepartmentsPage() {
         error: userErr,
       } = await supabase.auth.getUser();
       if (userErr || !user) {
-        setError(userErr?.message || t("errors.notAuthenticated"));
+        setError("notAuthenticated");
         setLoading(false);
         return;
       }
@@ -65,7 +89,7 @@ export default function DepartmentsPage() {
         .single();
 
       if (profileErr || !profile?.hospitalId) {
-        setError(profileErr?.message || t("errors.hospitalNotFound"));
+        setError("hospitalNotFound");
         setLoading(false);
         return;
       }
@@ -83,7 +107,7 @@ export default function DepartmentsPage() {
         .order("name", { ascending: true });
 
       if (error) {
-        setError(error.message);
+        setError("loadFailed");
         setDepartments([]);
       } else {
         console.log(data);
@@ -121,7 +145,7 @@ export default function DepartmentsPage() {
     if (error || !data) {
       // Rollback optimistic add
       setDepartments((prev) => prev.filter((d) => d.id !== tempId));
-      setError(error?.message || t("errors.addFailed"));
+      setError(error ? mapError(error.message) : "addFailed");
     } else {
       // Replace temp row with actual row
       setDepartments((prev) => prev.map((d) => (d.id === tempId ? data : d)));
@@ -153,7 +177,7 @@ export default function DepartmentsPage() {
     if (error) {
       // Rollback on failure
       setDepartments(prev);
-      setError(error.message || t("errors.deleteFailed"));
+      setError(error ? mapError(error.message) : "deleteFailed");
     }
 
     setDeptToDelete(null);
@@ -190,7 +214,7 @@ export default function DepartmentsPage() {
     if (error) {
       // Rollback
       setDepartments(prev);
-      setError(error.message || t("errors.renameFailed"));
+      setError(error ? mapError(error.message) : "renameFailed");
     }
 
     setDeptToRename(null);
@@ -206,7 +230,7 @@ export default function DepartmentsPage() {
 
       {!!error && (
         <p className="text-sm text-destructive" role="alert">
-          {error}
+          {t(`errors.${error}`)}
         </p>
       )}
 

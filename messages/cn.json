@@ -58,11 +58,18 @@
       "delete": "删除 {name}"
     },
     "errors": {
-      "notAuthenticated": "未登录。",
-      "hospitalNotFound": "未找到用户所属医院。",
-      "addFailed": "新增科室失败。",
-      "deleteFailed": "删除科室失败。",
-      "renameFailed": "重命名科室失败。"
+      "notAuthenticated": "请先登录。",
+      "hospitalNotFound": "未找到您的医院信息，请联系支持人员。",
+      "loadFailed": "科室加载失败，请重试。",
+      "addFailed": "新增科室失败，请重试。",
+      "deleteFailed": "删除科室失败，请重试。",
+      "renameFailed": "重命名科室失败，请重试。",
+
+      "duplicateDepartment": "该科室已存在。",
+      "missingRequired": "关键信息缺失，请检查后重试。",
+      "noPermission": "您没有执行此操作的权限。",
+      "network": "网络错误，请检查您的连接。",
+      "unknown": "发生错误，请重试。"
     }
   }
 }
