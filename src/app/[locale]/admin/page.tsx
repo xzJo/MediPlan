@@ -4,7 +4,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import { Loader } from "@/components/loader";
+import { Loader } from "@/components/Loader";
 import { Button } from "@/components/ui/button";
 
 export default function AdminDashboard() {

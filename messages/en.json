@@ -1,5 +1,21 @@
 {
   "Loader": { "loading": "Loading..." },
+  "Landing": {
+    "title": "Welcome to MediPlan",
+    "subtitle": "Smart scheduling, worry-free shifts",
+    "registerCard": {
+      "title": "Register as Admin",
+      "description": "Create an admin account and set up MediPlan for your hospital.",
+      "cta": "Register your hospital",
+      "ctaAria": "Register your hospital as admin"
+    },
+    "loginCard": {
+      "title": "Log in",
+      "description": "Already using MediPlan? Access your account to continue.",
+      "cta": "Log in to your account",
+      "ctaAria": "Log in to your account"
+    }
+  },
   "RegisterAdmin": {
     "title": "Welcome to MediPlan",
     "subtitle": "Create your admin account",

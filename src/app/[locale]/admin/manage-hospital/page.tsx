@@ -28,7 +28,6 @@ export default function SettingsPage() {
   return (
     <div className="px-4 sm:px-8 md:px-16 lg:px-32 xl:px-40 space-y-8">
       <h1 className="text-3xl font-bold">{t("title")}</h1>
-
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {options.map((opt) => (
           <Link key={opt.key} href={opt.href}>
