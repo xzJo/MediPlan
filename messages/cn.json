@@ -33,5 +33,36 @@
     "myAccount": "我的账户",
     "settings": "设置",
     "logOut": "登出"
+  },
+  "DepartmentsPage": {
+    "title": "科室管理",
+    "loading": "加载中…",
+    "empty": "还没有科室。",
+    "actions": {
+      "add": "新增科室",
+      "cancel": "取消",
+      "delete": "删除",
+      "save": "保存"
+    },
+    "dialogs": {
+      "add": { "title": "新增科室" },
+      "delete": { "title": "删除科室", "body": "确定要删除" },
+      "rename": { "title": "重命名科室" }
+    },
+    "placeholders": {
+      "departmentName": "科室名称",
+      "newName": "新名称"
+    },
+    "aria": {
+      "rename": "重命名 {name}",
+      "delete": "删除 {name}"
+    },
+    "errors": {
+      "notAuthenticated": "未登录。",
+      "hospitalNotFound": "未找到用户所属医院。",
+      "addFailed": "新增科室失败。",
+      "deleteFailed": "删除科室失败。",
+      "renameFailed": "重命名科室失败。"
+    }
   }
 }

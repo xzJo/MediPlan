@@ -125,4 +125,5 @@ model Department {
   staff      Staff[]
 
   @@unique([hospitalId, name]) // Prevent duplicate department names within the same hospital
+  @@map("departments")
 }

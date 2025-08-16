@@ -31,5 +31,39 @@
     "myAccount": "My Account",
     "settings": "Settings",
     "logOut": "Log out"
+  },
+  "DepartmentsPage": {
+    "title": "Manage Departments",
+    "loading": "Loading…",
+    "empty": "No departments yet.",
+    "actions": {
+      "add": "Add Department",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "save": "Save"
+    },
+    "dialogs": {
+      "add": { "title": "Add Department" },
+      "delete": {
+        "title": "Delete Department",
+        "body": "Are you sure you want to delete"
+      },
+      "rename": { "title": "Rename Department" }
+    },
+    "placeholders": {
+      "departmentName": "Department name",
+      "newName": "New name"
+    },
+    "aria": {
+      "rename": "Rename {name}",
+      "delete": "Delete {name}"
+    },
+    "errors": {
+      "notAuthenticated": "Not authenticated.",
+      "hospitalNotFound": "Hospital not found for user.",
+      "addFailed": "Failed to add department.",
+      "deleteFailed": "Failed to delete department.",
+      "renameFailed": "Failed to rename department."
+    }
   }
 }
