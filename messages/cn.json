@@ -32,7 +32,8 @@
     "staff": "员工管理",
     "myAccount": "我的账户",
     "settings": "设置",
-    "logOut": "登出"
+    "logOut": "登出",
+    "manageHospital": "医院管理"
   },
   "DepartmentsPage": {
     "title": "科室管理",
@@ -64,7 +65,6 @@
       "addFailed": "新增科室失败，请重试。",
       "deleteFailed": "删除科室失败，请重试。",
       "renameFailed": "重命名科室失败，请重试。",
-
       "duplicateDepartment": "该科室已存在。",
       "missingRequired": "关键信息缺失，请检查后重试。",
       "noPermission": "您没有执行此操作的权限。",

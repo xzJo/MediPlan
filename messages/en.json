@@ -30,7 +30,8 @@
     "staff": "Staff",
     "myAccount": "My Account",
     "settings": "Settings",
-    "logOut": "Log out"
+    "logOut": "Log out",
+    "manageHospital": "Manage hospital"
   },
   "DepartmentsPage": {
     "title": "Manage Departments",
@@ -66,7 +67,6 @@
       "addFailed": "Couldn’t add the department. Please try again.",
       "deleteFailed": "Couldn’t delete the department. Please try again.",
       "renameFailed": "Couldn’t rename the department. Please try again.",
-
       "duplicateDepartment": "That department already exists.",
       "missingRequired": "Something important was missing. Please check and try again.",
       "noPermission": "You don’t have permission to do that.",

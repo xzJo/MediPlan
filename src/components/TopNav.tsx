@@ -142,6 +142,13 @@ export function TopNav() {
                 {profile.name || t("myAccount")}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
+              {profile.role === "admin" && (
+                <DropdownMenuItem asChild>
+                  <Link href="/admin/manage-hospital">
+                    {t("manageHospital")}
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <Link href="/settings">{t("settings")}</Link>
               </DropdownMenuItem>
