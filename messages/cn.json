@@ -24,7 +24,7 @@
     "workEmail": "工作邮箱",
     "password": "密码",
     "loginButton": "登录",
-    "loggingInButton": "正在登录"
+    "loggingInButton": "正在登录..."
   },
   "TopNav": {
     "admin": "管理员",

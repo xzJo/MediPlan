@@ -2,6 +2,7 @@
 import { supabase } from "@/lib/supabaseClient";
 import { prisma } from "@/lib/prisma";
 import { NextResponse } from "next/server";
+import { STARTER_DEPARTMENTS } from "@/constants/starterDepartments";
 
 export async function POST(req: Request) {
   const { email, password, hospitalName, hospitalAddress } = await req.json();
@@ -24,6 +25,9 @@ export async function POST(req: Request) {
       data: {
         name: hospitalName,
         address: hospitalAddress || null,
+        departments: {
+          create: STARTER_DEPARTMENTS.map((name) => ({ name })),
+        },
       },
     });
 
