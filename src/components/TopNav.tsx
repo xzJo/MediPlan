@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { supabase } from "@/lib/supabaseClient";
+import LocaleToggle from "@/components/LocaleToggle";
 
 type NavLink = {
   href: string;
@@ -137,7 +138,7 @@ export function TopNav() {
               </Avatar>
             </DropdownMenuTrigger>
 
-            <DropdownMenuContent align="end" className="w-48">
+            <DropdownMenuContent align="end" className="w-40">
               <DropdownMenuLabel>
                 {profile.name || t("myAccount")}
               </DropdownMenuLabel>
@@ -155,6 +156,7 @@ export function TopNav() {
               <DropdownMenuItem onClick={handleLogout}>
                 {t("logOut")}
               </DropdownMenuItem>
+              <LocaleToggle />
             </DropdownMenuContent>
           </DropdownMenu>
         </div>
