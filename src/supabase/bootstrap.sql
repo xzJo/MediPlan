@@ -116,19 +116,61 @@ using (
   )
 );
 
--- 7) Seed one hospital + bind your user to it (EDIT the UUIDS!)
--- If you don't have a hospital yet:
-insert into public.hospitals (id, name, address)
-values (gen_random_uuid(), 'Test Hospital', 'Somewhere')
-on conflict do nothing;
+-- READ: anyone in the same hospital can see levels
+CREATE POLICY "read levels in my hospital"
+ON public.levels
+FOR SELECT
+USING (
+  EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p."hospitalId" = levels."hospitalId"
+  )
+);
 
--- Grab a hospital id:
--- (You can also copy one from the Table Editor)
--- select id, name from public.hospitals limit 1;
+-- INSERT: only admin/scheduler in the same hospital
+CREATE POLICY "insert level as admin/scheduler"
+ON public.levels
+FOR INSERT
+WITH CHECK (
+  EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p."hospitalId" = levels."hospitalId"
+      AND p.role IN ('admin','scheduler')
+  )
+);
 
--- SET THESE to your real values:
--- replace below:
---   <AUTH_UID> with your user UUID from auth.users
---   <HOSPITAL_ID> with an id from public.hospitals
--- sanity:
--- select id, email from auth.users order by created_at desc limit 5;
+-- UPDATE: only admin/scheduler in the same hospital
+CREATE POLICY "update level as admin/scheduler"
+ON public.levels
+FOR UPDATE
+USING (
+  EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p."hospitalId" = levels."hospitalId"
+      AND p.role IN ('admin','scheduler')
+  )
+)
+WITH CHECK (
+  EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p."hospitalId" = levels."hospitalId"
+      AND p.role IN ('admin','scheduler')
+  )
+);
+
+-- DELETE: only admin/scheduler in the same hospital
+CREATE POLICY "delete level as admin/scheduler"
+ON public.levels
+FOR DELETE
+USING (
+  EXISTS (
+    SELECT 1 FROM public.profiles p
+    WHERE p.id = auth.uid()
+      AND p."hospitalId" = levels."hospitalId"
+      AND p.role IN ('admin','scheduler')
+  )
+);
