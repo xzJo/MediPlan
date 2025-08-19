@@ -25,6 +25,7 @@ model Hospital {
   invites   Invite[]
   staff     Staff[]
   departments Department[]
+  levels Level[]
 }
 
 /// Profile represents an authenticated system user linked to Supabase Auth.
@@ -92,13 +93,14 @@ model Staff {
   email        String
   phone        String?
   experience   Float?
-  level        String?
+  levelId      String?    @db.Uuid
   job          String?
   createdAt    DateTime   @default(now())
 
   // Relationships
   hospital     Hospital   @relation(fields: [hospitalId], references: [id])
   department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  level        Level?      @relation(fields: [levelId], references: [id], onDelete: SetNull)
   invites      Invite[] 
   profile      Profile?    
 
@@ -107,6 +109,7 @@ model Staff {
 
   @@index([departmentId])
   @@index([email])
+  @@index([levelId])
 }
 
 enum StaffRole {
@@ -126,4 +129,18 @@ model Department {
 
   @@unique([hospitalId, name]) // Prevent duplicate department names within the same hospital
   @@map("departments")
+}
+
+model Level {
+  id         String    @id @default(uuid()) @db.Uuid
+  hospitalId String    @db.Uuid
+  name       String
+  createdAt  DateTime  @default(now())
+
+  // Relationships
+  hospital   Hospital  @relation(fields: [hospitalId], references: [id])
+  staff      Staff[]
+
+  @@unique([hospitalId, name]) // Prevent duplicate level names within the same hospital
+  @@map("levels")              
 }
