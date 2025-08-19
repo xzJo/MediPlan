@@ -91,20 +91,48 @@
     "aria": {
       "rename": "Rename {name}",
       "delete": "Delete {name}"
-    },
-
-    "errors": {
-      "notAuthenticated": "You need to sign in first.",
-      "hospitalNotFound": "We couldn’t find your hospital. Please contact support.",
-      "loadFailed": "Couldn’t load departments. Please try again.",
-      "addFailed": "Couldn’t add the department. Please try again.",
-      "deleteFailed": "Couldn’t delete the department. Please try again.",
-      "renameFailed": "Couldn’t rename the department. Please try again.",
-      "duplicateDepartment": "That department already exists.",
-      "missingRequired": "Something important was missing. Please check and try again.",
-      "noPermission": "You don’t have permission to do that.",
-      "network": "Network error. Please check your connection.",
-      "unknown": "Something went wrong. Please try again."
     }
+  },
+  "LevelsPage": {
+    "title": "Manage Levels",
+    "loading": "Loading…",
+    "empty": "No levels yet.",
+    "actions": {
+      "add": "Add Level",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "save": "Save"
+    },
+    "dialogs": {
+      "add": { "title": "Add Level" },
+      "delete": {
+        "title": "Delete Level",
+        "body": "Are you sure you want to delete"
+      },
+      "rename": { "title": "Rename Level" }
+    },
+    "placeholders": {
+      "levelName": "Level name",
+      "newName": "New name"
+    },
+    "aria": {
+      "rename": "Rename {name}",
+      "delete": "Delete {name}"
+    }
+  },
+
+  "Errors": {
+    "notAuthenticated": "You need to sign in first.",
+    "hospitalNotFound": "We couldn’t find your hospital. Please contact support.",
+    "loadFailed": "Couldn’t load data. Please try again.",
+    "addFailed": "Couldn’t add the item. Please try again.",
+    "deleteFailed": "Couldn’t delete the item. Please try again.",
+    "renameFailed": "Couldn’t rename the item. Please try again.",
+    "duplicateDepartment": "That department already exists.",
+    "duplicateLevel": "That level already exists.",
+    "missingRequired": "Something important was missing. Please check and try again.",
+    "noPermission": "You don’t have permission to do that.",
+    "network": "Network error. Please check your connection.",
+    "unknown": "Something went wrong. Please try again."
   }
 }

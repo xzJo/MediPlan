@@ -90,19 +90,44 @@
     "aria": {
       "rename": "重命名 {name}",
       "delete": "删除 {name}"
-    },
-    "errors": {
-      "notAuthenticated": "请先登录。",
-      "hospitalNotFound": "未找到您的医院信息，请联系支持人员。",
-      "loadFailed": "科室加载失败，请重试。",
-      "addFailed": "新增科室失败，请重试。",
-      "deleteFailed": "删除科室失败，请重试。",
-      "renameFailed": "重命名科室失败，请重试。",
-      "duplicateDepartment": "该科室已存在。",
-      "missingRequired": "关键信息缺失，请检查后重试。",
-      "noPermission": "您没有执行此操作的权限。",
-      "network": "网络错误，请检查您的连接。",
-      "unknown": "发生错误，请重试。"
     }
+  },
+  "LevelsPage": {
+    "title": "管理级别",
+    "loading": "加载中…",
+    "empty": "暂无级别。",
+    "actions": {
+      "add": "添加级别",
+      "cancel": "取消",
+      "delete": "删除",
+      "save": "保存"
+    },
+    "dialogs": {
+      "add": { "title": "添加级别" },
+      "delete": { "title": "删除级别", "body": "您确定要删除" },
+      "rename": { "title": "重命名级别" }
+    },
+    "placeholders": {
+      "levelName": "级别名称",
+      "newName": "新名称"
+    },
+    "aria": {
+      "rename": "重命名 {name}",
+      "delete": "删除 {name}"
+    }
+  },
+  "Errors": {
+    "notAuthenticated": "您需要先登录。",
+    "hospitalNotFound": "未找到您的医院，请联系支持人员。",
+    "loadFailed": "加载数据失败，请重试。",
+    "addFailed": "添加失败，请重试。",
+    "deleteFailed": "删除失败，请重试。",
+    "renameFailed": "重命名失败，请重试。",
+    "duplicateDepartment": "该科室已存在。",
+    "duplicateLevel": "该级别已存在。",
+    "missingRequired": "缺少必要信息，请检查后重试。",
+    "noPermission": "您没有执行此操作的权限。",
+    "network": "网络错误，请检查您的连接。",
+    "unknown": "发生未知错误，请重试。"
   }
 }

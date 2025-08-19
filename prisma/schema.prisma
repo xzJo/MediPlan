@@ -26,6 +26,8 @@ model Hospital {
   staff     Staff[]
   departments Department[]
   levels Level[]
+
+  @@map("hospitals")
 }
 
 /// Profile represents an authenticated system user linked to Supabase Auth.
@@ -110,6 +112,8 @@ model Staff {
   @@index([departmentId])
   @@index([email])
   @@index([levelId])
+
+  @@map("staff")
 }
 
 enum StaffRole {

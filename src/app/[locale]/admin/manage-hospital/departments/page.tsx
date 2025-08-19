@@ -34,6 +34,7 @@ type DeptRow = { id: string; name: string };
 
 export default function DepartmentsPage() {
   const t = useTranslations("DepartmentsPage");
+  const e = useTranslations("");
 
   const [hospitalId, setHospitalId] = useState<string | null>(null);
   const [departments, setDepartments] = useState<DeptRow[]>([]);
@@ -142,6 +143,9 @@ export default function DepartmentsPage() {
       .select("id,name")
       .single();
 
+    console.log("[insert dept] data:", data);
+    console.log("[insert dept] error:", error);
+
     if (error || !data) {
       // Rollback optimistic add
       setDepartments((prev) => prev.filter((d) => d.id !== tempId));
@@ -230,7 +234,7 @@ export default function DepartmentsPage() {
 
       {!!error && (
         <p className="text-sm text-destructive" role="alert">
-          {t(`errors.${error}`)}
+          {e(`Errors.${error}`)}
         </p>
       )}
 
