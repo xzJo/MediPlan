@@ -9,27 +9,28 @@ const intlMiddleware = createIntlMiddleware(routing);
 
 export async function middleware(request: NextRequest) {
   const intlResponse = intlMiddleware(request);
-  let response = NextResponse.next();
-
-  // If intl middleware returned a redirect/rewritten response, use it
-  if (intlResponse instanceof NextResponse) {
-    response = intlResponse;
-  }
+  const response =
+    intlResponse instanceof NextResponse ? intlResponse : NextResponse.next();
 
   const pathname = request.nextUrl.pathname;
 
   // Locale-aware public routes
   const publicPaths = ["/", "/login", "/register-admin"];
-  const isPublic = publicPaths.some((path) => {
-    if (pathname === path || pathname.startsWith(`${path}/`)) return true;
 
-    // Check locale-prefixed version e.g. /en/login, /cn/register-admin
+  const isLocaleRoot = routing.locales.some(
+    (locale) => pathname === `/${locale}`
+  );
+
+  const isExplicitPublic = publicPaths.some((path) => {
+    if (pathname === path || pathname.startsWith(`${path}/`)) return true; // non-localized
     return routing.locales.some(
       (locale) =>
         pathname === `/${locale}${path}` ||
         pathname.startsWith(`/${locale}${path}/`)
     );
   });
+
+  const isPublic = isLocaleRoot || isExplicitPublic;
 
   if (isPublic) {
     return response;
