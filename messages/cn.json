@@ -129,5 +129,49 @@
     "noPermission": "您没有执行此操作的权限。",
     "network": "网络错误，请检查您的连接。",
     "unknown": "发生未知错误，请重试。"
+  },
+  "AddStaffManually": {
+    "title": "手动添加员工",
+    "actions": {
+      "addRow": "添加行",
+      "saveAll": "全部保存",
+      "saving": "保存中..."
+    },
+    "toasts": {
+      "loadFailed": "加载科室和等级失败",
+      "saved": "已保存 {count} 名员工",
+      "saveFailed": "保存失败",
+      "validationFailed": "校验失败",
+      "uniqueViolation": "该医院中已存在相同邮箱或工号，请修正后重试。"
+    },
+    "table": {
+      "name": "姓名",
+      "department": "科室",
+      "role": "角色",
+      "staffId": "工号",
+      "email": "邮箱",
+      "phone": "电话",
+      "experience": "工作年限（年）",
+      "level": "等级",
+      "remove": "删除"
+    },
+    "placeholders": {
+      "none": "（无）",
+      "loading": "加载中...",
+      "fullName": "姓名",
+      "internalId": "内部编号（可选）",
+      "email": "name@example.com",
+      "phone": "+86...",
+      "experience": "0",
+      "departmentOptional": "科室（可选）",
+      "levelOptional": "等级（可选）"
+    },
+    "mobile": {
+      "row": "第 {index} 行"
+    },
+    "role": {
+      "STAFF": "员工",
+      "SCHEDULER": "排班员"
+    }
   }
 }

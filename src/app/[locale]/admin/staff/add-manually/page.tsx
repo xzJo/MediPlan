@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import { useTranslations } from "next-intl";
+import { z } from "zod";
 import {
   StaffRowSchema,
   StaffBulkSchema,
@@ -32,13 +34,14 @@ const EMPTY_ROW: StaffRowInput = {
   staffId: "",
   email: "",
   phone: "",
-  // experience undefined by default
   levelId: "",
+  // experience undefined by default
 };
 
 const NONE = "__none__";
 
 export default function AddStaffManuallyPage() {
+  const t = useTranslations("AddStaffManually");
   const [deps, setDeps] = useState<Option[]>([]);
   const [levels, setLevels] = useState<Option[]>([]);
   const [rows, setRows] = useState<StaffRowInput[]>([{ ...EMPTY_ROW }]);
@@ -55,7 +58,7 @@ export default function AddStaffManuallyPage() {
         setLevels(levels);
       } catch (err) {
         console.error(err);
-        toast?.error?.("Failed to load departments and levels");
+        toast?.error?.(t("toasts.loadFailed"));
       } finally {
         if (active) setIsLoadingMeta(false);
       }
@@ -63,7 +66,7 @@ export default function AddStaffManuallyPage() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [t]);
 
   const updateRow = (idx: number, patch: Partial<StaffRowInput>) => {
     setRows((prev) => prev.map((r, i) => (i === idx ? { ...r, ...patch } : r)));
@@ -81,50 +84,50 @@ export default function AddStaffManuallyPage() {
     const parsed = StaffBulkSchema.safeParse(rows);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      toast?.error?.(first?.message ?? "Validation failed");
+      toast?.error?.(first?.message ?? t("toasts.validationFailed"));
       return;
     }
 
     startTransition(async () => {
       const res = await createStaffBulk(rows);
       if (res.ok) {
-        toast?.success?.(`Saved ${res.count} staff`);
+        toast?.success?.(t("toasts.saved", { count: res.count }));
         setRows([{ ...EMPTY_ROW }]);
       } else {
-        toast?.error?.(res.detail ?? "Save failed");
+        toast?.error?.(res.detail ?? t("toasts.saveFailed"));
       }
     });
   };
 
   return (
-    <div className="mx-auto w-full max-w-screen-xl p-4">
+    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
       {/* Header / Actions */}
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h1 className="text-xl font-semibold">Add Staff Manually</h1>
+        <h1 className="text-xl font-semibold">{t("title")}</h1>
         <div className="flex gap-2">
           <Button variant="secondary" onClick={addRow}>
-            Add row
+            {t("actions.addRow")}
           </Button>
           <Button onClick={saveAll} disabled={isPending || isLoadingMeta}>
-            {isPending ? "Saving..." : "Save all"}
+            {isPending ? t("actions.saving") : t("actions.saveAll")}
           </Button>
         </div>
       </div>
 
       {/* Desktop / Tablet TABLE (md and up) */}
-      <Card className="hidden md:block">
+      <Card className="hidden md:block w-full">
         <CardContent className="overflow-x-auto p-0">
           <table className="w-full text-sm">
-            <thead className="sticky top-0 z-10 bg-white shadow-sm">
+            <thead className="sticky top-0 z-10 bg-white">
               <tr className="text-left border-b">
-                <th className="py-3 pl-4 pr-3">Name</th>
-                <th className="py-3 pr-3">Department</th>
-                <th className="py-3 pr-3">Role</th>
-                <th className="py-3 pr-3">Staff ID</th>
-                <th className="py-3 pr-3">Email</th>
-                <th className="py-3 pr-3">Phone</th>
-                <th className="py-3 pr-3">Experience (yrs)</th>
-                <th className="py-3 pr-3">Level</th>
+                <th className="py-3 pl-4 pr-3">{t("table.name")}</th>
+                <th className="py-3 pr-3">{t("table.department")}</th>
+                <th className="py-3 pr-3">{t("table.role")}</th>
+                <th className="py-3 pr-3">{t("table.staffId")}</th>
+                <th className="py-3 pr-3">{t("table.email")}</th>
+                <th className="py-3 pr-3">{t("table.phone")}</th>
+                <th className="py-3 pr-3">{t("table.experience")}</th>
+                <th className="py-3 pr-3">{t("table.level")}</th>
                 <th className="py-3 pr-4"></th>
               </tr>
             </thead>
@@ -136,7 +139,7 @@ export default function AddStaffManuallyPage() {
                     <Input
                       value={r.name}
                       onChange={(e) => updateRow(idx, { name: e.target.value })}
-                      placeholder="Full name"
+                      placeholder={t("placeholders.fullName")}
                     />
                   </td>
 
@@ -151,11 +154,17 @@ export default function AddStaffManuallyPage() {
                     >
                       <SelectTrigger>
                         <SelectValue
-                          placeholder={isLoadingMeta ? "Loading..." : "(None)"}
+                          placeholder={
+                            isLoadingMeta
+                              ? t("placeholders.loading")
+                              : t("placeholders.none")
+                          }
                         />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NONE}>(None)</SelectItem>
+                        <SelectItem value={NONE}>
+                          {t("placeholders.none")}
+                        </SelectItem>
                         {deps.map((d) => (
                           <SelectItem key={d.id} value={d.id}>
                             {d.name}
@@ -172,9 +181,7 @@ export default function AddStaffManuallyPage() {
                       onValueChange={(v) => {
                         const ok = StaffRowSchema.pick({
                           role: true,
-                        }).safeParse({
-                          role: v,
-                        });
+                        }).safeParse({ role: v });
                         if (ok.success) {
                           updateRow(idx, { role: v as StaffRowInput["role"] });
                         }
@@ -184,8 +191,10 @@ export default function AddStaffManuallyPage() {
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value="STAFF">Staff</SelectItem>
-                        <SelectItem value="SCHEDULER">Scheduler</SelectItem>
+                        <SelectItem value="STAFF">{t("role.STAFF")}</SelectItem>
+                        <SelectItem value="SCHEDULER">
+                          {t("role.SCHEDULER")}
+                        </SelectItem>
                       </SelectContent>
                     </Select>
                   </td>
@@ -197,7 +206,7 @@ export default function AddStaffManuallyPage() {
                       onChange={(e) =>
                         updateRow(idx, { staffId: e.target.value })
                       }
-                      placeholder="Internal ID (optional)"
+                      placeholder={t("placeholders.internalId")}
                     />
                   </td>
 
@@ -209,7 +218,7 @@ export default function AddStaffManuallyPage() {
                       onChange={(e) =>
                         updateRow(idx, { email: e.target.value })
                       }
-                      placeholder="name@hospital.com"
+                      placeholder={t("placeholders.email")}
                     />
                   </td>
 
@@ -220,7 +229,7 @@ export default function AddStaffManuallyPage() {
                       onChange={(e) =>
                         updateRow(idx, { phone: e.target.value })
                       }
-                      placeholder="+60..."
+                      placeholder={t("placeholders.phone")}
                     />
                   </td>
 
@@ -245,7 +254,7 @@ export default function AddStaffManuallyPage() {
                                 : undefined,
                         });
                       }}
-                      placeholder="0"
+                      placeholder={t("placeholders.experience")}
                     />
                   </td>
 
@@ -260,11 +269,17 @@ export default function AddStaffManuallyPage() {
                     >
                       <SelectTrigger>
                         <SelectValue
-                          placeholder={isLoadingMeta ? "Loading..." : "(None)"}
+                          placeholder={
+                            isLoadingMeta
+                              ? t("placeholders.loading")
+                              : t("placeholders.none")
+                          }
                         />
                       </SelectTrigger>
                       <SelectContent>
-                        <SelectItem value={NONE}>(None)</SelectItem>
+                        <SelectItem value={NONE}>
+                          {t("placeholders.none")}
+                        </SelectItem>
                         {levels.map((l) => (
                           <SelectItem key={l.id} value={l.id}>
                             {l.name}
@@ -281,7 +296,7 @@ export default function AddStaffManuallyPage() {
                       onClick={() => removeRow(idx)}
                       disabled={rows.length === 1}
                     >
-                      Remove
+                      {t("table.remove")}
                     </Button>
                   </td>
                 </tr>
@@ -296,23 +311,24 @@ export default function AddStaffManuallyPage() {
         {rows.map((r, idx) => (
           <Card key={idx} className="p-3">
             <div className="mb-2 flex items-center justify-between">
-              <span className="font-medium">Row {idx + 1}</span>
+              <span className="font-medium">
+                {t("mobile.row", { index: idx + 1 })}
+              </span>
               <Button
                 variant="ghost"
                 size="sm"
                 onClick={() => removeRow(idx)}
                 disabled={rows.length === 1}
               >
-                Remove
+                {t("table.remove")}
               </Button>
             </div>
 
-            {/* Use a responsive grid to make fields align nicely on wider phones */}
             <div className="grid grid-cols-1 gap-3">
               <Input
                 value={r.name}
                 onChange={(e) => updateRow(idx, { name: e.target.value })}
-                placeholder="Full name"
+                placeholder={t("placeholders.fullName")}
               />
 
               <Select
@@ -327,11 +343,13 @@ export default function AddStaffManuallyPage() {
                 }}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Role" />
+                  <SelectValue placeholder={t("table.role")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="STAFF">Staff</SelectItem>
-                  <SelectItem value="SCHEDULER">Scheduler</SelectItem>
+                  <SelectItem value="STAFF">{t("role.STAFF")}</SelectItem>
+                  <SelectItem value="SCHEDULER">
+                    {t("role.SCHEDULER")}
+                  </SelectItem>
                 </SelectContent>
               </Select>
 
@@ -345,12 +363,14 @@ export default function AddStaffManuallyPage() {
                 <SelectTrigger>
                   <SelectValue
                     placeholder={
-                      isLoadingMeta ? "Loading..." : "Department (optional)"
+                      isLoadingMeta
+                        ? t("placeholders.loading")
+                        : t("placeholders.departmentOptional")
                     }
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>(None)</SelectItem>
+                  <SelectItem value={NONE}>{t("placeholders.none")}</SelectItem>
                   {deps.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {d.name}
@@ -362,20 +382,20 @@ export default function AddStaffManuallyPage() {
               <Input
                 value={r.staffId ?? ""}
                 onChange={(e) => updateRow(idx, { staffId: e.target.value })}
-                placeholder="Internal ID (optional)"
+                placeholder={t("placeholders.internalId")}
               />
 
               <Input
                 type="email"
                 value={r.email}
                 onChange={(e) => updateRow(idx, { email: e.target.value })}
-                placeholder="name@hospital.com"
+                placeholder={t("placeholders.email")}
               />
 
               <Input
                 value={r.phone ?? ""}
                 onChange={(e) => updateRow(idx, { phone: e.target.value })}
-                placeholder="+60..."
+                placeholder={t("placeholders.phone")}
               />
 
               <Input
@@ -395,7 +415,7 @@ export default function AddStaffManuallyPage() {
                           : undefined,
                   });
                 }}
-                placeholder="Experience (yrs)"
+                placeholder={t("table.experience")}
               />
 
               <Select
@@ -408,12 +428,14 @@ export default function AddStaffManuallyPage() {
                 <SelectTrigger>
                   <SelectValue
                     placeholder={
-                      isLoadingMeta ? "Loading..." : "Level (optional)"
+                      isLoadingMeta
+                        ? t("placeholders.loading")
+                        : t("placeholders.levelOptional")
                     }
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>(None)</SelectItem>
+                  <SelectItem value={NONE}>{t("placeholders.none")}</SelectItem>
                   {levels.map((l) => (
                     <SelectItem key={l.id} value={l.id}>
                       {l.name}
@@ -428,14 +450,14 @@ export default function AddStaffManuallyPage() {
         {/* Mobile action bar */}
         <div className="sticky bottom-3 z-10 mt-2 flex gap-2">
           <Button className="flex-1" variant="secondary" onClick={addRow}>
-            Add row
+            {t("actions.addRow")}
           </Button>
           <Button
             className="flex-1"
             onClick={saveAll}
             disabled={isPending || isLoadingMeta}
           >
-            {isPending ? "Saving..." : "Save all"}
+            {isPending ? t("actions.saving") : t("actions.saveAll")}
           </Button>
         </div>
       </div>

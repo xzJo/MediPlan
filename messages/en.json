@@ -120,7 +120,6 @@
       "delete": "Delete {name}"
     }
   },
-
   "Errors": {
     "notAuthenticated": "You need to sign in first.",
     "hospitalNotFound": "We couldn’t find your hospital. Please contact support.",
@@ -134,5 +133,49 @@
     "noPermission": "You don’t have permission to do that.",
     "network": "Network error. Please check your connection.",
     "unknown": "Something went wrong. Please try again."
+  },
+  "AddStaffManually": {
+    "title": "Add Staff Manually",
+    "actions": {
+      "addRow": "Add row",
+      "saveAll": "Save all",
+      "saving": "Saving..."
+    },
+    "toasts": {
+      "loadFailed": "Failed to load departments and levels",
+      "saved": "Saved {count} staff",
+      "saveFailed": "Save failed",
+      "validationFailed": "Validation failed",
+      "uniqueViolation": "Email or Staff ID already exists in this hospital. Please fix duplicates and try again."
+    },
+    "table": {
+      "name": "Name",
+      "department": "Department",
+      "role": "Role",
+      "staffId": "Staff ID",
+      "email": "Email",
+      "phone": "Phone",
+      "experience": "Experience (yrs)",
+      "level": "Level",
+      "remove": "Remove"
+    },
+    "placeholders": {
+      "none": "(None)",
+      "loading": "Loading...",
+      "fullName": "Full name",
+      "internalId": "Internal ID (optional)",
+      "email": "name@example.com",
+      "phone": "+86...",
+      "experience": "0",
+      "departmentOptional": "Department (optional)",
+      "levelOptional": "Level (optional)"
+    },
+    "mobile": {
+      "row": "Row {index}"
+    },
+    "role": {
+      "STAFF": "Staff",
+      "SCHEDULER": "Scheduler"
+    }
   }
 }
