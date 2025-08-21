@@ -1,5 +1,6 @@
 {
   "Loader": { "loading": "Loading..." },
+
   "Landing": {
     "title": "Welcome to MediPlan",
     "subtitle": "Smart scheduling, worry-free shifts",
@@ -16,6 +17,7 @@
       "ctaAria": "Log in to your account"
     }
   },
+
   "RegisterAdmin": {
     "title": "Welcome to MediPlan",
     "subtitle": "Create your admin account",
@@ -32,6 +34,7 @@
     "registeringButton": "Registering...",
     "adminRegistered": "Admin registered! Please verify your email."
   },
+
   "Login": {
     "title": "Welcome back",
     "subtitle": "Sign in to your account",
@@ -40,6 +43,7 @@
     "loginButton": "Login",
     "loggingInButton": "Logging in..."
   },
+
   "TopNav": {
     "admin": "Admin",
     "scheduler": "Scheduler",
@@ -49,6 +53,7 @@
     "logOut": "Log out",
     "manageHospital": "Manage hospital"
   },
+
   "ManageHospital": {
     "title": "Manage Hospital",
     "options": {
@@ -66,6 +71,7 @@
       }
     }
   },
+
   "DepartmentsPage": {
     "title": "Manage Departments",
     "loading": "Loading…",
@@ -93,6 +99,7 @@
       "delete": "Delete {name}"
     }
   },
+
   "LevelsPage": {
     "title": "Manage Levels",
     "loading": "Loading…",
@@ -120,6 +127,7 @@
       "delete": "Delete {name}"
     }
   },
+
   "Errors": {
     "notAuthenticated": "You need to sign in first.",
     "hospitalNotFound": "We couldn’t find your hospital. Please contact support.",
@@ -134,6 +142,7 @@
     "network": "Network error. Please check your connection.",
     "unknown": "Something went wrong. Please try again."
   },
+
   "AddStaffManually": {
     "title": "Add Staff Manually",
     "actions": {
@@ -184,6 +193,7 @@
       "SCHEDULER": "Scheduler"
     }
   },
+
   "StaffList": {
     "title": "Staff",
     "addStaff": "Add staff",
@@ -219,6 +229,15 @@
       }
     },
 
+    "filters": {
+      "department": "Department",
+      "role": "Role",
+      "level": "Level",
+      "allDepartments": "All departments",
+      "allRoles": "All roles",
+      "allLevels": "All levels"
+    },
+
     "actions": {
       "view": "View",
       "edit": "Edit",
@@ -226,6 +245,7 @@
       "save": "Save",
       "cancel": "Cancel"
     },
+
     "table": {
       "name": "Name",
       "department": "Department",
@@ -236,6 +256,7 @@
       "experience": "Experience",
       "level": "Level"
     },
+
     "role": {
       "STAFF": "Staff",
       "SCHEDULER": "Scheduler"

@@ -74,8 +74,17 @@ export default function StaffListPage() {
   const [editMap, setEditMap] = useState<Record<string, EditRow>>({});
   const [isPending, startTransition] = useTransition();
 
+  // Delete dialog
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
+
+  // Filter dept, role, level
+  const ALL = "__all__";
+  const [deptFilter, setDeptFilter] = useState<string | null>(null);
+  const [roleFilter, setRoleFilter] = useState<"STAFF" | "SCHEDULER" | null>(
+    null
+  );
+  const [levelFilter, setLevelFilter] = useState<string | null>(null);
 
   // Load list
   useEffect(() => {
@@ -103,23 +112,32 @@ export default function StaffListPage() {
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
-    if (!q) return items;
-    return items.filter((it) => {
-      const hay = [
-        it.name,
-        it.departmentName ?? "",
-        it.role,
-        it.staffId ?? "",
-        it.email,
-        it.phone ?? "",
-        it.levelName ?? "",
-        it.experience?.toString() ?? "",
-      ]
-        .join(" ")
-        .toLowerCase();
-      return hay.includes(q);
-    });
-  }, [items, query]);
+    let arr = !q
+      ? items
+      : items.filter((it) => {
+          const hay = [
+            it.name,
+            it.departmentName ?? "",
+            it.role,
+            it.staffId ?? "",
+            it.email,
+            it.phone ?? "",
+            it.levelName ?? "",
+            it.experience?.toString() ?? "",
+          ]
+            .join(" ")
+            .toLowerCase();
+          return hay.includes(q);
+        });
+
+    if (deptFilter)
+      arr = arr.filter((it) => (it.departmentId ?? "") === deptFilter);
+    if (roleFilter) arr = arr.filter((it) => it.role === roleFilter);
+    if (levelFilter)
+      arr = arr.filter((it) => (it.levelId ?? "") === levelFilter);
+
+    return arr;
+  }, [items, query, deptFilter, roleFilter, levelFilter]);
 
   const selectedInFiltered = useMemo(() => {
     let n = 0;
@@ -276,7 +294,7 @@ export default function StaffListPage() {
   return (
     <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
       {/* Header — Row 1: Title + Add staff */}
-      <div className="mb-2 flex items-center justify-between gap-2">
+      <div className="mb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <h1 className="text-xl font-semibold">{t("title")}</h1>
         <Button asChild>
           <Link href={`/${locale}/admin/staff/add-manually`}>
@@ -284,15 +302,72 @@ export default function StaffListPage() {
           </Link>
         </Button>
       </div>
-      {/* Header — Row 2: Search (left) + Edit/Delete (right) */}
+      {/* Header — Row 2: Search/Filters (left) + Edit/Delete (right) */}
       <div className="mb-4 flex items-center justify-between gap-2">
-        <Input
-          className="flex-1 min-w-0"
-          placeholder={t("searchPlaceholder")}
-          value={query}
-          onChange={(e) => setQuery(e.target.value)}
-        />
-        <div className="flex items-center gap-2">
+        {/* Left: search + filters */}
+        <div className="flex items-center gap-2 flex-1 min-w-0 pr-3 sm:pr-6">
+          <Input
+            className="flex-1 min-w-0"
+            placeholder={t("searchPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+
+          {/* Department filter */}
+          <Select
+            value={deptFilter ?? undefined}
+            onValueChange={(v) => setDeptFilter(v === ALL ? null : v)}
+          >
+            <SelectTrigger className="min-w-[12rem]">
+              <SelectValue placeholder={t("filters.department")} />
+            </SelectTrigger>
+            <SelectContent className="w-[var(--radix-select-trigger-width)]">
+              <SelectItem value={ALL}>{t("filters.allDepartments")}</SelectItem>
+              {deps.map((d) => (
+                <SelectItem key={d.id} value={d.id}>
+                  {d.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+
+          {/* Role filter */}
+          <Select
+            value={roleFilter ?? undefined}
+            onValueChange={(v) =>
+              setRoleFilter(v === ALL ? null : (v as "STAFF" | "SCHEDULER"))
+            }
+          >
+            <SelectTrigger className="min-w-[10rem]">
+              <SelectValue placeholder={t("filters.role")} />
+            </SelectTrigger>
+            <SelectContent className="w-[var(--radix-select-trigger-width)]">
+              <SelectItem value={ALL}>{t("filters.allRoles")}</SelectItem>
+              <SelectItem value="STAFF">{t("role.STAFF")}</SelectItem>
+              <SelectItem value="SCHEDULER">{t("role.SCHEDULER")}</SelectItem>
+            </SelectContent>
+          </Select>
+
+          {/* Level filter */}
+          <Select
+            value={levelFilter ?? undefined}
+            onValueChange={(v) => setLevelFilter(v === ALL ? null : v)}
+          >
+            <SelectTrigger className="min-w-[12rem]">
+              <SelectValue placeholder={t("filters.level")} />
+            </SelectTrigger>
+            <SelectContent className="w-[var(--radix-select-trigger-width)]">
+              <SelectItem value={ALL}>{t("filters.allLevels")}</SelectItem>
+              {levels.map((l) => (
+                <SelectItem key={l.id} value={l.id}>
+                  {l.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        {/* Right: Edit / Delete */}
+        <div className="flex items-center gap-2 shrink-0">
           <Button
             variant="secondary"
             disabled={selected.size === 0 || isEditing}
@@ -681,7 +756,6 @@ export default function StaffListPage() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
-      ;
     </div>
   );
 }

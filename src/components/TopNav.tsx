@@ -60,7 +60,6 @@ export function TopNav() {
         return;
       }
 
-      // Call your API route to fetch the profile from Prisma
       const res = await fetch(`/api/profile/${user.id}`);
       if (res.ok) {
         const data = await res.json();

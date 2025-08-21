@@ -215,6 +215,15 @@
       }
     },
 
+    "filters": {
+      "department": "部门",
+      "role": "角色",
+      "level": "等级",
+      "allDepartments": "所有部门",
+      "allRoles": "所有角色",
+      "allLevels": "所有等级"
+    },
+
     "actions": {
       "view": "查看",
       "edit": "编辑",

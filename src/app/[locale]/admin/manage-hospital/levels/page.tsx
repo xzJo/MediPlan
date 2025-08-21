@@ -25,7 +25,7 @@ type ErrorKey =
   | "addFailed"
   | "deleteFailed"
   | "renameFailed"
-  | "duplicateDepartment" // we'll reuse this key for duplicate constraint; you can alias to duplicateLevel in messages if you prefer
+  | "duplicateDepartment"
   | "missingRequired"
   | "noPermission"
   | "network"
@@ -46,7 +46,7 @@ export default function LevelsPage() {
   // map supabase error messages
   const mapError = (msg?: string): ErrorKey => {
     if (!msg) return "unknown";
-    if (msg.includes("duplicate key")) return "duplicateDepartment"; // rename in i18n to 'duplicateLevel' if you want
+    if (msg.includes("duplicate key")) return "duplicateDepartment";
     if (msg.includes("permission")) return "noPermission";
     if (msg.includes("null value")) return "missingRequired";
     if (msg.includes("network")) return "network";
