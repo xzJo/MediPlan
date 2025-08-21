@@ -203,10 +203,25 @@
     "placeholders": {
       "none": "None"
     },
+
+    "confirmDeleteOne": "Delete this staff member? This can’t be undone.",
+    "confirmDeleteN": "Delete {count} selected staff? This can’t be undone.",
+    "deleted": "Deleted {count} staff.",
+    "deleteFailed": "Could not delete.",
+    "deleting": "Deleting…",
+
+    "dialogs": {
+      "delete": {
+        "title": "Delete staff",
+        "descOne": "This will permanently delete this staff member. This can’t be undone.",
+        "descN": "This will permanently delete {count} staff. This can’t be undone."
+      }
+    },
+
     "actions": {
       "view": "View",
       "edit": "Edit",
-      "editSelected": "Edit selected",
+      "delete": "Delete",
       "save": "Save",
       "cancel": "Cancel"
     },

@@ -144,3 +144,36 @@ export async function updateStaffBulk(rows: unknown) {
     } as const;
   }
 }
+
+/** ===== Bulk delete schema & action ===== */
+const DeleteIdsSchema = z.array(z.string().uuid()).min(1, "validation.noRows");
+
+export async function deleteStaffBulk(ids: unknown) {
+  const hospitalId = await getCurrentHospitalId();
+  const parsed = DeleteIdsSchema.safeParse(ids);
+
+  if (!parsed.success) {
+    const first = parsed.error.issues[0];
+    return {
+      ok: false,
+      error: "validation",
+      detail: first?.message ?? "validation.noRows",
+    } as const;
+  }
+
+  try {
+    const res = await prisma.staff.deleteMany({
+      where: {
+        hospitalId,
+        id: { in: parsed.data },
+      },
+    });
+    return { ok: true, count: res.count } as const;
+  } catch (e) {
+    return {
+      ok: false,
+      error: "db_error",
+      detail: e instanceof Error ? e.message : "Database error",
+    } as const;
+  }
+}

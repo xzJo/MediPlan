@@ -9,6 +9,7 @@ import {
   fetchDepartmentsAndLevels,
   updateStaffBulk,
   type StaffItem,
+  deleteStaffBulk,
 } from "./action";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -30,6 +31,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { MoreHorizontal } from "lucide-react";
 import { toast } from "sonner";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 
 type Option = { id: string; name: string };
 type EditRow = {
@@ -64,6 +73,9 @@ export default function StaffListPage() {
   const [isEditing, setIsEditing] = useState(false);
   const [editMap, setEditMap] = useState<Record<string, EditRow>>({});
   const [isPending, startTransition] = useTransition();
+
+  const [deleteOpen, setDeleteOpen] = useState(false);
+  const [deleteIds, setDeleteIds] = useState<string[]>([]);
 
   // Load list
   useEffect(() => {
@@ -126,6 +138,7 @@ export default function StaffListPage() {
     setSelected(next);
   };
 
+  // EDIT
   /** Begin editing for the given ids (or current selection) */
   const beginEdit = (ids?: string[]) => {
     const editIds = ids ?? Array.from(selected);
@@ -221,33 +234,75 @@ export default function StaffListPage() {
     });
   };
 
+  // DELETE
+  // open the dialog with given ids
+  const askDelete = (ids: string[]) => {
+    if (!ids.length) return;
+    setDeleteIds(ids);
+    setDeleteOpen(true);
+  };
+
+  // confirm from dialog
+  const confirmDelete = () => {
+    startTransition(async () => {
+      const res = await deleteStaffBulk(deleteIds);
+      if (res.ok) {
+        setItems((prev) => prev.filter((it) => !deleteIds.includes(it.id)));
+        setSelected((prev) => {
+          const next = new Set(prev);
+          deleteIds.forEach((id) => next.delete(id));
+          return next;
+        });
+        toast.success(t("deleted", { count: deleteIds.length }));
+        setDeleteOpen(false);
+        setDeleteIds([]);
+      } else {
+        const key = res.detail;
+        const msg =
+          typeof key === "string" && key.startsWith("validation.")
+            ? t(key)
+            : res.detail || t("deleteFailed");
+        toast.error(msg);
+      }
+    });
+  };
+
   return (
     <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
-      {/* Header */}
-      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+      {/* Header — Row 1: Title + Add staff */}
+      <div className="mb-2 flex items-center justify-between gap-2">
         <h1 className="text-xl font-semibold">{t("title")}</h1>
-        <div className="flex gap-2">
-          <Input
-            className="w-full sm:w-64"
-            placeholder={t("searchPlaceholder")}
-            value={query}
-            onChange={(e) => setQuery(e.target.value)}
-          />
-          <Button asChild>
-            <Link href={`/${locale}/admin/staff/add-manually`}>
-              {t("addStaff")}
-            </Link>
-          </Button>
+        <Button asChild>
+          <Link href={`/${locale}/admin/staff/add-manually`}>
+            {t("addStaff")}
+          </Link>
+        </Button>
+      </div>
+      {/* Header — Row 2: Search (left) + Edit/Delete (right) */}
+      <div className="mb-4 flex items-center justify-between gap-2">
+        <Input
+          className="flex-1 min-w-0"
+          placeholder={t("searchPlaceholder")}
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <div className="flex items-center gap-2">
           <Button
             variant="secondary"
             disabled={selected.size === 0 || isEditing}
             onClick={() => beginEdit()}
           >
-            {t("actions.editSelected")}
+            {t("actions.edit")}
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={selected.size === 0 || isEditing || isPending}
+            onClick={() => askDelete(Array.from(selected))}
+          >
+            {t("actions.delete")}
           </Button>
         </div>
       </div>
-
       {/* Desktop / Tablet TABLE */}
       <Card className="hidden md:block w-full">
         <CardContent className="overflow-x-auto p-0">
@@ -543,6 +598,12 @@ export default function StaffListPage() {
                             <DropdownMenuItem onClick={() => beginEdit([r.id])}>
                               {t("actions.edit")}
                             </DropdownMenuItem>
+                            <DropdownMenuItem
+                              onClick={() => askDelete([r.id])}
+                              className="text-destructive focus:text-destructive"
+                            >
+                              {t("actions.delete")}
+                            </DropdownMenuItem>
                           </DropdownMenuContent>
                         </DropdownMenu>
                       </td>
@@ -554,7 +615,6 @@ export default function StaffListPage() {
           </table>
         </CardContent>
       </Card>
-
       {/* Sticky edit bar */}
       {isEditing && (
         <div className="sticky bottom-3 z-10 mt-3 flex gap-2">
@@ -566,8 +626,49 @@ export default function StaffListPage() {
           </Button>
         </div>
       )}
+      {/* Confirm deletion dialog*/}
+      <Dialog
+        open={deleteOpen}
+        onOpenChange={(o) => {
+          if (!o && !isPending) {
+            // prevent closing while deleting
+            setDeleteOpen(false);
+            setDeleteIds([]);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("dialogs.delete.title")}</DialogTitle>
+            <DialogDescription>
+              {deleteIds.length === 1
+                ? t("dialogs.delete.descOne")
+                : t("dialogs.delete.descN", { count: deleteIds.length })}
+            </DialogDescription>
+          </DialogHeader>
 
-      {/* (Mobile list can be adapted similarly if you want in-line editing there too) */}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setDeleteOpen(false);
+                setDeleteIds([]);
+              }}
+              disabled={isPending}
+            >
+              {t("actions.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={confirmDelete}
+              disabled={isPending}
+            >
+              {isPending ? t("deleting") : t("actions.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      ;
     </div>
   );
 }
