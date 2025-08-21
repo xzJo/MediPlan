@@ -22,8 +22,6 @@ import {
   SelectItem,
   SelectValue,
 } from "@/components/ui/select";
-
-// optional toast (remove or swap if you use a different notifier)
 import { toast } from "sonner";
 
 type Option = { id: string; name: string };
@@ -59,7 +57,7 @@ export default function AddStaffManuallyPage() {
         setLevels(levels);
       } catch (err) {
         console.error(err);
-        toast?.error?.(t("toasts.loadFailed"));
+        toast.error(t("toasts.loadFailed"));
       } finally {
         if (active) setIsLoadingMeta(false);
       }
@@ -85,17 +83,17 @@ export default function AddStaffManuallyPage() {
     const parsed = StaffBulkSchema.safeParse(rows);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      toast?.error?.(first?.message ?? t("toasts.validationFailed"));
+      toast.error(first?.message ?? t("toasts.validationFailed"));
       return;
     }
 
     startTransition(async () => {
       const res = await createStaffBulk(rows);
       if (res.ok) {
-        toast?.success?.(t("toasts.saved", { count: res.count }));
+        toast.success(t("toasts.saved", { count: res.count }));
         setRows([{ ...EMPTY_ROW }]);
       } else {
-        toast?.error?.(res.detail ?? t("toasts.saveFailed"));
+        toast.error(res.detail ?? t("toasts.saveFailed"));
       }
     });
   };
