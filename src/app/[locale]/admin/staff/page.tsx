@@ -54,6 +54,7 @@ type EditRow = {
 };
 
 const NONE = "__none__";
+const ALL = "__all__";
 
 export default function StaffListPage() {
   const t = useTranslations("StaffList");
@@ -69,7 +70,7 @@ export default function StaffListPage() {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<Set<string>>(new Set());
 
-  // Edit mode state
+  // Edit mode
   const [isEditing, setIsEditing] = useState(false);
   const [editMap, setEditMap] = useState<Record<string, EditRow>>({});
   const [isPending, startTransition] = useTransition();
@@ -78,15 +79,14 @@ export default function StaffListPage() {
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
 
-  // Filter dept, role, level
-  const ALL = "__all__";
+  // Filters
   const [deptFilter, setDeptFilter] = useState<string | null>(null);
   const [roleFilter, setRoleFilter] = useState<"STAFF" | "SCHEDULER" | null>(
     null
   );
   const [levelFilter, setLevelFilter] = useState<string | null>(null);
 
-  // Load list
+  // Load
   useEffect(() => {
     let active = true;
     (async () => {
@@ -163,12 +163,10 @@ export default function StaffListPage() {
   };
 
   // EDIT
-  /** Begin editing for the given ids (or current selection) */
   const beginEdit = (ids?: string[]) => {
     const editIds = ids ?? Array.from(selected);
     if (editIds.length === 0) return;
 
-    // build edit map from items
     const map: Record<string, EditRow> = {};
     for (const id of editIds) {
       const r = items.find((x) => x.id === id);
@@ -202,7 +200,6 @@ export default function StaffListPage() {
   const saveEdit = () => {
     const payload = Object.values(editMap).map((r) => ({
       ...r,
-      // normalize "" -> null according to server action expectations
       departmentId: r.departmentId === "" ? null : r.departmentId,
       levelId: r.levelId === "" ? null : r.levelId,
       staffId: r.staffId ?? "",
@@ -216,7 +213,6 @@ export default function StaffListPage() {
     startTransition(async () => {
       const res = await updateStaffBulk(payload);
       if (res.ok) {
-        // merge edited rows back into items
         const nameBy = (arr: Option[], id?: string | null) =>
           id ? arr.find((o) => o.id === id)?.name ?? null : null;
 
@@ -259,14 +255,12 @@ export default function StaffListPage() {
   };
 
   // DELETE
-  // open the dialog with given ids
   const askDelete = (ids: string[]) => {
     if (!ids.length) return;
     setDeleteIds(ids);
     setDeleteOpen(true);
   };
 
-  // confirm from dialog
   const confirmDelete = () => {
     startTransition(async () => {
       const res = await deleteStaffBulk(deleteIds);
@@ -293,21 +287,22 @@ export default function StaffListPage() {
 
   return (
     <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
-      {/* Header — Row 1: Title + Add staff */}
+      {/* Row 1: Title + Add (stacks on small) */}
       <div className="mb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <h1 className="text-xl font-semibold">{t("title")}</h1>
-        <Button asChild>
+        <Button asChild className="w-full sm:w-auto">
           <Link href={`/${locale}/admin/staff/add-manually`}>
             {t("addStaff")}
           </Link>
         </Button>
       </div>
-      {/* Header — Row 2: Search/Filters (left) + Edit/Delete (right) */}
-      <div className="mb-4 flex items-center justify-between gap-2">
-        {/* Left: search + filters */}
-        <div className="flex items-center gap-2 flex-1 min-w-0 pr-3 sm:pr-6">
+
+      {/* Row 2: Search/Filters (left) + Actions (right) */}
+      <div className="mb-4 flex flex-row sm:flex-col md:flex-row md:items-center md:justify-between gap-3">
+        {/* Left: search + filters (wraps on small) */}
+        <div className="flex flex-col sm:flex-row sm:flex-wrap gap-2 flex-1 min-w-0 md:pr-6">
           <Input
-            className="flex-1 min-w-0"
+            className="w-full sm:flex-1 min-w-0"
             placeholder={t("searchPlaceholder")}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
@@ -318,7 +313,7 @@ export default function StaffListPage() {
             value={deptFilter ?? undefined}
             onValueChange={(v) => setDeptFilter(v === ALL ? null : v)}
           >
-            <SelectTrigger className="min-w-[12rem]">
+            <SelectTrigger className="w-full sm:w-auto md:min-w-[12rem]">
               <SelectValue placeholder={t("filters.department")} />
             </SelectTrigger>
             <SelectContent className="w-[var(--radix-select-trigger-width)]">
@@ -338,7 +333,7 @@ export default function StaffListPage() {
               setRoleFilter(v === ALL ? null : (v as "STAFF" | "SCHEDULER"))
             }
           >
-            <SelectTrigger className="min-w-[10rem]">
+            <SelectTrigger className="w-full sm:w-auto md:min-w-[10rem]">
               <SelectValue placeholder={t("filters.role")} />
             </SelectTrigger>
             <SelectContent className="w-[var(--radix-select-trigger-width)]">
@@ -353,7 +348,7 @@ export default function StaffListPage() {
             value={levelFilter ?? undefined}
             onValueChange={(v) => setLevelFilter(v === ALL ? null : v)}
           >
-            <SelectTrigger className="min-w-[12rem]">
+            <SelectTrigger className="w-full sm:w-auto md:min-w-[12rem]">
               <SelectValue placeholder={t("filters.level")} />
             </SelectTrigger>
             <SelectContent className="w-[var(--radix-select-trigger-width)]">
@@ -366,10 +361,12 @@ export default function StaffListPage() {
             </SelectContent>
           </Select>
         </div>
-        {/* Right: Edit / Delete */}
-        <div className="flex items-center gap-2 shrink-0">
+
+        {/* Right: Actions (stacked <lg, row ≥lg) */}
+        <div className="flex flex-row sm:flex-col md:flex-row gap-2 w-auto sm:w-full md:w-auto items-center sm:items-stretch md:items-center">
           <Button
             variant="secondary"
+            className="w-auto sm:w-full md:w-auto"
             disabled={selected.size === 0 || isEditing}
             onClick={() => beginEdit()}
           >
@@ -377,6 +374,7 @@ export default function StaffListPage() {
           </Button>
           <Button
             variant="secondary"
+            className="w-auto sm:w-full md:w-auto"
             disabled={selected.size === 0 || isEditing || isPending}
             onClick={() => askDelete(Array.from(selected))}
           >
@@ -384,6 +382,7 @@ export default function StaffListPage() {
           </Button>
         </div>
       </div>
+
       {/* Counter */}
       <div className="mb-2 text-xs sm:text-sm text-muted-foreground">
         {t("counterSelected", {
@@ -391,6 +390,7 @@ export default function StaffListPage() {
           total: filtered.length,
         })}
       </div>
+
       {/* Desktop / Tablet TABLE */}
       <Card className="hidden md:block w-full">
         <CardContent className="overflow-x-auto p-0">
@@ -423,7 +423,7 @@ export default function StaffListPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr className="border-b last:border-0 align-center">
+                <tr className="border-b last:border-0 align-top">
                   <td
                     colSpan={10}
                     className="py-2 text-center text-muted-foreground"
@@ -446,17 +446,14 @@ export default function StaffListPage() {
                   const editing = editMap[r.id];
 
                   return (
-                    <tr
-                      key={r.id}
-                      className="border-b last:border-0 align-center"
-                    >
+                    <tr key={r.id} className="border-b last:border-0 align-top">
                       {/* Select box */}
                       <td className="py-2 pl-4 pr-3">
                         <Checkbox
                           checked={!!selected.has(r.id)}
                           onCheckedChange={(ck) => toggleRowSelect(r.id, !!ck)}
                           aria-label={t("selectRow")}
-                          disabled={isEditing} // lock selection while editing
+                          disabled={isEditing}
                         />
                       </td>
 
@@ -492,10 +489,7 @@ export default function StaffListPage() {
                                 placeholder={
                                   metaLoading
                                     ? t("loading")
-                                    : t("departmentPlaceholder", {
-                                        // fallback text if nothing chosen
-                                        defaultValue: t("table.department"),
-                                      } as never)
+                                    : t("table.department")
                                 }
                               />
                             </SelectTrigger>
@@ -640,11 +634,7 @@ export default function StaffListPage() {
                             <SelectTrigger className="w-full">
                               <SelectValue
                                 placeholder={
-                                  metaLoading
-                                    ? t("loading")
-                                    : t("levelPlaceholder", {
-                                        defaultValue: t("table.level"),
-                                      } as never)
+                                  metaLoading ? t("loading") : t("table.level")
                                 }
                               />
                             </SelectTrigger>
@@ -664,7 +654,7 @@ export default function StaffListPage() {
                         )}
                       </td>
 
-                      {/* More (per-row edit triggers single-row edit) */}
+                      {/* More */}
                       <td className="py-2 pr-4">
                         <DropdownMenu>
                           <DropdownMenuTrigger asChild>
@@ -703,6 +693,250 @@ export default function StaffListPage() {
           </table>
         </CardContent>
       </Card>
+
+      {/* Mobile LIST (cards) */}
+      <div className="md:hidden space-y-3">
+        {loading ? (
+          <Card className="p-3 text-center text-muted-foreground">
+            {t("loading")}
+          </Card>
+        ) : filtered.length === 0 ? (
+          <Card className="p-3 text-center text-muted-foreground">
+            {t("empty")}
+          </Card>
+        ) : (
+          filtered.map((r) => {
+            const isRowEditing = isEditing && !!editMap[r.id];
+            const editing = editMap[r.id];
+
+            return (
+              <Card key={r.id} className="p-3">
+                {/* Top: checkbox + name + menu */}
+                <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Checkbox
+                      checked={!!selected.has(r.id)}
+                      onCheckedChange={(ck) => toggleRowSelect(r.id, !!ck)}
+                      aria-label={t("selectRow")}
+                      disabled={isEditing}
+                    />
+                    <div className="font-medium">
+                      {isRowEditing ? (
+                        <Input
+                          value={editing.name}
+                          onChange={(e) =>
+                            updateEdit(r.id, { name: e.target.value })
+                          }
+                          placeholder={t("table.name")}
+                        />
+                      ) : (
+                        r.name || "—"
+                      )}
+                    </div>
+                  </div>
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("moreActions")}
+                        disabled={isEditing}
+                      >
+                        <MoreHorizontal className="h-4 w-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end">
+                      <DropdownMenuItem asChild>
+                        <Link href={`/${locale}/admin/staff/${r.id}`}>
+                          {t("actions.view")}
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem onClick={() => beginEdit([r.id])}>
+                        {t("actions.edit")}
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={() => askDelete([r.id])}
+                        className="text-destructive focus:text-destructive"
+                      >
+                        {t("actions.delete")}
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                </div>
+
+                {/* Body: details (view vs edit) */}
+                {!isRowEditing ? (
+                  <div className="mt-3 grid grid-cols-2 gap-x-3 gap-y-1 text-sm">
+                    <div className="text-muted-foreground">
+                      {t("table.department")}
+                    </div>
+                    <div>{r.departmentName || "—"}</div>
+
+                    <div className="text-muted-foreground">
+                      {t("table.role")}
+                    </div>
+                    <div>{t(`role.${r.role}`)}</div>
+
+                    <div className="text-muted-foreground">
+                      {t("table.staffId")}
+                    </div>
+                    <div>{r.staffId || "—"}</div>
+
+                    <div className="text-muted-foreground">
+                      {t("table.email")}
+                    </div>
+                    <div className="truncate">
+                      <a
+                        href={`mailto:${r.email}`}
+                        className="underline underline-offset-2"
+                      >
+                        {r.email}
+                      </a>
+                    </div>
+
+                    <div className="text-muted-foreground">
+                      {t("table.phone")}
+                    </div>
+                    <div>{r.phone || "—"}</div>
+
+                    <div className="text-muted-foreground">
+                      {t("table.experience")}
+                    </div>
+                    <div>
+                      {typeof r.experience === "number" ? r.experience : "—"}
+                    </div>
+
+                    <div className="text-muted-foreground">
+                      {t("table.level")}
+                    </div>
+                    <div>{r.levelName || "—"}</div>
+                  </div>
+                ) : (
+                  <div className="mt-3 grid grid-cols-1 gap-2">
+                    {/* Department */}
+                    <Select
+                      value={editing.departmentId || undefined}
+                      onValueChange={(v) =>
+                        updateEdit(r.id, {
+                          departmentId: v === NONE ? "" : v,
+                        })
+                      }
+                      disabled={metaLoading}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue
+                          placeholder={
+                            metaLoading ? t("loading") : t("table.department")
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent className="w-[var(--radix-select-trigger-width)]">
+                        <SelectItem value={NONE}>
+                          {t("placeholders.none")}
+                        </SelectItem>
+                        {deps.map((d) => (
+                          <SelectItem key={d.id} value={d.id}>
+                            {d.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+
+                    {/* Role */}
+                    <Select
+                      value={editing.role}
+                      onValueChange={(v) =>
+                        updateEdit(r.id, { role: v as EditRow["role"] })
+                      }
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue />
+                      </SelectTrigger>
+                      <SelectContent className="w-[var(--radix-select-trigger-width)]">
+                        <SelectItem value="STAFF">{t("role.STAFF")}</SelectItem>
+                        <SelectItem value="SCHEDULER">
+                          {t("role.SCHEDULER")}
+                        </SelectItem>
+                      </SelectContent>
+                    </Select>
+
+                    {/* Staff ID / Email / Phone / Exp / Level */}
+                    <Input
+                      value={editing.staffId}
+                      onChange={(e) =>
+                        updateEdit(r.id, { staffId: e.target.value })
+                      }
+                      placeholder={t("table.staffId")}
+                    />
+                    <Input
+                      type="email"
+                      value={editing.email}
+                      onChange={(e) =>
+                        updateEdit(r.id, { email: e.target.value })
+                      }
+                      placeholder={t("table.email")}
+                    />
+                    <Input
+                      value={editing.phone}
+                      onChange={(e) =>
+                        updateEdit(r.id, { phone: e.target.value })
+                      }
+                      placeholder={t("table.phone")}
+                    />
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={
+                        typeof editing.experience === "number"
+                          ? String(editing.experience)
+                          : editing.experience ?? ""
+                      }
+                      onChange={(e) => {
+                        const val = e.target.value.trim();
+                        updateEdit(r.id, {
+                          experience:
+                            val === ""
+                              ? ""
+                              : Number.isFinite(Number(val))
+                                ? Number(val)
+                                : "",
+                        });
+                      }}
+                      placeholder={t("table.experience")}
+                    />
+                    <Select
+                      value={editing.levelId || undefined}
+                      onValueChange={(v) =>
+                        updateEdit(r.id, { levelId: v === NONE ? "" : v })
+                      }
+                      disabled={metaLoading}
+                    >
+                      <SelectTrigger className="w-full">
+                        <SelectValue
+                          placeholder={
+                            metaLoading ? t("loading") : t("table.level")
+                          }
+                        />
+                      </SelectTrigger>
+                      <SelectContent className="w-[var(--radix-select-trigger-width)]">
+                        <SelectItem value={NONE}>
+                          {t("placeholders.none")}
+                        </SelectItem>
+                        {levels.map((l) => (
+                          <SelectItem key={l.id} value={l.id}>
+                            {l.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                  </div>
+                )}
+              </Card>
+            );
+          })
+        )}
+      </div>
+
       {/* Sticky edit bar */}
       {isEditing && (
         <div className="sticky bottom-3 z-10 mt-3 flex gap-2">
@@ -714,12 +948,12 @@ export default function StaffListPage() {
           </Button>
         </div>
       )}
-      {/* Confirm deletion dialog*/}
+
+      {/* Delete dialog */}
       <Dialog
         open={deleteOpen}
         onOpenChange={(o) => {
           if (!o && !isPending) {
-            // prevent closing while deleting
             setDeleteOpen(false);
             setDeleteIds([]);
           }
@@ -734,7 +968,6 @@ export default function StaffListPage() {
                 : t("dialogs.delete.descN", { count: deleteIds.length })}
             </DialogDescription>
           </DialogHeader>
-
           <DialogFooter>
             <Button
               variant="outline"
