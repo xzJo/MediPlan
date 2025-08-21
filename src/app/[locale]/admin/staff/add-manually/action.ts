@@ -1,3 +1,4 @@
+// app/[locale]/admin/staff/add-manually/action.ts
 "use server";
 
 import { revalidatePath } from "next/cache";

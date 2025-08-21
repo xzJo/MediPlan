@@ -1,8 +1,9 @@
+// app/[locale]/admin/staff/add-manually/page.tsx
+
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { z } from "zod";
 import {
   StaffRowSchema,
   StaffBulkSchema,
@@ -55,7 +56,9 @@ export default function AddStaffManuallyPage() {
         const { departments, levels } = await fetchDepartmentsAndLevels();
         if (!active) return;
         setDeps(departments);
+        console.log(departments);
         setLevels(levels);
+        console.log(levels);
       } catch (err) {
         console.error(err);
         toast?.error?.(t("toasts.loadFailed"));
@@ -146,7 +149,7 @@ export default function AddStaffManuallyPage() {
                   {/* Department */}
                   <td className="py-3 pr-3 min-w-[220px]">
                     <Select
-                      value={r.departmentId ?? ""}
+                      value={r.departmentId || undefined}
                       onValueChange={(v) =>
                         updateRow(idx, { departmentId: v === NONE ? "" : v })
                       }
@@ -157,7 +160,7 @@ export default function AddStaffManuallyPage() {
                           placeholder={
                             isLoadingMeta
                               ? t("placeholders.loading")
-                              : t("placeholders.none")
+                              : t("placeholders.departmentOptional")
                           }
                         />
                       </SelectTrigger>
@@ -261,7 +264,7 @@ export default function AddStaffManuallyPage() {
                   {/* Level */}
                   <td className="py-3 pr-3 min-w-[220px]">
                     <Select
-                      value={r.levelId ?? ""}
+                      value={r.levelId || undefined}
                       onValueChange={(v) =>
                         updateRow(idx, { levelId: v === NONE ? "" : v })
                       }
@@ -272,7 +275,7 @@ export default function AddStaffManuallyPage() {
                           placeholder={
                             isLoadingMeta
                               ? t("placeholders.loading")
-                              : t("placeholders.none")
+                              : t("placeholders.levelOptional")
                           }
                         />
                       </SelectTrigger>
@@ -370,7 +373,11 @@ export default function AddStaffManuallyPage() {
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>{t("placeholders.none")}</SelectItem>
+                  {deps.length === 0 && (
+                    <SelectItem value={NONE}>
+                      {t("placeholders.none")}
+                    </SelectItem>
+                  )}
                   {deps.map((d) => (
                     <SelectItem key={d.id} value={d.id}>
                       {d.name}
@@ -435,7 +442,11 @@ export default function AddStaffManuallyPage() {
                   />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={NONE}>{t("placeholders.none")}</SelectItem>
+                  {deps.length === 0 && (
+                    <SelectItem value={NONE}>
+                      {t("placeholders.none")}
+                    </SelectItem>
+                  )}
                   {levels.map((l) => (
                     <SelectItem key={l.id} value={l.id}>
                       {l.name}

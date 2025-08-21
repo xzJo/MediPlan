@@ -1,5 +1,5 @@
 // middleware.ts
-import { createMiddlewareClient } from "@supabase/auth-helpers-nextjs";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
@@ -12,7 +12,7 @@ export async function middleware(request: NextRequest) {
   const response =
     intlResponse instanceof NextResponse ? intlResponse : NextResponse.next();
 
-  const pathname = request.nextUrl.pathname;
+  const { pathname, origin, search } = request.nextUrl;
 
   // Locale-aware public routes
   const publicPaths = ["/", "/login", "/register-admin"];
@@ -36,11 +36,39 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  const supabase = createMiddlewareClient({ req: request, res: response });
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get: (name: string) => request.cookies.get(name)?.value,
+        set: (name: string, value: string, options?: CookieOptions) => {
+          // write refreshed tokens to the outgoing response
+          response.cookies.set({
+            name,
+            value,
+            ...options,
+          } as never);
+        },
+        remove: (name: string, options?: CookieOptions) => {
+          response.cookies.set({
+            name,
+            value: "",
+            ...options,
+            maxAge: 0,
+          } as never);
+        },
+      },
+    }
+  );
 
   const {
     data: { session },
   } = await supabase.auth.getSession();
+
+  if (isPublic) {
+    return response;
+  }
 
   // If user is not authenticated
   if (!session) {
@@ -48,9 +76,12 @@ export async function middleware(request: NextRequest) {
       routing.locales.find((locale) => pathname.startsWith(`/${locale}`)) ||
       routing.defaultLocale;
 
-    return NextResponse.redirect(
-      new URL(`/${currentLocale}/login`, request.url)
-    );
+    const loginUrl = new URL(`/${currentLocale}/login`, origin);
+    if (pathname) {
+      loginUrl.searchParams.set("next", pathname + (search || ""));
+    }
+
+    return NextResponse.redirect(loginUrl);
   }
 
   return response;
