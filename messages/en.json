@@ -203,6 +203,7 @@
     "placeholders": {
       "none": "None"
     },
+    "counterSelected": "{selected} of {total} selected",
 
     "confirmDeleteOne": "Delete this staff member? This can’t be undone.",
     "confirmDeleteN": "Delete {count} selected staff? This can’t be undone.",

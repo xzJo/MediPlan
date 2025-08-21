@@ -121,6 +121,12 @@ export default function StaffListPage() {
     });
   }, [items, query]);
 
+  const selectedInFiltered = useMemo(() => {
+    let n = 0;
+    for (const it of filtered) if (selected.has(it.id)) n++;
+    return n;
+  }, [filtered, selected]);
+
   const allSelected =
     filtered.length > 0 && filtered.every((i) => selected.has(i.id));
 
@@ -303,6 +309,13 @@ export default function StaffListPage() {
           </Button>
         </div>
       </div>
+      {/* Counter */}
+      <div className="mb-2 text-xs sm:text-sm text-muted-foreground">
+        {t("counterSelected", {
+          selected: selectedInFiltered,
+          total: filtered.length,
+        })}
+      </div>
       {/* Desktop / Tablet TABLE */}
       <Card className="hidden md:block w-full">
         <CardContent className="overflow-x-auto p-0">
@@ -335,7 +348,7 @@ export default function StaffListPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr className="border-b last:border-0">
+                <tr className="border-b last:border-0 align-center">
                   <td
                     colSpan={10}
                     className="py-2 text-center text-muted-foreground"

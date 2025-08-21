@@ -199,6 +199,7 @@
     "placeholders": {
       "none": "无"
     },
+    "counterSelected": "已选择 {selected} / {total}",
 
     "confirmDeleteOne": "确定删除此员工？此操作无法撤销。",
     "confirmDeleteN": "确定删除已选择的 {count} 名员工？此操作无法撤销。",
