@@ -155,11 +155,11 @@
       "noRows": "No rows to save"
     },
     "table": {
-      "name": "Name",
+      "name": "Name*",
       "department": "Department",
       "role": "Role",
       "staffId": "Staff ID",
-      "email": "Email",
+      "email": "Email*",
       "phone": "Phone",
       "experience": "Experience (Years)",
       "level": "Level",

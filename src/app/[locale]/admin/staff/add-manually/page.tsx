@@ -127,10 +127,10 @@ export default function AddStaffManuallyPage() {
               <tr className="text-left border-b">
                 <th className="py-3 pl-2 pr-2"></th>
                 <th className="py-3 pr-3">{t("table.name")}</th>
+                <th className="py-3 pr-3">{t("table.email")}</th>
                 <th className="py-3 pr-3">{t("table.department")}</th>
                 <th className="py-3 pr-3">{t("table.role")}</th>
                 <th className="py-3 pr-3">{t("table.staffId")}</th>
-                <th className="py-3 pr-3">{t("table.email")}</th>
                 <th className="py-3 pr-3">{t("table.phone")}</th>
                 <th className="py-3 pr-3">{t("table.experience")}</th>
                 <th className="py-3 pr-3">{t("table.level")}</th>
@@ -161,6 +161,18 @@ export default function AddStaffManuallyPage() {
                       value={r.name}
                       onChange={(e) => updateRow(idx, { name: e.target.value })}
                       placeholder={t("placeholders.fullName")}
+                    />
+                  </td>
+
+                  {/* Email */}
+                  <td className="py-3 pr-3 min-w-[240px]">
+                    <Input
+                      type="email"
+                      value={r.email}
+                      onChange={(e) =>
+                        updateRow(idx, { email: e.target.value })
+                      }
+                      placeholder={t("placeholders.email")}
                     />
                   </td>
 
@@ -228,18 +240,6 @@ export default function AddStaffManuallyPage() {
                         updateRow(idx, { staffId: e.target.value })
                       }
                       placeholder={t("placeholders.internalId")}
-                    />
-                  </td>
-
-                  {/* Email */}
-                  <td className="py-3 pr-3 min-w-[240px]">
-                    <Input
-                      type="email"
-                      value={r.email}
-                      onChange={(e) =>
-                        updateRow(idx, { email: e.target.value })
-                      }
-                      placeholder={t("placeholders.email")}
                     />
                   </td>
 

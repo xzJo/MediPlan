@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { supabase } from "@/lib/supabaseClient";
+import { capitalizeFirstLetter } from "@/utils/string";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -128,7 +129,7 @@ export default function DepartmentsPage() {
     setBusy(true);
     setError("");
 
-    const name = newDept.trim();
+    const name = capitalizeFirstLetter(newDept).trim();
 
     // Optimistic UI
     const tempId = crypto.randomUUID();
@@ -289,7 +290,7 @@ export default function DepartmentsPage() {
           </DialogHeader>
           <Input
             value={newDept}
-            onChange={(e) => setNewDept(e.target.value)}
+            onChange={(e) => setNewDept(capitalizeFirstLetter(e.target.value))}
             placeholder={t("placeholders.departmentName")}
             autoFocus
           />

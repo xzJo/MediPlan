@@ -4,6 +4,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { supabase } from "@/lib/supabaseClient";
+import { capitalizeFirstLetter } from "@/utils/string";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
@@ -128,7 +129,7 @@ export default function LevelsPage() {
     setBusy(true);
     setError("");
 
-    const name = newLevel.trim();
+    const name = capitalizeFirstLetter(newLevel).trim();
 
     // Optimistic UI
     const tempId = crypto.randomUUID();
@@ -285,7 +286,7 @@ export default function LevelsPage() {
           </DialogHeader>
           <Input
             value={newLevel}
-            onChange={(e) => setNewLevel(e.target.value)}
+            onChange={(e) => setNewLevel(capitalizeFirstLetter(e.target.value))}
             placeholder={t("placeholders.levelName")}
             autoFocus
           />

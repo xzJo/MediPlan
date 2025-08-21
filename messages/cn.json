@@ -151,11 +151,11 @@
       "noRows": "没有可保存的行"
     },
     "table": {
-      "name": "姓名",
+      "name": "姓名*",
       "department": "科室",
       "role": "角色",
       "staffId": "工号",
-      "email": "邮箱",
+      "email": "邮箱*",
       "phone": "电话",
       "experience": "工作年限（年）",
       "level": "等级",
