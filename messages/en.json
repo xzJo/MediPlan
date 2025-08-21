@@ -183,5 +183,46 @@
       "STAFF": "Staff",
       "SCHEDULER": "Scheduler"
     }
+  },
+  "StaffList": {
+    "title": "Staff",
+    "addStaff": "Add staff",
+    "searchPlaceholder": "Search by name, email, department…",
+    "loading": "Loading staff…",
+    "empty": "No staff found.",
+    "selectAll": "Select all",
+    "selectRow": "Select row",
+    "moreActions": "More actions",
+    "selectedCount": "{count} selected",
+    "loadFailed": "Failed to load staff.",
+    "saveFailed": "Could not save your changes.",
+    "saved": "Changes saved.",
+    "saving": "Saving…",
+    "departmentPlaceholder": "Department",
+    "levelPlaceholder": "Level",
+    "placeholders": {
+      "none": "None"
+    },
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "editSelected": "Edit selected",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "table": {
+      "name": "Name",
+      "department": "Department",
+      "role": "Role",
+      "staffId": "Staff ID",
+      "email": "Email",
+      "phone": "Phone",
+      "experience": "Experience",
+      "level": "Level"
+    },
+    "role": {
+      "STAFF": "Staff",
+      "SCHEDULER": "Scheduler"
+    }
   }
 }

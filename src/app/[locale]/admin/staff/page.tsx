@@ -1,78 +1,573 @@
-// app/admin/staff/page.tsx
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import Link from "next/link";
+import { useParams } from "next/navigation";
+import { useTranslations } from "next-intl";
+import {
+  fetchStaffList,
+  fetchDepartmentsAndLevels,
+  updateStaffBulk,
+  type StaffItem,
+} from "./action";
 
-export default function StaffPage() {
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const dropdownRef = useRef<HTMLDivElement>(null);
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import {
+  Select,
+  SelectTrigger,
+  SelectContent,
+  SelectItem,
+  SelectValue,
+} from "@/components/ui/select";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { MoreHorizontal } from "lucide-react";
+import { toast } from "sonner";
 
-  // Close dropdown when clicking outside
+type Option = { id: string; name: string };
+type EditRow = {
+  id: string;
+  name: string;
+  departmentId: string | "";
+  role: "STAFF" | "SCHEDULER";
+  staffId: string | "";
+  email: string;
+  phone: string | "";
+  experience: number | "" | undefined;
+  levelId: string | "";
+};
+
+const NONE = "__none__";
+
+export default function StaffListPage() {
+  const t = useTranslations("StaffList");
+  const params = useParams<{ locale: string }>();
+  const locale = (params?.locale as string) ?? "en";
+
+  const [items, setItems] = useState<StaffItem[]>([]);
+  const [deps, setDeps] = useState<Option[]>([]);
+  const [levels, setLevels] = useState<Option[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [metaLoading] = useState(false);
+
+  const [query, setQuery] = useState("");
+  const [selected, setSelected] = useState<Set<string>>(new Set());
+
+  // Edit mode state
+  const [isEditing, setIsEditing] = useState(false);
+  const [editMap, setEditMap] = useState<Record<string, EditRow>>({});
+  const [isPending, startTransition] = useTransition();
+
+  // Load list
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (
-        dropdownRef.current &&
-        !dropdownRef.current.contains(event.target as Node)
-      ) {
-        setDropdownOpen(false);
+    let active = true;
+    (async () => {
+      try {
+        const [list, meta] = await Promise.all([
+          fetchStaffList(),
+          fetchDepartmentsAndLevels(),
+        ]);
+        if (!active) return;
+        setItems(list);
+        setDeps(meta.departments);
+        setLevels(meta.levels);
+      } catch {
+        toast.error(t("loadFailed"));
+      } finally {
+        if (active) setLoading(false);
       }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [t]);
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    if (!q) return items;
+    return items.filter((it) => {
+      const hay = [
+        it.name,
+        it.departmentName ?? "",
+        it.role,
+        it.staffId ?? "",
+        it.email,
+        it.phone ?? "",
+        it.levelName ?? "",
+        it.experience?.toString() ?? "",
+      ]
+        .join(" ")
+        .toLowerCase();
+      return hay.includes(q);
+    });
+  }, [items, query]);
+
+  const allSelected =
+    filtered.length > 0 && filtered.every((i) => selected.has(i.id));
+
+  const toggleAll = (checked: boolean | "indeterminate") => {
+    const next = new Set(selected);
+    if (checked) filtered.forEach((i) => next.add(i.id));
+    else filtered.forEach((i) => next.delete(i.id));
+    setSelected(next);
+  };
+
+  const toggleRowSelect = (id: string, checked: boolean) => {
+    const next = new Set(selected);
+    if (checked) next.add(id);
+    else next.delete(id);
+    setSelected(next);
+  };
+
+  /** Begin editing for the given ids (or current selection) */
+  const beginEdit = (ids?: string[]) => {
+    const editIds = ids ?? Array.from(selected);
+    if (editIds.length === 0) return;
+
+    // build edit map from items
+    const map: Record<string, EditRow> = {};
+    for (const id of editIds) {
+      const r = items.find((x) => x.id === id);
+      if (!r) continue;
+      map[id] = {
+        id: r.id,
+        name: r.name,
+        departmentId: r.departmentId ?? "",
+        role: r.role,
+        staffId: r.staffId ?? "",
+        email: r.email,
+        phone: r.phone ?? "",
+        experience:
+          typeof r.experience === "number" ? Number(r.experience) : "",
+        levelId: r.levelId ?? "",
+      };
     }
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+    setEditMap(map);
+    setIsEditing(true);
+  };
+
+  const cancelEdit = () => {
+    setIsEditing(false);
+    setEditMap({});
+  };
+
+  const updateEdit = (id: string, patch: Partial<EditRow>) => {
+    setEditMap((prev) => ({ ...prev, [id]: { ...prev[id], ...patch } }));
+  };
+
+  const saveEdit = () => {
+    const payload = Object.values(editMap).map((r) => ({
+      ...r,
+      // normalize "" -> null according to server action expectations
+      departmentId: r.departmentId === "" ? null : r.departmentId,
+      levelId: r.levelId === "" ? null : r.levelId,
+      staffId: r.staffId ?? "",
+      phone: r.phone ?? "",
+      experience:
+        r.experience === "" || typeof r.experience === "undefined"
+          ? undefined
+          : Number(r.experience),
+    }));
+
+    startTransition(async () => {
+      const res = await updateStaffBulk(payload);
+      if (res.ok) {
+        // merge edited rows back into items
+        const nameBy = (arr: Option[], id?: string | null) =>
+          id ? arr.find((o) => o.id === id)?.name ?? null : null;
+
+        setItems((prev) =>
+          prev.map((it) => {
+            const upd = editMap[it.id];
+            if (!upd) return it;
+            const departmentId = upd.departmentId || null;
+            const levelId = upd.levelId || null;
+            return {
+              ...it,
+              name: upd.name,
+              role: upd.role,
+              staffId: upd.staffId || null,
+              email: upd.email.toLowerCase(),
+              phone: upd.phone || null,
+              experience:
+                upd.experience === "" || typeof upd.experience === "undefined"
+                  ? null
+                  : Number(upd.experience),
+              departmentId,
+              levelId,
+              departmentName: nameBy(deps, departmentId),
+              levelName: nameBy(levels, levelId),
+            };
+          })
+        );
+        toast.success(t("saved"));
+        setIsEditing(false);
+        setEditMap({});
+      } else {
+        const key = res.detail;
+        const msg =
+          typeof key === "string" && key.startsWith("validation.")
+            ? t(key)
+            : res.detail || t("saveFailed");
+        toast.error(msg);
+      }
+    });
+  };
 
   return (
-    <>
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-6">
-        <h1 className="text-2xl font-semibold">Staff</h1>
-
-        <div className="relative" ref={dropdownRef}>
-          <button
-            onClick={() => setDropdownOpen((prev) => !prev)}
-            className="inline-flex items-center justify-center px-4 py-2 rounded-md shadow-sm bg-primary text-primary-foreground hover:bg-primary/90 focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2"
+    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
+      {/* Header */}
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h1 className="text-xl font-semibold">{t("title")}</h1>
+        <div className="flex gap-2">
+          <Input
+            className="w-full sm:w-64"
+            placeholder={t("searchPlaceholder")}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+          <Button asChild>
+            <Link href={`/${locale}/admin/staff/add-manually`}>
+              {t("addStaff")}
+            </Link>
+          </Button>
+          <Button
+            variant="secondary"
+            disabled={selected.size === 0 || isEditing}
+            onClick={() => beginEdit()}
           >
-            Add Staff
-            <svg
-              className="ml-2 h-4 w-4"
-              xmlns="http://www.w3.org/2000/svg"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
-              <path
-                fillRule="evenodd"
-                d="M5.23 7.21a.75.75 0 011.06.02L10 11.19l3.71-3.96a.75.75 0 111.08 1.04l-4.25 4.53a.75.75 0 01-1.08 0L5.21 8.27a.75.75 0 01.02-1.06z"
-                clipRule="evenodd"
-              />
-            </svg>
-          </button>
-
-          {dropdownOpen && (
-            <div className="absolute right-0 mt-2 w-48 rounded-md shadow-lg bg-popover text-popover-foreground ring-1 ring-border">
-              <div className="py-1">
-                <Link
-                  href="/admin/staff/add-manually"
-                  className="block px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                >
-                  Add Manually
-                </Link>
-                <Link
-                  href="/admin/staff/import"
-                  className="block px-4 py-2 text-sm hover:bg-accent hover:text-accent-foreground"
-                >
-                  Import File
-                </Link>
-              </div>
-            </div>
-          )}
+            {t("actions.editSelected")}
+          </Button>
         </div>
       </div>
 
-      <div className="bg-card text-card-foreground shadow-sm rounded-lg p-4 sm:p-6">
-        <p className="text-muted-foreground text-sm">
-          Staff list will appear here...
-        </p>
-      </div>
-    </>
+      {/* Desktop / Tablet TABLE */}
+      <Card className="hidden md:block w-full">
+        <CardContent className="overflow-x-auto p-0">
+          <table className="w-full text-sm">
+            <thead className="sticky top-0 z-10 bg-white">
+              <tr className="text-left border-b">
+                <th className="py-2 pl-4 pr-3 w-10">
+                  <Checkbox
+                    checked={
+                      allSelected
+                        ? true
+                        : selected.size > 0
+                          ? "indeterminate"
+                          : false
+                    }
+                    onCheckedChange={toggleAll}
+                    aria-label={t("selectAll")}
+                  />
+                </th>
+                <th className="py-2 pr-3">{t("table.name")}</th>
+                <th className="py-2 pr-3">{t("table.department")}</th>
+                <th className="py-2 pr-3">{t("table.role")}</th>
+                <th className="py-2 pr-3">{t("table.staffId")}</th>
+                <th className="py-2 pr-3">{t("table.email")}</th>
+                <th className="py-2 pr-3">{t("table.phone")}</th>
+                <th className="py-2 pr-3">{t("table.experience")}</th>
+                <th className="py-2 pr-3">{t("table.level")}</th>
+                <th className="py-2 pr-4 w-8"></th>
+              </tr>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr className="border-b last:border-0">
+                  <td
+                    colSpan={10}
+                    className="py-2 text-center text-muted-foreground"
+                  >
+                    {t("loading")}
+                  </td>
+                </tr>
+              ) : filtered.length === 0 ? (
+                <tr className="border-b last:border-0">
+                  <td
+                    colSpan={10}
+                    className="py-2 text-center text-muted-foreground"
+                  >
+                    {t("empty")}
+                  </td>
+                </tr>
+              ) : (
+                filtered.map((r) => {
+                  const isRowEditing = isEditing && !!editMap[r.id];
+                  const editing = editMap[r.id];
+
+                  return (
+                    <tr
+                      key={r.id}
+                      className="border-b last:border-0 align-center"
+                    >
+                      {/* Select box */}
+                      <td className="py-2 pl-4 pr-3">
+                        <Checkbox
+                          checked={!!selected.has(r.id)}
+                          onCheckedChange={(ck) => toggleRowSelect(r.id, !!ck)}
+                          aria-label={t("selectRow")}
+                          disabled={isEditing} // lock selection while editing
+                        />
+                      </td>
+
+                      {/* Name */}
+                      <td className="py-2 pr-3 min-w-[200px]">
+                        {isRowEditing ? (
+                          <Input
+                            value={editing.name}
+                            onChange={(e) =>
+                              updateEdit(r.id, { name: e.target.value })
+                            }
+                            placeholder={t("table.name")}
+                          />
+                        ) : (
+                          r.name || "—"
+                        )}
+                      </td>
+
+                      {/* Department */}
+                      <td className="py-2 pr-3 min-w-[200px]">
+                        {isRowEditing ? (
+                          <Select
+                            value={editing.departmentId || undefined}
+                            onValueChange={(v) =>
+                              updateEdit(r.id, {
+                                departmentId: v === NONE ? "" : v,
+                              })
+                            }
+                            disabled={metaLoading}
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue
+                                placeholder={
+                                  metaLoading
+                                    ? t("loading")
+                                    : t("departmentPlaceholder", {
+                                        // fallback text if nothing chosen
+                                        defaultValue: t("table.department"),
+                                      } as never)
+                                }
+                              />
+                            </SelectTrigger>
+                            <SelectContent className="w-[var(--radix-select-trigger-width)]">
+                              <SelectItem value={NONE}>
+                                {t("placeholders.none")}
+                              </SelectItem>
+                              {deps.map((d) => (
+                                <SelectItem key={d.id} value={d.id}>
+                                  {d.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          r.departmentName || "—"
+                        )}
+                      </td>
+
+                      {/* Role */}
+                      <td className="py-2 pr-3 min-w-[140px]">
+                        {isRowEditing ? (
+                          <Select
+                            value={editing.role}
+                            onValueChange={(v) =>
+                              updateEdit(r.id, {
+                                role: v as EditRow["role"],
+                              })
+                            }
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent className="w-[var(--radix-select-trigger-width)]">
+                              <SelectItem value="STAFF">
+                                {t("role.STAFF")}
+                              </SelectItem>
+                              <SelectItem value="SCHEDULER">
+                                {t("role.SCHEDULER")}
+                              </SelectItem>
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          t(`role.${r.role}`)
+                        )}
+                      </td>
+
+                      {/* Staff ID */}
+                      <td className="py-2 pr-3 min-w-[140px]">
+                        {isRowEditing ? (
+                          <Input
+                            value={editing.staffId}
+                            onChange={(e) =>
+                              updateEdit(r.id, { staffId: e.target.value })
+                            }
+                            placeholder={t("table.staffId")}
+                          />
+                        ) : (
+                          r.staffId || "—"
+                        )}
+                      </td>
+
+                      {/* Email */}
+                      <td className="py-2 pr-3 min-w-[220px]">
+                        {isRowEditing ? (
+                          <Input
+                            type="email"
+                            value={editing.email}
+                            onChange={(e) =>
+                              updateEdit(r.id, { email: e.target.value })
+                            }
+                            placeholder={t("table.email")}
+                          />
+                        ) : (
+                          <a
+                            href={`mailto:${r.email}`}
+                            className="underline underline-offset-2"
+                          >
+                            {r.email}
+                          </a>
+                        )}
+                      </td>
+
+                      {/* Phone */}
+                      <td className="py-2 pr-3 min-w-[140px]">
+                        {isRowEditing ? (
+                          <Input
+                            value={editing.phone}
+                            onChange={(e) =>
+                              updateEdit(r.id, { phone: e.target.value })
+                            }
+                            placeholder={t("table.phone")}
+                          />
+                        ) : (
+                          r.phone || "—"
+                        )}
+                      </td>
+
+                      {/* Experience */}
+                      <td className="py-2 pr-3 min-w-[100px]">
+                        {isRowEditing ? (
+                          <Input
+                            type="number"
+                            step="0.1"
+                            value={
+                              typeof editing.experience === "number"
+                                ? String(editing.experience)
+                                : editing.experience ?? ""
+                            }
+                            onChange={(e) => {
+                              const val = e.target.value.trim();
+                              updateEdit(r.id, {
+                                experience:
+                                  val === ""
+                                    ? ""
+                                    : Number.isFinite(Number(val))
+                                      ? Number(val)
+                                      : "",
+                              });
+                            }}
+                            placeholder={t("table.experience")}
+                          />
+                        ) : typeof r.experience === "number" ? (
+                          r.experience
+                        ) : (
+                          "—"
+                        )}
+                      </td>
+
+                      {/* Level */}
+                      <td className="py-2 pr-3 min-w-[200px]">
+                        {isRowEditing ? (
+                          <Select
+                            value={editing.levelId || undefined}
+                            onValueChange={(v) =>
+                              updateEdit(r.id, {
+                                levelId: v === NONE ? "" : v,
+                              })
+                            }
+                            disabled={metaLoading}
+                          >
+                            <SelectTrigger className="w-full">
+                              <SelectValue
+                                placeholder={
+                                  metaLoading
+                                    ? t("loading")
+                                    : t("levelPlaceholder", {
+                                        defaultValue: t("table.level"),
+                                      } as never)
+                                }
+                              />
+                            </SelectTrigger>
+                            <SelectContent className="w-[var(--radix-select-trigger-width)]">
+                              <SelectItem value={NONE}>
+                                {t("placeholders.none")}
+                              </SelectItem>
+                              {levels.map((l) => (
+                                <SelectItem key={l.id} value={l.id}>
+                                  {l.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
+                        ) : (
+                          r.levelName || "—"
+                        )}
+                      </td>
+
+                      {/* More (per-row edit triggers single-row edit) */}
+                      <td className="py-2 pr-4">
+                        <DropdownMenu>
+                          <DropdownMenuTrigger asChild>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              aria-label={t("moreActions")}
+                              disabled={isEditing}
+                            >
+                              <MoreHorizontal className="h-4 w-4" />
+                            </Button>
+                          </DropdownMenuTrigger>
+                          <DropdownMenuContent align="end">
+                            <DropdownMenuItem asChild>
+                              <Link href={`/${locale}/admin/staff/${r.id}`}>
+                                {t("actions.view")}
+                              </Link>
+                            </DropdownMenuItem>
+                            <DropdownMenuItem onClick={() => beginEdit([r.id])}>
+                              {t("actions.edit")}
+                            </DropdownMenuItem>
+                          </DropdownMenuContent>
+                        </DropdownMenu>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </CardContent>
+      </Card>
+
+      {/* Sticky edit bar */}
+      {isEditing && (
+        <div className="sticky bottom-3 z-10 mt-3 flex gap-2">
+          <Button variant="outline" onClick={cancelEdit} disabled={isPending}>
+            {t("actions.cancel")}
+          </Button>
+          <Button onClick={saveEdit} disabled={isPending}>
+            {isPending ? t("saving") : t("actions.save")}
+          </Button>
+        </div>
+      )}
+
+      {/* (Mobile list can be adapted similarly if you want in-line editing there too) */}
+    </div>
   );
 }

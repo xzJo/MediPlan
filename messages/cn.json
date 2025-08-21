@@ -179,5 +179,46 @@
       "STAFF": "员工",
       "SCHEDULER": "排班员"
     }
+  },
+  "StaffList": {
+    "title": "员工",
+    "addStaff": "新增员工",
+    "searchPlaceholder": "按姓名、邮箱、部门搜索…",
+    "loading": "正在加载员工…",
+    "empty": "未找到员工。",
+    "selectAll": "全选",
+    "selectRow": "选择此行",
+    "moreActions": "更多操作",
+    "selectedCount": "已选择 {count} 个",
+    "loadFailed": "加载员工失败。",
+    "saveFailed": "无法保存更改。",
+    "saved": "更改已保存。",
+    "saving": "正在保存…",
+    "departmentPlaceholder": "部门",
+    "levelPlaceholder": "等级",
+    "placeholders": {
+      "none": "无"
+    },
+    "actions": {
+      "view": "查看",
+      "edit": "编辑",
+      "editSelected": "编辑所选",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "table": {
+      "name": "姓名",
+      "department": "部门",
+      "role": "角色",
+      "staffId": "员工编号",
+      "email": "邮箱",
+      "phone": "电话",
+      "experience": "工作年限",
+      "level": "等级"
+    },
+    "role": {
+      "STAFF": "员工",
+      "SCHEDULER": "排班员"
+    }
   }
 }
