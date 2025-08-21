@@ -23,6 +23,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { toast } from "sonner";
+import { Trash2 } from "lucide-react";
 
 type Option = { id: string; name: string };
 
@@ -124,7 +125,8 @@ export default function AddStaffManuallyPage() {
           <table className="w-full text-sm">
             <thead className="sticky top-0 z-10 bg-white">
               <tr className="text-left border-b">
-                <th className="py-3 pl-4 pr-3">{t("table.name")}</th>
+                <th className="py-3 pl-2 pr-2"></th>
+                <th className="py-3 pr-3">{t("table.name")}</th>
                 <th className="py-3 pr-3">{t("table.department")}</th>
                 <th className="py-3 pr-3">{t("table.role")}</th>
                 <th className="py-3 pr-3">{t("table.staffId")}</th>
@@ -132,14 +134,29 @@ export default function AddStaffManuallyPage() {
                 <th className="py-3 pr-3">{t("table.phone")}</th>
                 <th className="py-3 pr-3">{t("table.experience")}</th>
                 <th className="py-3 pr-3">{t("table.level")}</th>
-                <th className="py-3 pr-4"></th>
               </tr>
             </thead>
             <tbody>
               {rows.map((r, idx) => (
                 <tr key={idx} className="border-b last:border-0 align-top">
+                  {/* Remove */}
+                  <td className="py-3 pl-2 pr-2">
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      onClick={() => removeRow(idx)}
+                      disabled={rows.length === 1}
+                      aria-label={t("table.remove")}
+                      title={t("table.remove")}
+                      className="text-destructive hover:text-destructive"
+                    >
+                      <Trash2 className="h-4 w-4" />
+                      <span className="sr-only">{t("table.remove")}</span>
+                    </Button>
+                  </td>
+
                   {/* Name */}
-                  <td className="py-3 pl-4 pr-3 min-w-[200px]">
+                  <td className="py-3 pr-3 min-w-[200px]">
                     <Input
                       value={r.name}
                       onChange={(e) => updateRow(idx, { name: e.target.value })}
@@ -156,7 +173,7 @@ export default function AddStaffManuallyPage() {
                       }
                       disabled={isLoadingMeta}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue
                           placeholder={
                             isLoadingMeta
@@ -165,7 +182,7 @@ export default function AddStaffManuallyPage() {
                           }
                         />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="w-[var(--radix-select-trigger-width)]">
                         <SelectItem value={NONE}>
                           {t("placeholders.none")}
                         </SelectItem>
@@ -179,7 +196,7 @@ export default function AddStaffManuallyPage() {
                   </td>
 
                   {/* Role */}
-                  <td className="py-3 pr-3 min-w-[160px]">
+                  <td className="py-3 pr-3 min-w-[140px]">
                     <Select
                       value={r.role}
                       onValueChange={(v) => {
@@ -191,10 +208,10 @@ export default function AddStaffManuallyPage() {
                         }
                       }}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="w-[var(--radix-select-trigger-width)]">
                         <SelectItem value="STAFF">{t("role.STAFF")}</SelectItem>
                         <SelectItem value="SCHEDULER">
                           {t("role.SCHEDULER")}
@@ -227,7 +244,7 @@ export default function AddStaffManuallyPage() {
                   </td>
 
                   {/* Phone */}
-                  <td className="py-3 pr-3 min-w-[180px]">
+                  <td className="py-3 pr-3 min-w-[140px]">
                     <Input
                       value={r.phone ?? ""}
                       onChange={(e) =>
@@ -238,7 +255,7 @@ export default function AddStaffManuallyPage() {
                   </td>
 
                   {/* Experience */}
-                  <td className="py-3 pr-3 min-w-[160px]">
+                  <td className="py-3 pr-3 min-w-[120px]">
                     <Input
                       type="number"
                       step="0.1"
@@ -263,7 +280,7 @@ export default function AddStaffManuallyPage() {
                   </td>
 
                   {/* Level */}
-                  <td className="py-3 pr-3 min-w-[220px]">
+                  <td className="py-3 pr-3 min-w-[120px]">
                     <Select
                       value={r.levelId || undefined}
                       onValueChange={(v) =>
@@ -271,7 +288,7 @@ export default function AddStaffManuallyPage() {
                       }
                       disabled={isLoadingMeta}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="w-full">
                         <SelectValue
                           placeholder={
                             isLoadingMeta
@@ -280,7 +297,7 @@ export default function AddStaffManuallyPage() {
                           }
                         />
                       </SelectTrigger>
-                      <SelectContent>
+                      <SelectContent className="w-[var(--radix-select-trigger-width)]">
                         <SelectItem value={NONE}>
                           {t("placeholders.none")}
                         </SelectItem>
@@ -291,17 +308,6 @@ export default function AddStaffManuallyPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                  </td>
-
-                  {/* Remove */}
-                  <td className="py-3 pr-4">
-                    <Button
-                      variant="ghost"
-                      onClick={() => removeRow(idx)}
-                      disabled={rows.length === 1}
-                    >
-                      {t("table.remove")}
-                    </Button>
                   </td>
                 </tr>
               ))}
@@ -346,10 +352,10 @@ export default function AddStaffManuallyPage() {
                   }
                 }}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue placeholder={t("table.role")} />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="w-[var(--radix-select-trigger-width)]">
                   <SelectItem value="STAFF">{t("role.STAFF")}</SelectItem>
                   <SelectItem value="SCHEDULER">
                     {t("role.SCHEDULER")}
@@ -364,7 +370,7 @@ export default function AddStaffManuallyPage() {
                 }
                 disabled={isLoadingMeta}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue
                     placeholder={
                       isLoadingMeta
@@ -373,7 +379,7 @@ export default function AddStaffManuallyPage() {
                     }
                   />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="w-[var(--radix-select-trigger-width)]">
                   {deps.length === 0 && (
                     <SelectItem value={NONE}>
                       {t("placeholders.none")}
@@ -433,7 +439,7 @@ export default function AddStaffManuallyPage() {
                 }
                 disabled={isLoadingMeta}
               >
-                <SelectTrigger>
+                <SelectTrigger className="w-full">
                   <SelectValue
                     placeholder={
                       isLoadingMeta
@@ -442,7 +448,7 @@ export default function AddStaffManuallyPage() {
                     }
                   />
                 </SelectTrigger>
-                <SelectContent>
+                <SelectContent className="w-[var(--radix-select-trigger-width)]">
                   {deps.length === 0 && (
                     <SelectItem value={NONE}>
                       {t("placeholders.none")}

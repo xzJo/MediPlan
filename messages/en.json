@@ -161,20 +161,20 @@
       "staffId": "Staff ID",
       "email": "Email",
       "phone": "Phone",
-      "experience": "Experience (yrs)",
+      "experience": "Experience (Years)",
       "level": "Level",
       "remove": "Remove"
     },
     "placeholders": {
-      "none": "(None)",
+      "none": "None",
       "loading": "Loading...",
       "fullName": "Full name",
-      "internalId": "Internal ID (optional)",
+      "internalId": "Optional",
       "email": "name@example.com",
-      "phone": "+86...",
+      "phone": "Optional",
       "experience": "0",
-      "departmentOptional": "Department (optional)",
-      "levelOptional": "Level (optional)"
+      "departmentOptional": "Optional",
+      "levelOptional": "Optional"
     },
     "mobile": {
       "row": "Row {index}"
