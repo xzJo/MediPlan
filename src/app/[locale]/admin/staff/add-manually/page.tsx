@@ -83,7 +83,12 @@ export default function AddStaffManuallyPage() {
     const parsed = StaffBulkSchema.safeParse(rows);
     if (!parsed.success) {
       const first = parsed.error.issues[0];
-      toast.error(first?.message ?? t("toasts.validationFailed"));
+      const key = first?.message;
+      const msg =
+        key && key.startsWith("validation.")
+          ? t(key)
+          : t("toasts.validationFailed");
+      toast.error(msg);
       return;
     }
 

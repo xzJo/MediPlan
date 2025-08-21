@@ -144,6 +144,12 @@
       "validationFailed": "校验失败",
       "uniqueViolation": "该医院中已存在相同邮箱或工号，请修正后重试。"
     },
+    "validation": {
+      "nameRequired": "姓名为必填项",
+      "emailInvalid": "请输入有效的电子邮箱地址",
+      "experienceMin": "工作年限不能小于 0",
+      "noRows": "没有可保存的行"
+    },
     "table": {
       "name": "姓名",
       "department": "科室",
