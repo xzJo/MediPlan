@@ -40,9 +40,6 @@ export async function createStaffBulk(rows: unknown) {
       )
     );
 
-    // Invalidate the staff listing page if you have one:
-    // revalidatePath(`/${locale}/admin/staff`); // if you have locale handy
-    // or just revalidate current route:
     revalidatePath("/[locale]/admin/staff/add-manually");
 
     return { ok: true, count: res.length } as const;

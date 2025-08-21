@@ -111,7 +111,6 @@ export default function DepartmentsPage() {
         setError("loadFailed");
         setDepartments([]);
       } else {
-        console.log(data);
         setDepartments(data || []);
       }
     };
@@ -142,9 +141,6 @@ export default function DepartmentsPage() {
       .insert({ name, hospitalId })
       .select("id,name")
       .single();
-
-    console.log("[insert dept] data:", data);
-    console.log("[insert dept] error:", error);
 
     if (error || !data) {
       // Rollback optimistic add

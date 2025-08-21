@@ -56,9 +56,7 @@ export default function AddStaffManuallyPage() {
         const { departments, levels } = await fetchDepartmentsAndLevels();
         if (!active) return;
         setDeps(departments);
-        console.log(departments);
         setLevels(levels);
-        console.log(levels);
       } catch (err) {
         console.error(err);
         toast?.error?.(t("toasts.loadFailed"));
