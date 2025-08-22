@@ -1,9 +1,8 @@
-// app/api/auth/complete-invite/route.ts
 import { NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { createClient } from "@supabase/supabase-js";
 
-// Use the service role key ONLY on the server
+// Server-only admin client
 const supabaseAdmin = createClient(
   process.env.NEXT_PUBLIC_SUPABASE_URL!,
   process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -21,42 +20,74 @@ export async function POST(req: Request) {
       where: { token },
       include: { staff: true },
     });
+    if (!invite) {
+      return NextResponse.json(
+        { error: "invalid_or_expired" },
+        { status: 404 }
+      );
+    }
 
-    if (
-      !invite ||
-      invite.status !== "PENDING" ||
-      invite.expiresAt <= new Date()
-    ) {
+    const now = new Date();
+    if (invite.status === "ACCEPTED") {
+      // Already used once → direct to login
+      return NextResponse.json({ error: "already_accepted" }, { status: 409 });
+    }
+    if (invite.expiresAt <= now || invite.status !== "PENDING") {
       return NextResponse.json(
         { error: "invalid_or_expired" },
         { status: 400 }
       );
     }
 
-    // Create user via Supabase Admin
+    // Try to create the user
     const { data, error } = await supabaseAdmin.auth.admin.createUser({
       email: invite.email.toLowerCase(),
       password,
       email_confirm: true,
     });
-    if (error || !data.user) {
+
+    if (error) {
+      // Supabase returns a conflict/422-ish error when email already exists
+      const msg = (error.message || "").toLowerCase();
+      if (
+        msg.includes("already") ||
+        msg.includes("exists") ||
+        msg.includes("registered")
+      ) {
+        // User already has an account → don't let them reset via invite again
+        return NextResponse.json(
+          { error: "already_registered" },
+          { status: 409 }
+        );
+      }
       return NextResponse.json(
-        { error: error?.message ?? "create_user_failed" },
+        { error: "create_user_failed" },
         { status: 500 }
       );
     }
 
-    // Create profile (map your enums as needed)
+    const userId = data.user?.id;
+    if (!userId) {
+      return NextResponse.json(
+        { error: "create_user_failed" },
+        { status: 500 }
+      );
+    }
+
+    // Map invite.role ("STAFF" | "SCHEDULER") -> your Profile enum ("staff" | "scheduler")
+    const profileRole = invite.role === "SCHEDULER" ? "scheduler" : "staff";
+
+    // Create profile
     await prisma.profile.create({
       data: {
-        id: data.user.id,
+        id: userId,
         hospitalId: invite.hospitalId,
-        role: "staff", // or "scheduler" if invite.role == "SCHEDULER"
+        role: profileRole, // AppRole
         staffId: invite.staffId ?? null,
       },
     });
 
-    // Mark invite accepted
+    // Mark invite as accepted
     await prisma.invite.update({
       where: { token },
       data: { status: "ACCEPTED", acceptedAt: new Date() },
