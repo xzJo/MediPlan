@@ -2,10 +2,12 @@
 "use server";
 
 import { prisma } from "@/server/prisma";
-import { getCurrentHospitalId } from "@/server/getCurrentHospitalId";
 import { z } from "zod";
 import { getViewerContext } from "@/server/getCurrentHospitalId";
 import { Prisma, JobRole } from "@/generated/prisma";
+import { getLocale } from "next-intl/server";
+import { getCurrentHospitalId } from "@/server/getCurrentHospitalId";
+import { sendInviteEmail } from "@/server/email/sendInvite";
 
 /** ===== Types used by the page ===== */
 export type StaffItem = {
@@ -181,6 +183,10 @@ export async function deleteStaffBulk(ids: unknown) {
   }
 }
 
+function mapStaffRoleToInvite(role: "STAFF" | "SCHEDULER"): JobRole {
+  return role === "SCHEDULER" ? "SCHEDULER" : "STAFF";
+}
+
 /** ===== Viewer perms ===== */
 export async function fetchViewerPerms() {
   const { role } = await getViewerContext();
@@ -188,8 +194,9 @@ export async function fetchViewerPerms() {
 }
 
 export async function inviteStaffBulk(staffIds: string[]) {
-  const { hospitalId, role } = await getViewerContext();
-  if (role !== "admin") {
+  const { hospitalId, role: viewerRole } = await getViewerContext();
+  const locale = (await getLocale().catch(() => "en")) ?? "en";
+  if (viewerRole !== "admin") {
     return {
       ok: false,
       error: "forbidden",
@@ -201,15 +208,21 @@ export async function inviteStaffBulk(staffIds: string[]) {
     const now = new Date();
     const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
 
-    const staff = await prisma.staff.findMany({
-      where: { hospitalId, id: { in: staffIds } },
-      select: { id: true, email: true, role: true },
-    });
+    const [staff, hospital] = await Promise.all([
+      prisma.staff.findMany({
+        where: { hospitalId, id: { in: staffIds } },
+        select: { id: true, email: true, role: true },
+      }),
+      prisma.hospital.findUnique({
+        where: { id: hospitalId },
+        select: { name: true },
+      }),
+    ]);
 
     let created = 0;
     const failed: Array<{
       id: string;
-      reason: "noEmail" | "alreadyPending" | "db";
+      reason: "noEmail" | "alreadyPending" | "email" | "db";
       code?: string;
     }> = [];
 
@@ -234,21 +247,36 @@ export async function inviteStaffBulk(staffIds: string[]) {
           continue;
         }
 
-        // Map StaffRole -> StaffRole (same enum now)
-        const inviteRole: JobRole =
-          s.role === JobRole.SCHEDULER ? JobRole.SCHEDULER : JobRole.STAFF;
-
-        await prisma.invite.create({
+        const invite = await prisma.invite.create({
           data: {
             staffId: s.id,
             email: s.email.toLowerCase(),
-            role: inviteRole,
+            role: mapStaffRoleToInvite(s.role),
             hospitalId,
             token: crypto.randomUUID(),
             expiresAt,
           },
+          select: { token: true },
         });
 
+        const sendRes = await sendInviteEmail({
+          to: s.email.toLowerCase(),
+          token: invite.token,
+          hospitalName: hospital?.name ?? "Hospital",
+          locale,
+        });
+
+        if (!sendRes.ok) {
+          console.error("[invite] email send failed:", sendRes);
+          failed.push({
+            id: s.id,
+            reason: "email",
+            code: sendRes.detail || sendRes.error,
+          });
+          // optional: rollback the invite if email failed
+          // await prisma.invite.delete({ where: { token: invite.token } });
+          continue;
+        }
         created += 1;
       } catch (e) {
         if (e instanceof Prisma.PrismaClientKnownRequestError) {
@@ -261,13 +289,6 @@ export async function inviteStaffBulk(staffIds: string[]) {
 
     return { ok: true, created, failed } as const;
   } catch (e) {
-    if (e instanceof Prisma.PrismaClientKnownRequestError) {
-      return {
-        ok: false,
-        error: "db_error",
-        detail: `prisma.${e.code}`,
-      } as const;
-    }
     return {
       ok: false,
       error: "db_error",

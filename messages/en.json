@@ -44,6 +44,30 @@
     "loggingInButton": "Logging in..."
   },
 
+  "AcceptInvite": {
+    "title": "Accept invitation",
+    "subtitle": "You’re joining {hospital}.",
+    "email": "Email",
+    "nameOptional": "Your name (optional)",
+    "namePlaceholder": "Jane Doe",
+    "password": "Password",
+    "confirmPassword": "Confirm password",
+    "passwordPlaceholder": "Enter a strong password",
+    "confirmPasswordPlaceholder": "Re-enter your password",
+    "passwordHint": "At least 8 characters.",
+    "setPassword": "Set password & continue",
+    "settingPassword": "Setting password…",
+    "invalidOrExpired": "This invite is invalid or expired.",
+    "adminCreateFailed": "Couldn’t create your account. Please contact support.",
+    "signInFailed": "Sign-in failed. Please try again.",
+    "unknownError": "Something went wrong.",
+    "loading": "Loading invite…",
+    "noToken": "No invite token provided.",
+    "welcome": "Welcome to {hospital}!",
+    "roleShown": "Your role: {role}",
+    "role": { "STAFF": "Staff", "SCHEDULER": "Scheduler" }
+  },
+
   "TopNav": {
     "admin": "Admin",
     "scheduler": "Scheduler",
