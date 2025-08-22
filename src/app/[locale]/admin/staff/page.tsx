@@ -10,6 +10,8 @@ import {
   updateStaffBulk,
   type StaffItem,
   deleteStaffBulk,
+  inviteStaffBulk,
+  fetchViewerPerms,
 } from "./action";
 
 import { Card, CardContent } from "@/components/ui/card";
@@ -86,19 +88,24 @@ export default function StaffListPage() {
   );
   const [levelFilter, setLevelFilter] = useState<string | null>(null);
 
+  // Invite
+  const [canInvite, setCanInvite] = useState(false);
+
   // Load
   useEffect(() => {
     let active = true;
     (async () => {
       try {
-        const [list, meta] = await Promise.all([
+        const [list, meta, perms] = await Promise.all([
           fetchStaffList(),
           fetchDepartmentsAndLevels(),
+          fetchViewerPerms(),
         ]);
         if (!active) return;
         setItems(list);
         setDeps(meta.departments);
         setLevels(meta.levels);
+        setCanInvite(perms.canInvite);
       } catch {
         toast.error(t("loadFailed"));
       } finally {
@@ -285,6 +292,61 @@ export default function StaffListPage() {
     });
   };
 
+  // INVITE
+  const inviteSelected = () => {
+    const ids = Array.from(selected);
+    if (!ids.length) return;
+    startTransition(async () => {
+      const res = await inviteStaffBulk(ids);
+      if (!res.ok) {
+        if (res.error === "forbidden") {
+          toast.error(t("forbiddenInvite"));
+          return;
+        }
+        toast.error(t("inviteFailed"));
+        return;
+      }
+      if (res.created > 0) toast.success(t("invited", { count: res.created }));
+      if (res.failed?.length) {
+        const already = res.failed.filter(
+          (f) => f.reason === "alreadyPending"
+        ).length;
+        const noEmail = res.failed.filter((f) => f.reason === "noEmail").length;
+        const db = res.failed.filter((f) => f.reason === "db").length;
+        const bits: string[] = [];
+        if (already) bits.push(t("inviteAlreadyPending", { count: already }));
+        if (noEmail) bits.push(t("inviteNoEmail", { count: noEmail }));
+        if (db) bits.push(t("inviteDbFailed", { count: db }));
+        if (bits.length) toast.info(bits.join(" "));
+      }
+    });
+  };
+
+  const inviteOne = (id: string) => {
+    startTransition(async () => {
+      const res = await inviteStaffBulk([id]);
+      if (!res.ok) {
+        if (res.error === "forbidden") {
+          toast.error(t("forbiddenInvite"));
+          return;
+        }
+        toast.error(t("inviteFailed"));
+        return;
+      }
+      if (res.created > 0) toast.success(t("invited", { count: res.created }));
+      if (res.failed?.length) {
+        const reason = res.failed[0]?.reason;
+        const msg =
+          reason === "alreadyPending"
+            ? t("inviteAlreadyPending", { count: 1 })
+            : reason === "noEmail"
+              ? t("inviteNoEmail", { count: 1 })
+              : t("inviteDbFailed", { count: 1 });
+        toast.info(msg);
+      }
+    });
+  };
+
   return (
     <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
       {/* Row 1: Title + Add (stacks on small) */}
@@ -372,6 +434,16 @@ export default function StaffListPage() {
           >
             {t("actions.edit")}
           </Button>
+          {canInvite && (
+            <Button
+              variant="secondary"
+              className="w-auto sm:w-full md:w-auto"
+              disabled={selected.size === 0 || isPending}
+              onClick={inviteSelected}
+            >
+              {t("actions.invite")}
+            </Button>
+          )}
           <Button
             variant="secondary"
             className="w-auto sm:w-full md:w-auto"
@@ -423,7 +495,7 @@ export default function StaffListPage() {
             </thead>
             <tbody>
               {loading ? (
-                <tr className="border-b last:border-0 align-top">
+                <tr className="border-b last:border-0 align-center">
                   <td
                     colSpan={10}
                     className="py-2 text-center text-muted-foreground"
@@ -446,7 +518,10 @@ export default function StaffListPage() {
                   const editing = editMap[r.id];
 
                   return (
-                    <tr key={r.id} className="border-b last:border-0 align-top">
+                    <tr
+                      key={r.id}
+                      className="border-b last:border-0 align-center"
+                    >
                       {/* Select box */}
                       <td className="py-2 pl-4 pr-3">
                         <Checkbox
@@ -676,6 +751,11 @@ export default function StaffListPage() {
                             <DropdownMenuItem onClick={() => beginEdit([r.id])}>
                               {t("actions.edit")}
                             </DropdownMenuItem>
+                            {canInvite && (
+                              <DropdownMenuItem onClick={() => inviteOne(r.id)}>
+                                {t("actions.invite")}
+                              </DropdownMenuItem>
+                            )}
                             <DropdownMenuItem
                               onClick={() => askDelete([r.id])}
                               className="text-destructive focus:text-destructive"

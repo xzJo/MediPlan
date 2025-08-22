@@ -1,8 +1,11 @@
+// app/locale/admin/staff/action.ts
 "use server";
 
 import { prisma } from "@/server/prisma";
 import { getCurrentHospitalId } from "@/server/getCurrentHospitalId";
 import { z } from "zod";
+import { getViewerContext } from "@/server/getCurrentHospitalId";
+import { Prisma, JobRole } from "@/generated/prisma";
 
 /** ===== Types used by the page ===== */
 export type StaffItem = {
@@ -174,6 +177,101 @@ export async function deleteStaffBulk(ids: unknown) {
       ok: false,
       error: "db_error",
       detail: e instanceof Error ? e.message : "Database error",
+    } as const;
+  }
+}
+
+/** ===== Viewer perms ===== */
+export async function fetchViewerPerms() {
+  const { role } = await getViewerContext();
+  return { canInvite: role === "admin" } as const;
+}
+
+export async function inviteStaffBulk(staffIds: string[]) {
+  const { hospitalId, role } = await getViewerContext();
+  if (role !== "admin") {
+    return {
+      ok: false,
+      error: "forbidden",
+      detail: "forbidden.invite",
+    } as const;
+  }
+
+  try {
+    const now = new Date();
+    const expiresAt = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
+
+    const staff = await prisma.staff.findMany({
+      where: { hospitalId, id: { in: staffIds } },
+      select: { id: true, email: true, role: true },
+    });
+
+    let created = 0;
+    const failed: Array<{
+      id: string;
+      reason: "noEmail" | "alreadyPending" | "db";
+      code?: string;
+    }> = [];
+
+    for (const s of staff) {
+      try {
+        if (!s.email) {
+          failed.push({ id: s.id, reason: "noEmail" });
+          continue;
+        }
+
+        const existing = await prisma.invite.findFirst({
+          where: {
+            hospitalId,
+            staffId: s.id,
+            status: "PENDING",
+            expiresAt: { gt: now },
+          },
+          select: { id: true },
+        });
+        if (existing) {
+          failed.push({ id: s.id, reason: "alreadyPending" });
+          continue;
+        }
+
+        // Map StaffRole -> StaffRole (same enum now)
+        const inviteRole: JobRole =
+          s.role === JobRole.SCHEDULER ? JobRole.SCHEDULER : JobRole.STAFF;
+
+        await prisma.invite.create({
+          data: {
+            staffId: s.id,
+            email: s.email.toLowerCase(),
+            role: inviteRole,
+            hospitalId,
+            token: crypto.randomUUID(),
+            expiresAt,
+          },
+        });
+
+        created += 1;
+      } catch (e) {
+        if (e instanceof Prisma.PrismaClientKnownRequestError) {
+          failed.push({ id: s.id, reason: "db", code: e.code });
+        } else {
+          failed.push({ id: s.id, reason: "db" });
+        }
+      }
+    }
+
+    return { ok: true, created, failed } as const;
+  } catch (e) {
+    if (e instanceof Prisma.PrismaClientKnownRequestError) {
+      return {
+        ok: false,
+        error: "db_error",
+        detail: `prisma.${e.code}`,
+      } as const;
+    }
+    return {
+      ok: false,
+      error: "db_error",
+      detail: (e as Error)?.message ?? "db_error",
     } as const;
   }
 }

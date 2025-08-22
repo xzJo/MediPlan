@@ -63,3 +63,42 @@ export async function getCurrentHospitalId() {
 
   return profile.hospitalId;
 }
+
+export async function getViewerContext() {
+  const raw = await cookies();
+  const cookieStore = raw as unknown as {
+    get: (name: string) => { value?: string } | undefined;
+    set?: (name: string, value: string, options?: CookieOptions) => void;
+  };
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get: (name) => cookieStore.get(name)?.value,
+        set: (name, value, options) => cookieStore.set?.(name, value, options),
+        remove: (name, options) =>
+          cookieStore.set?.(name, "", { ...options, maxAge: 0 }),
+      },
+    }
+  );
+
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+  if (error || !user) throw new Error("notAuthenticated");
+
+  const profile = await prisma.profile.findUnique({
+    where: { id: user.id },
+    select: { hospitalId: true, role: true },
+  });
+  if (!profile?.hospitalId) throw new Error("hospitalNotFound");
+
+  // return both
+  return {
+    hospitalId: profile.hospitalId,
+    role: profile.role as "admin" | "scheduler" | "staff",
+  };
+}

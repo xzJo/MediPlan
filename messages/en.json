@@ -221,6 +221,13 @@
     "deleteFailed": "Could not delete.",
     "deleting": "Deleting…",
 
+    "invited": "{count} invite(s) sent.",
+    "inviteFailed": "Failed to send invites.",
+    "inviteAlreadyPending": "{count} already had a pending invite.",
+    "inviteNoEmail": "{count} missing email address.",
+    "inviteDbFailed": "{count} failed to create (database error).",
+    "forbiddenInvite": "You don’t have permission to send invites.",
+
     "dialogs": {
       "delete": {
         "title": "Delete staff",
@@ -243,7 +250,8 @@
       "edit": "Edit",
       "delete": "Delete",
       "save": "Save",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "invite": "Invite"
     },
 
     "table": {

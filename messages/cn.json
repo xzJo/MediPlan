@@ -207,6 +207,13 @@
     "deleteFailed": "无法删除。",
     "deleting": "正在删除…",
 
+    "invited": "已发送 {count} 封邀请。",
+    "inviteFailed": "发送邀请失败。",
+    "inviteAlreadyPending": "{count} 个已有待处理的邀请。",
+    "inviteNoEmail": "{count} 个没有邮箱地址。",
+    "inviteDbFailed": "{count} 个创建失败（数据库错误）。",
+    "forbiddenInvite": "您没有发送邀请的权限。",
+
     "dialogs": {
       "delete": {
         "title": "删除员工",
@@ -229,7 +236,8 @@
       "edit": "编辑",
       "delete": "删除",
       "save": "保存",
-      "cancel": "取消"
+      "cancel": "取消",
+      "invite": "发送邀请"
     },
     "table": {
       "name": "姓名",
