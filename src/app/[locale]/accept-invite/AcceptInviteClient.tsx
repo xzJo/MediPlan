@@ -3,11 +3,9 @@
 
 import { useEffect, useState, useTransition } from "react";
 import Image from "next/image";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
-
-// shadcn/ui
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,13 +31,18 @@ type CompleteResponse =
   | { ok: true }
   | { ok: false; error: string; detail?: string };
 
-type Props = { token: string };
+type Props = { token?: string }; // make optional
 
 export default function AcceptInviteClient({ token }: Props) {
   const t = useTranslations("AcceptInvite");
   const params = useParams<{ locale: string }>();
   const locale = (params?.locale as string) ?? "en";
   const router = useRouter();
+  const search = useSearchParams();
+
+  // Read token from URL if not provided as prop
+  const tokenFromQs = search?.get("token") ?? "";
+  const effectiveToken = token && token.length ? token : tokenFromQs;
 
   const [loading, setLoading] = useState<boolean>(true);
   const [invite, setInvite] = useState<StatusResponseOk | null>(null);
@@ -53,19 +56,18 @@ export default function AcceptInviteClient({ token }: Props) {
 
   const [isSubmitting, startTransition] = useTransition();
 
-  // Load invite status
   useEffect(() => {
     let cancelled = false;
 
-    async function run(): Promise<void> {
-      if (!token) {
+    (async () => {
+      if (!effectiveToken) {
         setErrorMsg(t("errors.missingToken"));
         setLoading(false);
         return;
       }
       try {
         const res = await fetch(
-          `/api/auth/invite-status?token=${encodeURIComponent(token)}`,
+          `/api/auth/invite-status?token=${encodeURIComponent(effectiveToken)}`,
           {
             method: "GET",
             headers: { Accept: "application/json" },
@@ -85,13 +87,12 @@ export default function AcceptInviteClient({ token }: Props) {
       } finally {
         if (!cancelled) setLoading(false);
       }
-    }
+    })();
 
-    void run();
     return () => {
       cancelled = true;
     };
-  }, [token, t]);
+  }, [effectiveToken, t]);
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -117,7 +118,7 @@ export default function AcceptInviteClient({ token }: Props) {
             "Content-Type": "application/json",
             Accept: "application/json",
           },
-          body: JSON.stringify({ token, password: p1 }),
+          body: JSON.stringify({ token: effectiveToken, password: p1 }),
         });
         const data: CompleteResponse = await res.json();
 
@@ -125,7 +126,6 @@ export default function AcceptInviteClient({ token }: Props) {
           toast.success(t("toasts.successSet"));
           router.replace(`/${locale}/login?from=invite`);
         } else {
-          // If your API returns i18n keys in detail, resolve them here
           const msgKey =
             data.detail && data.detail.startsWith("invite.")
               ? data.detail
@@ -145,7 +145,6 @@ export default function AcceptInviteClient({ token }: Props) {
   const roleLabel = invite
     ? t(`role.${invite.role}` as const).toLowerCase()
     : "";
-
   const statusMsg: Record<Exclude<InviteStatus, "PENDING">, string> = {
     ACCEPTED: t("status.accepted"),
     EXPIRED: t("status.expired"),
