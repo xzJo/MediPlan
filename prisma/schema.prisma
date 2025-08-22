@@ -38,7 +38,7 @@ model Hospital {
 model Profile {
   id         String   @id @db.Uuid  
   hospitalId String?  @db.Uuid
-  role       Role
+  role       AppRole
   name       String?   
   staffId     String? @unique @db.Uuid
   createdAt  DateTime @default(now())
@@ -50,7 +50,7 @@ model Profile {
   @@map("profiles")
 }
 
-enum Role {
+enum AppRole {
   admin
   scheduler
   staff
@@ -60,7 +60,7 @@ model Invite {
   id         String   @id @default(uuid())
   staffId    String?  @db.Uuid
   email      String
-  role       Role
+  role       JobRole
   hospitalId String   @db.Uuid
   token      String   @unique
   expiresAt  DateTime
@@ -89,7 +89,7 @@ model Staff {
   id           String     @id @default(uuid()) @db.Uuid
   hospitalId   String     @db.Uuid
   departmentId String?    @db.Uuid
-  role         StaffRole
+  role         JobRole
   staffId      String?    // Internal hospital staff ID
   name         String?
   email        String
@@ -115,7 +115,7 @@ model Staff {
   @@map("staff")
 }
 
-enum StaffRole {
+enum JobRole {
   STAFF
   SCHEDULER
 }
