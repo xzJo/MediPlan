@@ -43,27 +43,50 @@
     "loggingInButton": "正在登录..."
   },
   "AcceptInvite": {
-    "title": "接受邀请",
-    "subtitle": "您将加入 {hospital}。",
-    "email": "邮箱",
-    "nameOptional": "姓名（可选）",
-    "namePlaceholder": "张三",
-    "password": "密码",
-    "confirmPassword": "确认密码",
-    "passwordPlaceholder": "请输入强密码",
-    "confirmPasswordPlaceholder": "请再次输入密码",
-    "passwordHint": "至少 8 个字符。",
-    "setPassword": "设置密码并继续",
-    "settingPassword": "正在设置密码…",
-    "invalidOrExpired": "该邀请无效或已过期。",
-    "adminCreateFailed": "无法创建账户，请联系支持。",
-    "signInFailed": "登录失败，请重试。",
-    "unknownError": "出现错误。",
-    "loading": "正在加载邀请…",
-    "noToken": "缺少邀请令牌。",
-    "welcome": "欢迎加入 {hospital}！",
-    "roleShown": "您的角色：{role}",
-    "role": { "STAFF": "员工", "SCHEDULER": "排班员" }
+    "heroAlt": "白色背景上的听诊器与红色爱心",
+    "titleChecking": "正在验证邀请",
+    "titleSetPassword": "设置密码",
+    "titleStatus": "邀请状态",
+    "subtitle": "您将以 {role} 的身份使用 {email} 加入 {hospitalName}。",
+    "loading": "正在检查您的邀请…",
+    "errors": {
+      "missingToken": "邀请令牌缺失或无效。",
+      "loadFailed": "加载邀请信息失败。",
+      "invalidTokenGeneric": "无效的邀请令牌。"
+    },
+    "status": {
+      "accepted": "该邀请已被接受，您现在可以登录。",
+      "expired": "该邀请已过期，请联系管理员重新发送。",
+      "revoked": "该邀请已被撤销，请联系管理员。"
+    },
+    "labels": {
+      "password": "新密码",
+      "confirm": "确认密码"
+    },
+    "placeholders": {
+      "password": "至少 8 个字符"
+    },
+    "buttons": {
+      "setPassword": "设置密码",
+      "saving": "正在保存…",
+      "cancel": "取消",
+      "goToLogin": "前往登录"
+    },
+    "toasts": {
+      "passwordTooShort": "密码长度至少为 8 个字符。",
+      "passwordsMismatch": "两次输入的密码不一致。",
+      "successSet": "密码已设置，您现在可以登录。",
+      "serverError": "无法完成邀请。",
+      "networkError": "网络错误。"
+    },
+    "aria": {
+      "showPassword": "显示密码",
+      "hidePassword": "隐藏密码"
+    },
+    "role": {
+      "STAFF": "员工",
+      "SCHEDULER": "排班员"
+    }
   },
   "TopNav": {
     "admin": "管理员",

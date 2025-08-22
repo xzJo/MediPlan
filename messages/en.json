@@ -45,27 +45,50 @@
   },
 
   "AcceptInvite": {
-    "title": "Accept invitation",
-    "subtitle": "You’re joining {hospital}.",
-    "email": "Email",
-    "nameOptional": "Your name (optional)",
-    "namePlaceholder": "Jane Doe",
-    "password": "Password",
-    "confirmPassword": "Confirm password",
-    "passwordPlaceholder": "Enter a strong password",
-    "confirmPasswordPlaceholder": "Re-enter your password",
-    "passwordHint": "At least 8 characters.",
-    "setPassword": "Set password & continue",
-    "settingPassword": "Setting password…",
-    "invalidOrExpired": "This invite is invalid or expired.",
-    "adminCreateFailed": "Couldn’t create your account. Please contact support.",
-    "signInFailed": "Sign-in failed. Please try again.",
-    "unknownError": "Something went wrong.",
-    "loading": "Loading invite…",
-    "noToken": "No invite token provided.",
-    "welcome": "Welcome to {hospital}!",
-    "roleShown": "Your role: {role}",
-    "role": { "STAFF": "Staff", "SCHEDULER": "Scheduler" }
+    "heroAlt": "Stethoscope with a red heart on white background",
+    "titleChecking": "Checking your invite",
+    "titleSetPassword": "Set your password",
+    "titleStatus": "Invite status",
+    "subtitle": "You’re joining {hospitalName} as {role} using {email}.",
+    "loading": "Checking your invite…",
+    "errors": {
+      "missingToken": "Missing or invalid invite token.",
+      "loadFailed": "Failed to load invite.",
+      "invalidTokenGeneric": "Invalid invite token."
+    },
+    "status": {
+      "accepted": "This invite was already accepted. You can sign in.",
+      "expired": "This invite has expired. Please contact your admin for a new invite.",
+      "revoked": "This invite was revoked. Please contact your admin."
+    },
+    "labels": {
+      "password": "New password",
+      "confirm": "Confirm password"
+    },
+    "placeholders": {
+      "password": "At least 8 characters"
+    },
+    "buttons": {
+      "setPassword": "Set password",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "goToLogin": "Go to login"
+    },
+    "toasts": {
+      "passwordTooShort": "Password must be at least 8 characters.",
+      "passwordsMismatch": "Passwords do not match.",
+      "successSet": "Your password has been set. You can now sign in.",
+      "serverError": "Could not complete invite.",
+      "networkError": "Network error."
+    },
+    "aria": {
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
+    },
+    "role": {
+      "STAFF": "Staff",
+      "SCHEDULER": "Scheduler"
+    }
   },
 
   "TopNav": {

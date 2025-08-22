@@ -2,14 +2,18 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
+import Image from "next/image";
 import { useParams, useRouter } from "next/navigation";
+import { useTranslations } from "next-intl";
 import { toast } from "sonner";
 
 // shadcn/ui
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import { AlertCircle, Eye, EyeOff } from "lucide-react";
+import LocaleToggle from "@/components/LocaleToggle";
 
 type InviteStatus = "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
 type StaffRole = "STAFF" | "SCHEDULER";
@@ -20,16 +24,9 @@ type StatusResponseOk = {
   email: string;
   role: StaffRole;
   hospitalName: string;
-  // (optional) if your API returns it
   expiresAt?: string;
 };
-
-type StatusResponseErr = {
-  ok: false;
-  error: string;
-  detail?: string;
-};
-
+type StatusResponseErr = { ok: false; error: string; detail?: string };
 type StatusResponse = StatusResponseOk | StatusResponseErr;
 
 type CompleteResponse =
@@ -39,6 +36,7 @@ type CompleteResponse =
 type Props = { token: string };
 
 export default function AcceptInviteClient({ token }: Props) {
+  const t = useTranslations("AcceptInvite");
   const params = useParams<{ locale: string }>();
   const locale = (params?.locale as string) ?? "en";
   const router = useRouter();
@@ -50,6 +48,9 @@ export default function AcceptInviteClient({ token }: Props) {
   const [password, setPassword] = useState<string>("");
   const [confirmPassword, setConfirmPassword] = useState<string>("");
 
+  const [showPwd, setShowPwd] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
+
   const [isSubmitting, startTransition] = useTransition();
 
   // Load invite status
@@ -58,7 +59,7 @@ export default function AcceptInviteClient({ token }: Props) {
 
     async function run(): Promise<void> {
       if (!token) {
-        setErrorMsg("Missing or invalid invite token.");
+        setErrorMsg(t("errors.missingToken"));
         setLoading(false);
         return;
       }
@@ -72,16 +73,15 @@ export default function AcceptInviteClient({ token }: Props) {
           }
         );
         const data: StatusResponse = await res.json();
-
         if (cancelled) return;
 
-        if (data.ok) {
-          setInvite(data);
-        } else {
-          setErrorMsg(data.detail ?? data.error ?? "Invalid invite token.");
-        }
+        if (data.ok) setInvite(data);
+        else
+          setErrorMsg(
+            data.detail ?? data.error ?? t("errors.invalidTokenGeneric")
+          );
       } catch (err) {
-        setErrorMsg((err as Error)?.message ?? "Failed to load invite.");
+        setErrorMsg((err as Error)?.message ?? t("errors.loadFailed"));
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -91,22 +91,21 @@ export default function AcceptInviteClient({ token }: Props) {
     return () => {
       cancelled = true;
     };
-  }, [token]);
+  }, [token, t]);
 
   const onSubmit = (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
-
     if (!invite) return;
 
     const p1 = password.trim();
     const p2 = confirmPassword.trim();
 
     if (p1.length < 8) {
-      toast.error("Password must be at least 8 characters.");
+      toast.error(t("toasts.passwordTooShort"));
       return;
     }
     if (p1 !== p2) {
-      toast.error("Passwords do not match.");
+      toast.error(t("toasts.passwordsMismatch"));
       return;
     }
 
@@ -123,140 +122,215 @@ export default function AcceptInviteClient({ token }: Props) {
         const data: CompleteResponse = await res.json();
 
         if (data.ok) {
-          toast.success("Your password has been set. You can now sign in.");
-          // Send them to login after success
+          toast.success(t("toasts.successSet"));
           router.replace(`/${locale}/login?from=invite`);
         } else {
-          // Handle specific server-side errors if you return i18n keys
+          // If your API returns i18n keys in detail, resolve them here
+          const msgKey =
+            data.detail && data.detail.startsWith("invite.")
+              ? data.detail
+              : undefined;
           toast.error(
-            data.detail ?? data.error ?? "Could not complete invite."
+            msgKey
+              ? t(msgKey)
+              : data.detail ?? data.error ?? t("toasts.serverError")
           );
         }
       } catch (err) {
-        toast.error((err as Error)?.message ?? "Network error.");
+        toast.error((err as Error)?.message ?? t("toasts.networkError"));
       }
     });
   };
 
-  // Render states
-  if (loading) {
-    return (
-      <div className="w-full max-w-md mx-auto p-4">
-        <Card>
-          <CardContent className="p-6 text-sm text-muted-foreground">
-            Checking your invite…
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const roleLabel = invite
+    ? t(`role.${invite.role}` as const).toLowerCase()
+    : "";
 
-  if (errorMsg) {
-    return (
-      <div className="w-full max-w-md mx-auto p-4">
-        <Card>
-          <CardContent className="p-6 space-y-4">
-            <p className="text-red-600">{errorMsg}</p>
-            <Button onClick={() => router.replace(`/${locale}/login`)}>
-              Go to login
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
+  const statusMsg: Record<Exclude<InviteStatus, "PENDING">, string> = {
+    ACCEPTED: t("status.accepted"),
+    EXPIRED: t("status.expired"),
+    REVOKED: t("status.revoked"),
+  };
 
-  if (!invite) {
-    // Defensive fallback
-    return null;
-  }
-
-  if (invite.status !== "PENDING") {
-    const messageByStatus: Record<Exclude<InviteStatus, "PENDING">, string> = {
-      ACCEPTED: "This invite was already accepted. You can sign in.",
-      EXPIRED:
-        "This invite has expired. Please contact your admin for a new invite.",
-      REVOKED: "This invite was revoked. Please contact your admin.",
-    };
-
-    // status is narrowed to ACCEPTED | EXPIRED | REVOKED here,
-    // so this index is safe and correctly typed.
-    const msg = messageByStatus[invite.status];
-
-    return (
-      <div className="w-full max-w-md mx-auto p-4">
-        <Card>
-          <CardContent className="p-6 space-y-4">
-            <h1 className="text-lg font-semibold">Invite status</h1>
-            <p className="text-sm text-muted-foreground">{msg}</p>
-            <Button onClick={() => router.replace(`/${locale}/login`)}>
-              Go to login
-            </Button>
-          </CardContent>
-        </Card>
-      </div>
-    );
-  }
-
-  // PENDING → show password form
   return (
-    <div className="w-full max-w-md mx-auto p-4">
-      <Card>
-        <CardContent className="p-6 space-y-6">
-          <div className="space-y-1">
-            <h1 className="text-lg font-semibold">Set your password</h1>
-            <p className="text-sm text-muted-foreground">
-              You’re joining{" "}
-              <span className="font-medium">{invite.hospitalName}</span> as{" "}
-              <span className="font-medium">{invite.role.toLowerCase()}</span>{" "}
-              using <span className="font-medium">{invite.email}</span>.
-            </p>
+    <main className="min-h-screen bg-background">
+      <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
+        {/* Hero */}
+        <div className="relative h-56 sm:h-72 md:h-auto md:min-h-screen">
+          <Image
+            src="/images/auth-side.png"
+            alt={t("heroAlt")}
+            fill
+            priority
+            className="object-cover"
+            sizes="(min-width: 768px) 50vw, 100vw"
+          />
+        </div>
+
+        {/* Panel */}
+        <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
+          <div className="w-full max-w-md">
+            <div className="flex justify-end mb-4">
+              <LocaleToggle />
+            </div>
+
+            <header className="mb-6 sm:mb-8">
+              <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
+                {loading
+                  ? t("titleChecking")
+                  : invite?.status === "PENDING"
+                    ? t("titleSetPassword")
+                    : t("titleStatus")}
+              </h1>
+              {!loading && invite?.status === "PENDING" && (
+                <p className="mt-2 text-sm text-muted-foreground">
+                  {t("subtitle", {
+                    hospitalName: invite.hospitalName,
+                    role: roleLabel,
+                    email: invite.email,
+                  })}
+                </p>
+              )}
+            </header>
+
+            {loading && (
+              <div className="text-sm text-muted-foreground">
+                {t("loading")}
+              </div>
+            )}
+
+            {!loading && errorMsg && (
+              <>
+                <Alert variant="destructive" className="mb-6">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{errorMsg}</AlertDescription>
+                </Alert>
+                <Button
+                  onClick={() => router.replace(`/${locale}/login`)}
+                  className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  {t("buttons.goToLogin")}
+                </Button>
+              </>
+            )}
+
+            {!loading && !errorMsg && invite && invite.status !== "PENDING" && (
+              <>
+                <p className="mb-6 text-sm text-muted-foreground">
+                  {statusMsg[invite.status]}
+                </p>
+                <Button
+                  onClick={() => router.replace(`/${locale}/login`)}
+                  className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
+                >
+                  {t("buttons.goToLogin")}
+                </Button>
+              </>
+            )}
+
+            {!loading && !errorMsg && invite && invite.status === "PENDING" && (
+              <form className="space-y-6" onSubmit={onSubmit}>
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="password"
+                    className="text-[13px] text-foreground"
+                  >
+                    {t("labels.password")}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="password"
+                      type={showPwd ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={password}
+                      onChange={(e) => setPassword(e.currentTarget.value)}
+                      minLength={8}
+                      required
+                      placeholder={t("placeholders.password")}
+                      className="h-10 rounded-md border border-input bg-background pr-10 placeholder:text-muted-foreground"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowPwd((s) => !s)}
+                      aria-label={
+                        showPwd
+                          ? t("aria.hidePassword")
+                          : t("aria.showPassword")
+                      }
+                      className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted-foreground hover:text-foreground"
+                    >
+                      {showPwd ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="confirm"
+                    className="text-[13px] text-foreground"
+                  >
+                    {t("labels.confirm")}
+                  </Label>
+                  <div className="relative">
+                    <Input
+                      id="confirm"
+                      type={showConfirm ? "text" : "password"}
+                      autoComplete="new-password"
+                      value={confirmPassword}
+                      onChange={(e) =>
+                        setConfirmPassword(e.currentTarget.value)
+                      }
+                      minLength={8}
+                      required
+                      className="h-10 rounded-md border border-input bg-background pr-10 placeholder:text-muted-foreground"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setShowConfirm((s) => !s)}
+                      aria-label={
+                        showConfirm
+                          ? t("aria.hidePassword")
+                          : t("aria.showPassword")
+                      }
+                      className="absolute inset-y-0 right-0 grid w-10 place-items-center text-muted-foreground hover:text-foreground"
+                    >
+                      {showConfirm ? (
+                        <EyeOff className="size-4" />
+                      ) : (
+                        <Eye className="size-4" />
+                      )}
+                    </button>
+                  </div>
+                </div>
+
+                <Button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {isSubmitting
+                    ? t("buttons.saving")
+                    : t("buttons.setPassword")}
+                </Button>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => router.replace(`/${locale}/login`)}
+                  disabled={isSubmitting}
+                  className="h-11 w-full"
+                >
+                  {t("buttons.cancel")}
+                </Button>
+              </form>
+            )}
           </div>
-
-          <form onSubmit={onSubmit} className="space-y-4">
-            <div className="space-y-2">
-              <Label htmlFor="password">New password</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="new-password"
-                value={password}
-                onChange={(e) => setPassword(e.currentTarget.value)}
-                minLength={8}
-                required
-                placeholder="At least 8 characters"
-              />
-            </div>
-
-            <div className="space-y-2">
-              <Label htmlFor="confirm">Confirm password</Label>
-              <Input
-                id="confirm"
-                type="password"
-                autoComplete="new-password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.currentTarget.value)}
-                minLength={8}
-                required
-              />
-            </div>
-
-            <div className="pt-2 flex gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => router.replace(`/${locale}/login`)}
-                disabled={isSubmitting}
-              >
-                Cancel
-              </Button>
-              <Button type="submit" disabled={isSubmitting}>
-                {isSubmitting ? "Saving…" : "Set password"}
-              </Button>
-            </div>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+        </section>
+      </div>
+    </main>
   );
 }
