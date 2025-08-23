@@ -235,12 +235,42 @@ export default function ImportMappingClient({
         }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data?.error || "Import failed");
-      toast.success(`Imported ${data.inserted ?? 0} rows`);
-      // You can navigate back to staff list here if desired
+      if (!res.ok) {
+        // Friendly message for 409 (conflict/duplicates) or generic error
+        const msg =
+          data?.error ||
+          (res.status === 409
+            ? "Some emails already exist and were not imported."
+            : "Import failed");
+        toast.error(msg);
+        return;
+      }
+
+      const added = Number(data?.inserted ?? 0);
+      const skippedExisting = Number(data?.skippedExisting ?? 0);
+      const duplicateInFile = Number(data?.duplicateInFile ?? 0);
+
+      const parts: string[] = [];
+      if (added > 0) parts.push(`Added ${added} staff`);
+      if (skippedExisting > 0)
+        parts.push(
+          `${skippedExisting} of the email${skippedExisting === 1 ? "" : "s"} you tried to add ` +
+            `${skippedExisting === 1 ? "already exists" : "already exist"} in your staff list `
+        );
+      if (duplicateInFile > 0)
+        parts.push(`${duplicateInFile} duplicate(s) in file skipped`);
+      const msg = parts.join(". ") || "Import complete";
+
+      if (added === 0 && (skippedExisting > 0 || duplicateInFile > 0)) {
+        toast.error(msg);
+      } else {
+        toast.success(msg);
+      }
+      // Optionally navigate back:
       // router.push(`/${locale}/admin/staff`);
     } catch (err: unknown) {
-      toast.error(err instanceof Error ? err.message : "Import failed");
+      const msg = err instanceof Error ? err.message : "Import failed";
+      toast.error(msg);
     } finally {
       setIsSaving(false);
     }

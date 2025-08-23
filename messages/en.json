@@ -281,7 +281,7 @@
     "importDialogHelp": "Upload a CSV or Excel file (.csv, .xls, .xlsx). You'll be asked to map columns to headers in the next step.",
     "upload": "Upload",
     "uploading": "Uploading…",
-    "uploadSuccess": "Upload successful",
+    "uploadSuccess": "Upload successful. Redirecting...",
     "unsupportedFileType": "Unsupported file type",
 
     "dialogs": {

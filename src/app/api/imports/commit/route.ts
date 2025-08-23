@@ -42,6 +42,26 @@ const ALLOWED_ROLES: AllowedRole[] = ["STAFF", "SCHEDULER"];
 
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 
+type RowIdName = { id: string | number; name: string | null };
+const isRowIdName = (v: unknown): v is RowIdName => {
+  if (v == null || typeof v !== "object") return false;
+  const r = v as Record<string, unknown>;
+  return "id" in r && "name" in r;
+};
+
+type RowEmail = { email: string | null };
+const isRowEmail = (v: unknown): v is RowEmail => {
+  if (v == null || typeof v !== "object") return false;
+  const r = v as Record<string, unknown>;
+  return "email" in r;
+};
+
+function chunk<T>(arr: T[], size: number) {
+  const out: T[][] = [];
+  for (let i = 0; i < arr.length; i += size) out.push(arr.slice(i, i + size));
+  return out;
+}
+
 export async function POST(req: Request) {
   try {
     const body = (await req.json()) as CommitRequest;
@@ -55,6 +75,7 @@ export async function POST(req: Request) {
     }
 
     // Request-scoped Supabase (RLS)
+    // In some setups, cookies() is typed async—await it if so.
     const cookieStore = await cookies();
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -77,6 +98,7 @@ export async function POST(req: Request) {
       .single();
     if (profErr)
       return NextResponse.json({ error: profErr.message }, { status: 500 });
+
     const hospitalId = profile?.hospitalId;
     if (!hospitalId) {
       return NextResponse.json(
@@ -85,7 +107,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // Helpers to locate a mapped column
+    // Helpers to locate a mapped column / read a value from row
     const colFor = (target: TargetField) => {
       const found = Object.entries(mapping).find(([, v]) => v === target)?.[0];
       return typeof found !== "undefined" ? Number(found) : NaN;
@@ -96,7 +118,6 @@ export async function POST(req: Request) {
     };
 
     // 1) Ensure any "new" departments/levels exist; build name->id maps
-    //    (If you have a uniqueness constraint (hospitalId, name), upsert is safe.)
     const depResolve = resolve.department ?? {};
     const lvlResolve = resolve.level ?? {};
 
@@ -110,7 +131,6 @@ export async function POST(req: Request) {
     const depNameToId = new Map<string, string>();
     const lvlNameToId = new Map<string, string>();
 
-    // existing choices
     for (const [raw, v] of Object.entries(depResolve)) {
       if (v.type === "existing") depNameToId.set(norm(raw), v.id);
     }
@@ -131,7 +151,9 @@ export async function POST(req: Request) {
       if (error)
         return NextResponse.json({ error: error.message }, { status: 500 });
       for (const r of data ?? []) {
-        depNameToId.set(norm(r.name), String(r.id));
+        if (isRowIdName(r) && r.name) {
+          depNameToId.set(norm(r.name), String(r.id));
+        }
       }
     }
 
@@ -148,25 +170,14 @@ export async function POST(req: Request) {
       if (error)
         return NextResponse.json({ error: error.message }, { status: 500 });
       for (const r of data ?? []) {
-        lvlNameToId.set(norm(r.name), String(r.id));
+        if (isRowIdName(r) && r.name) {
+          lvlNameToId.set(norm(r.name), String(r.id));
+        }
       }
     }
 
     // 2) Build final inserts for staff
-    const inserts: Array<{
-      hospitalId: string;
-      name: string;
-      departmentId: string | null;
-      levelId: string | null;
-      role: AllowedRole;
-      staffId: string | null;
-      email: string;
-      phone: string | null;
-      experience: number | null;
-    }> = [];
-
     const roleResolve = resolve.role ?? {};
-
     const roleFrom = (raw: string): AllowedRole | null => {
       if (!raw) return null;
       const resol = roleResolve[raw];
@@ -176,6 +187,20 @@ export async function POST(req: Request) {
         ? (up as AllowedRole)
         : null;
     };
+
+    type InsertRow = {
+      hospitalId: string;
+      name: string;
+      departmentId: string | null;
+      levelId: string | null;
+      role: AllowedRole;
+      staffId: string | null;
+      email: string;
+      phone: string | null;
+      experience: number | null;
+    };
+
+    const inserts: InsertRow[] = [];
 
     for (const row of rows) {
       const name = get(row, "name");
@@ -192,7 +217,7 @@ export async function POST(req: Request) {
         departmentId = depIdVal;
       } else if (depNameVal) {
         const found = depNameToId.get(norm(depNameVal));
-        departmentId = found ?? null; // if not found after reconcile, null
+        departmentId = found ?? null;
       }
 
       // Level ID resolution
@@ -239,27 +264,87 @@ export async function POST(req: Request) {
 
     if (!inserts.length) {
       return NextResponse.json(
-        { inserted: 0, skipped: rows.length },
+        { inserted: 0, skippedExisting: 0, duplicateInFile: 0 },
         { status: 200 }
       );
     }
 
-    // 3) Insert staff (change table name if yours differs)
+    // 3) Friendly duplicate handling
+
+    // 3a) Deduplicate within the uploaded file (by email)
+    let duplicateInFile = 0;
+    const seen = new Set<string>();
+    const uniqueInserts: InsertRow[] = [];
+    for (const r of inserts) {
+      if (!r.email) continue;
+      if (seen.has(r.email)) {
+        duplicateInFile++;
+        continue;
+      }
+      seen.add(r.email);
+      uniqueInserts.push(r);
+    }
+
+    if (!uniqueInserts.length) {
+      return NextResponse.json(
+        { inserted: 0, skippedExisting: 0, duplicateInFile },
+        { status: 200 }
+      );
+    }
+
+    // 3b) Find existing emails in DB and skip them (avoid unique violation)
+    const emails = uniqueInserts.map((r) => r.email);
+    const chunks = chunk(emails, 1000);
+    const existingSet = new Set<string>();
+
+    for (const c of chunks) {
+      const { data: ex, error: exErr } = await supabase
+        .from("staff")
+        .select("email")
+        .eq("hospitalId", hospitalId)
+        .in("email", c);
+
+      if (exErr) {
+        return NextResponse.json({ error: exErr.message }, { status: 500 });
+      }
+      for (const row of ex ?? []) {
+        if (isRowEmail(row) && row.email) {
+          existingSet.add(row.email.toLowerCase());
+        }
+      }
+    }
+
+    const toInsert = uniqueInserts.filter((r) => !existingSet.has(r.email));
+    const skippedExisting = existingSet.size;
+
+    if (!toInsert.length) {
+      return NextResponse.json(
+        { inserted: 0, skippedExisting, duplicateInFile },
+        { status: 200 }
+      );
+    }
+
+    // 3c) Insert only brand-new rows
     const { data: inserted, error: insErr } = await supabase
       .from("staff")
-      .insert(inserts)
+      .insert(toInsert)
       .select("id");
 
     if (insErr) {
-      return NextResponse.json({ error: insErr.message }, { status: 500 });
+      // Fallback: if DB still reports duplicates, return a friendly 409
+      const friendly = /duplicate key|unique/i.test(insErr.message)
+        ? "Some emails already exist. We skipped those."
+        : insErr.message;
+      return NextResponse.json({ error: friendly }, { status: 409 });
     }
 
-    return NextResponse.json({ inserted: inserted?.length ?? 0 });
+    return NextResponse.json({
+      inserted: inserted?.length ?? 0,
+      skippedExisting,
+      duplicateInFile,
+    });
   } catch (e: unknown) {
-    if (e instanceof Error) {
-      return NextResponse.json({ error: e.message }, { status: 500 });
-    } else {
-      return NextResponse.json({ error: "Server error" }, { status: 500 });
-    }
+    const msg = e instanceof Error ? e.message : "Server error";
+    return NextResponse.json({ error: msg }, { status: 500 });
   }
 }
