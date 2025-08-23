@@ -39,23 +39,161 @@ type CommitRequest = {
 };
 
 const ALLOWED_ROLES: AllowedRole[] = ["STAFF", "SCHEDULER"];
+
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
 const normalizePhoneInFile = (s: string) => s.replace(/[^\d+]/g, ""); // file-level dedupe only
 
-// ----- Row type guards without `any`
+// ---------- Experience parsing helpers ----------
+
+// Parse basic Chinese numeral up to thousands: 零/〇, 一..九, 两, 十/百/千
+function parseChineseNumeralInt(s: string): number | null {
+  const digit: Record<string, number> = {
+    零: 0,
+    〇: 0,
+    一: 1,
+    二: 2,
+    两: 2,
+    三: 3,
+    四: 4,
+    五: 5,
+    六: 6,
+    七: 7,
+    八: 8,
+    九: 9,
+  };
+  const unit: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
+
+  const total = 0;
+  let section = 0;
+  let num = 0;
+  let seen = false;
+
+  for (const ch of Array.from(s)) {
+    if (ch in digit) {
+      num = digit[ch];
+      seen = true;
+    } else if (ch in unit) {
+      const u = unit[ch];
+      section += (num === 0 ? 1 : num) * u; // e.g. "十" => 10
+      num = 0;
+      seen = true;
+    } else {
+      // ignore non-numeral chars
+    }
+  }
+
+  const val = total + section + num;
+  return seen ? val : null;
+}
+
+function parseCnOrArabicNumber(token: string): number | null {
+  const t = token.trim();
+  // Arabic (supports decimals & comma decimals)
+  if (/\d/.test(t)) {
+    const n = Number(t.replace(/,/g, "."));
+    return Number.isFinite(n) ? n : null;
+  }
+  // Chinese numerals
+  return parseChineseNumeralInt(t);
+}
+
+// Robust: handles "两年半", "2年3月", "三个月", "半年", "3 yrs", "1/2", "1,5", etc.
+function parseExperienceInput(raw: string): number | null {
+  const s = raw.trim();
+  if (!s) return null;
+
+  // Prefer structured Chinese patterns first
+
+  // 1) X年Y月 / X年Y个月 (Arabic or Chinese numerals)
+  {
+    const m = s.match(
+      /([零〇一二两三四五六七八九十百千\d.,]+)\s*年\s*([零〇一二两三四五六七八九十百千\d.,]+)\s*个?[個]?\s*月/
+    );
+    if (m) {
+      const years = parseCnOrArabicNumber(m[1]);
+      const months = parseCnOrArabicNumber(m[2]);
+      if (years !== null && months !== null) return years + months / 12;
+    }
+  }
+
+  // 2) X年(半)?  — "年半" adds 0.5 (e.g., "两年半" => 2.5)
+  {
+    const m = s.match(/([零〇一二两三四五六七八九十百千\d.,]+)\s*年/);
+    if (m) {
+      const years = parseCnOrArabicNumber(m[1]);
+      if (years !== null) {
+        const hasHalfYear = /年\s*半/.test(s);
+        return years + (hasHalfYear ? 0.5 : 0);
+      }
+    }
+  }
+
+  // 3) Y月 / Y个月 — months only
+  {
+    const m = s.match(
+      /([零〇一二两三四五六七八九十百千\d.,]+)\s*个?[個]?\s*月/
+    );
+    if (m) {
+      const months = parseCnOrArabicNumber(m[1]);
+      if (months !== null) return months / 12;
+    }
+  }
+
+  // 4) "半年" => 0.5
+  if (/半年/.test(s)) return 0.5;
+
+  // Generic fallbacks
+
+  // A) Direct number (accept comma decimal)
+  {
+    const direct = Number(s.replace(/,/g, "."));
+    if (Number.isFinite(direct)) return direct;
+  }
+
+  // B) Fraction like "1/2"
+  {
+    const frac = s.match(/(\d+)\s*\/\s*(\d+)/);
+    if (frac) {
+      const a = Number(frac[1]);
+      const b = Number(frac[2]);
+      if (b !== 0) return a / b;
+    }
+  }
+
+  // C) Chinese numeral + optional "半"
+  {
+    const hasHalf = /半/.test(s);
+    const cn = s.match(/([零〇一二两三四五六七八九十百千]+)/);
+    if (cn) {
+      const base = parseChineseNumeralInt(cn[1]);
+      if (base !== null) return base + (hasHalf ? 0.5 : 0);
+    }
+
+    // D) First Arabic number in the text (+ half if present)
+    const num = s.replace(/,/g, ".").match(/-?\d+(\.\d+)?/);
+    if (num) {
+      const n = Number(num[0]);
+      if (Number.isFinite(n)) return n + (hasHalf ? 0.5 : 0);
+    }
+  }
+
+  return null;
+}
+
+// ---------- Type guards for DB rows (no `any`) ----------
 type RowIdName = { id: string | number; name: string | null };
 const isRowIdName = (v: unknown): v is RowIdName => {
   if (typeof v !== "object" || v === null) return false;
   const r = v as { id?: unknown; name?: unknown };
-  return (
-    (typeof r.id === "string" || typeof r.id === "number") &&
-    (typeof r.name === "string" || r.name === null)
-  );
+  const idOk = typeof r.id === "string" || typeof r.id === "number";
+  const nameOk = typeof r.name === "string" || r.name === null;
+  return idOk && nameOk;
 };
 
 type RowEmail = { email: string | null };
 type RowStaffId = { staffId: string | null };
 type RowPhone = { phone: string | null };
+
 const hasEmailKey = (v: unknown): v is RowEmail => {
   if (typeof v !== "object" || v === null) return false;
   const e = (v as { email?: unknown }).email;
@@ -78,18 +216,18 @@ function chunk<T>(arr: T[], size: number) {
   return out;
 }
 
-// ----- Per-row skip reasons we return
+// Skipped-row reasons returned to client
 type SkipReason =
-  | "missing_required" // missing name or email
+  | "missing_required"
   | "duplicate_in_file_email"
   | "duplicate_in_file_staffId"
   | "duplicate_in_file_phone"
-  | "existing_email" // already in DB
+  | "existing_email"
   | "existing_staffId"
   | "existing_phone";
 
 type SkippedDetail = {
-  index: number; // 0-based index in the uploaded rows array (after client deletions)
+  index: number; // 0-based in the uploaded array (after any client-side deletions)
   email?: string | null;
   staffId?: string | null;
   phone?: string | null;
@@ -109,14 +247,14 @@ export async function POST(req: Request) {
     }
 
     // Request-scoped Supabase (RLS)
-    const cookieStore = await cookies();
+    const cookieStore = cookies(); // NOTE: no 'await' here
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
       {
         cookies: {
-          get(name) {
-            return cookieStore.get(name)?.value;
+          async get(name) {
+            return (await cookieStore).get(name)?.value;
           },
           set() {},
           remove() {},
@@ -140,7 +278,7 @@ export async function POST(req: Request) {
       );
     }
 
-    // Helpers to locate a mapped column / read a value from row
+    // Helpers to locate a mapped column / read a value
     const colFor = (target: TargetField) => {
       const found = Object.entries(mapping).find(([, v]) => v === target)?.[0];
       return typeof found !== "undefined" ? Number(found) : NaN;
@@ -150,7 +288,7 @@ export async function POST(req: Request) {
       return Number.isFinite(idx) ? String(row[idx] ?? "").trim() : "";
     };
 
-    // 1) Ensure any "new" departments/levels exist; build name->id maps
+    // ---------- Create missing departments/levels per resolve, and index names ----------
     const depResolve = resolve.department ?? {};
     const lvlResolve = resolve.level ?? {};
 
@@ -199,9 +337,9 @@ export async function POST(req: Request) {
       }
     }
 
-    // 2) Stage rows for insert, tracking source index (NOT inserted!)
+    // ---------- Stage rows for insert, keep srcIndex ONLY in memory ----------
     type WorkingRow = {
-      srcIndex: number; // keep only in memory for reporting
+      srcIndex: number;
       hospitalId: string;
       name: string;
       departmentId: string | null;
@@ -220,10 +358,10 @@ export async function POST(req: Request) {
     const roleResolve = resolve.role ?? {};
     const roleFrom = (raw: string): AllowedRole | null => {
       if (!raw) return null;
-      const resol = roleResolve[raw];
-      if (resol) return resol;
+      const resolved = roleResolve[raw];
+      if (resolved) return resolved;
       const up = raw.toUpperCase();
-      return (ALLOWED_ROLES as readonly string[]).includes(up)
+      return (ALLOWED_ROLES as readonly string[]).includes(up as AllowedRole)
         ? (up as AllowedRole)
         : null;
     };
@@ -270,12 +408,7 @@ export async function POST(req: Request) {
       const staffId = get(row, "staffId") || null;
       const phone = get(row, "phone") || null;
       const expRaw = get(row, "experience");
-      const experience =
-        expRaw === ""
-          ? null
-          : Number.isFinite(Number(expRaw))
-            ? Number(expRaw)
-            : null;
+      const experience = parseExperienceInput(expRaw);
 
       working.push({
         srcIndex: idx,
@@ -306,16 +439,14 @@ export async function POST(req: Request) {
       });
     }
 
-    // -----------------------------
-    // 3) Duplicate handling
-    // -----------------------------
+    // ---------- 3) Duplicate handling ----------
 
-    // 3a) Deduplicate WITHIN FILE (email -> staffId -> phone), recording reasons
+    // 3a) Deduplicate within file: email → staffId → phone
     let duplicateInFileEmail = 0;
     let duplicateInFileStaffId = 0;
     let duplicateInFilePhone = 0;
 
-    // email
+    // Email
     const seenEmail = new Map<string, number>(); // email -> first srcIndex
     const afterEmail: WorkingRow[] = [];
     for (const r of working) {
@@ -350,7 +481,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // staffId (non-empty)
+    // Staff ID (non-empty)
     const seenStaffId = new Map<string, number>();
     const afterStaffId: WorkingRow[] = [];
     for (const r of afterEmail) {
@@ -386,7 +517,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // phone (normalized for file-level)
+    // Phone (normalized for file-level)
     const seenPhone = new Map<string, number>();
     const afterPhone: WorkingRow[] = [];
     for (const r of afterStaffId) {
@@ -424,7 +555,8 @@ export async function POST(req: Request) {
     }
 
     // 3b) Skip rows that already exist in DB for each unique field
-    // EMAIL
+
+    // Existing emails
     const emailChunks = chunk(
       afterPhone.map((r) => r.email),
       1000
@@ -438,9 +570,10 @@ export async function POST(req: Request) {
         .in("email", c);
       if (exErr)
         return NextResponse.json({ error: exErr.message }, { status: 500 });
-      for (const row of ex ?? [])
+      for (const row of ex ?? []) {
         if (hasEmailKey(row) && row.email)
           existingEmails.add(row.email.toLowerCase());
+      }
     }
     let filtered = afterPhone.filter((r) => {
       const exists = existingEmails.has(r.email);
@@ -471,7 +604,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // STAFF ID (exact match, non-empty)
+    // Existing staffId (non-empty)
     const staffIdVals = Array.from(
       new Set(
         filtered
@@ -489,9 +622,10 @@ export async function POST(req: Request) {
         .in("staffId", c);
       if (exErr)
         return NextResponse.json({ error: exErr.message }, { status: 500 });
-      for (const row of ex ?? [])
+      for (const row of ex ?? []) {
         if (hasStaffIdKey(row) && row.staffId)
           existingStaffIds.add(row.staffId);
+      }
     }
     filtered = filtered.filter((r) => {
       const exists = !!r.staffId && existingStaffIds.has(r.staffId);
@@ -522,7 +656,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // PHONE (exact match, non-empty)
+    // Existing phone (non-empty, exact match)
     const phoneVals = Array.from(
       new Set(
         filtered
@@ -540,8 +674,9 @@ export async function POST(req: Request) {
         .in("phone", c);
       if (exErr)
         return NextResponse.json({ error: exErr.message }, { status: 500 });
-      for (const row of ex ?? [])
+      for (const row of ex ?? []) {
         if (hasPhoneKey(row) && row.phone) existingPhones.add(row.phone);
+      }
     }
     const toInsertWorking = filtered.filter((r) => {
       const exists = !!r.phone && existingPhones.has(r.phone);
@@ -573,9 +708,9 @@ export async function POST(req: Request) {
       });
     }
 
-    // 3c) Insert only brand-new rows
-    // IMPORTANT: strip srcIndex before inserting (it's NOT a DB column)
-    const insertPayload = toInsertWorking.map(({ ...rest }) => rest);
+    // ---------- 3c) Insert brand-new rows (strip srcIndex before insert) ----------
+    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+    const insertPayload = toInsertWorking.map(({ srcIndex, ...rest }) => rest);
 
     const { data: inserted, error: insErr } = await supabase
       .from("staff")
