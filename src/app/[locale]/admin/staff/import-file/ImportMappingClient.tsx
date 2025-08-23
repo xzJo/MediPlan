@@ -130,6 +130,19 @@ export default function ImportMappingClient({
   const [roleChoice, setRoleChoice] = useState<Record<string, AllowedRole>>({});
   const [isSaving, setIsSaving] = useState(false);
 
+  // Results dialog (per-row reasons)
+  const [resultsOpen, setResultsOpen] = useState(false);
+  const [results, setResults] = useState<{
+    inserted: number;
+    skippedDetails: {
+      index: number;
+      email?: string | null;
+      staffId?: string | null;
+      phone?: string | null;
+      reasons: string[];
+    }[];
+  } | null>(null);
+
   const deptIndex = useMemo(() => indexByNorm(departments), [departments]);
   const levelIndex = useMemo(() => indexByNorm(levels), [levels]);
 
@@ -217,6 +230,20 @@ export default function ImportMappingClient({
     });
   };
 
+  // helper to humanize reasons
+  function reasonText(reasons: string[]) {
+    const map: Record<string, string> = {
+      missing_required: "Missing required fields (name or email)",
+      duplicate_in_file_email: "Duplicate email in uploaded file",
+      duplicate_in_file_staffId: "Duplicate staff ID in uploaded file",
+      duplicate_in_file_phone: "Duplicate phone number in uploaded file",
+      existing_email: "Email already exists in staff list",
+      existing_staffId: "Staff ID already exists in staff list",
+      existing_phone: "Phone number already exists in staff list",
+    };
+    return reasons.map((r) => map[r] ?? r).join("; ");
+  }
+
   // Server commit
   async function commitToServer(resolve?: ResolvePayload) {
     if (!Object.values(mapping).some((v) => v && v !== "__skip__")) {
@@ -240,32 +267,66 @@ export default function ImportMappingClient({
         const msg =
           data?.error ||
           (res.status === 409
-            ? "Some emails already exist and were not imported."
+            ? "Some values already exist and were not imported."
             : "Import failed");
         toast.error(msg);
         return;
       }
 
-      const added = Number(data?.inserted ?? 0);
-      const skippedExisting = Number(data?.skippedExisting ?? 0);
-      const duplicateInFile = Number(data?.duplicateInFile ?? 0);
+      // Prefer new API shape (with per-row details)
+      const inserted: number = Number(data?.inserted ?? 0);
+      const skippedDetails: {
+        index: number;
+        email?: string | null;
+        staffId?: string | null;
+        phone?: string | null;
+        reasons: string[];
+      }[] = Array.isArray(data?.skippedDetails) ? data.skippedDetails : [];
 
-      const parts: string[] = [];
-      if (added > 0) parts.push(`Added ${added} staff`);
-      if (skippedExisting > 0)
-        parts.push(
-          `${skippedExisting} of the email${skippedExisting === 1 ? "" : "s"} you tried to add ` +
-            `${skippedExisting === 1 ? "already exists" : "already exist"} in your staff list `
-        );
-      if (duplicateInFile > 0)
-        parts.push(`${duplicateInFile} duplicate(s) in file skipped`);
-      const msg = parts.join(". ") || "Import complete";
-
-      if (added === 0 && (skippedExisting > 0 || duplicateInFile > 0)) {
-        toast.error(msg);
-      } else {
-        toast.success(msg);
+      if (skippedDetails.length > 0) {
+        // Open results dialog with row-by-row reasons
+        setResults({ inserted, skippedDetails });
+        setResultsOpen(true);
       }
+
+      // Build a friendly toast message
+      if (skippedDetails.length > 0 && inserted === 0) {
+        toast.error("No new rows added. See details.");
+      } else if (skippedDetails.length > 0 && inserted > 0) {
+        toast.success(`Added ${inserted} staff. Some rows were skipped.`);
+      } else if (inserted > 0) {
+        toast.success(`Added ${inserted} staff`);
+      } else {
+        // Backward-compat: if the API returns old summary fields
+        const skippedExisting = Number(data?.skippedExisting ?? 0);
+        const duplicateInFile = Number(data?.duplicateInFile ?? 0);
+        const parts: string[] = [];
+        if (inserted > 0) parts.push(`Added ${inserted} staff`);
+        if (skippedExisting > 0) {
+          parts.push(
+            `${skippedExisting} of the email${
+              skippedExisting === 1 ? "" : "s"
+            } you tried to add ${
+              skippedExisting === 1 ? "already exists" : "already exist"
+            } in your staff list and ${
+              skippedExisting === 1 ? "was" : "were"
+            } skipped`
+          );
+        }
+        if (duplicateInFile > 0)
+          parts.push(
+            `${duplicateInFile} duplicate${
+              duplicateInFile === 1 ? "" : "s"
+            } in the file skipped`
+          );
+        const msg = parts.join(". ") || "Import complete";
+        if (inserted === 0 && (skippedExisting > 0 || duplicateInFile > 0)) {
+          toast.error(msg);
+        } else {
+          toast.success(msg);
+        }
+      }
+
       // Optionally navigate back:
       // router.push(`/${locale}/admin/staff`);
     } catch (err: unknown) {
@@ -691,6 +752,74 @@ export default function ImportMappingClient({
               {isSaving ? "Saving…" : "Confirm"}
             </Button>
           </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Results dialog: per-row reasons */}
+      <Dialog open={resultsOpen} onOpenChange={setResultsOpen}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Import results</DialogTitle>
+          </DialogHeader>
+
+          {!results ? (
+            <div className="text-sm text-muted-foreground">No details.</div>
+          ) : results.skippedDetails.length === 0 ? (
+            <div className="text-sm">
+              Added {results.inserted} staff. No rows were skipped.
+            </div>
+          ) : (
+            <div className="space-y-3">
+              <div className="text-sm">
+                Added <span className="font-medium">{results.inserted}</span>{" "}
+                staff. Skipped{" "}
+                <span className="font-medium">
+                  {results.skippedDetails.length}
+                </span>{" "}
+                row{results.skippedDetails.length === 1 ? "" : "s"}:
+              </div>
+
+              <div className="rounded-md border overflow-hidden">
+                <table className="w-full text-sm">
+                  <thead className="bg-muted/50">
+                    <tr className="text-left">
+                      <th className="py-2 px-3 w-20">Row</th>
+                      <th className="py-2 px-3">Email</th>
+                      <th className="py-2 px-3">Staff ID</th>
+                      <th className="py-2 px-3">Phone</th>
+                      <th className="py-2 px-3">Reason</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {results.skippedDetails.map((s, i) => (
+                      <tr key={i} className="border-t">
+                        <td className="py-2 px-3">{s.index + 1}</td>
+                        <td className="py-2 px-3 break-all">
+                          {s.email || "—"}
+                        </td>
+                        <td className="py-2 px-3 break-all">
+                          {s.staffId || "—"}
+                        </td>
+                        <td className="py-2 px-3 break-all">
+                          {s.phone || "—"}
+                        </td>
+                        <td className="py-2 px-3">{reasonText(s.reasons)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="text-xs text-muted-foreground">
+                Row numbers correspond to the file rows you see on this page
+                (after any deletions).
+              </div>
+            </div>
+          )}
+
+          <div className="flex justify-end gap-2 pt-2">
+            <Button onClick={() => setResultsOpen(false)}>Close</Button>
+          </div>
         </DialogContent>
       </Dialog>
     </Card>
