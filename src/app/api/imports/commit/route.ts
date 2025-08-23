@@ -34,18 +34,15 @@ type ResolvePayload = {
 
 type CommitRequest = {
   rows: string[][];
-  mapping: Record<number, TargetField>; // colIndex -> field
+  mapping: Record<number, TargetField>;
   resolve?: ResolvePayload;
 };
 
 const ALLOWED_ROLES: AllowedRole[] = ["STAFF", "SCHEDULER"];
-
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
-const normalizePhoneInFile = (s: string) => s.replace(/[^\d+]/g, ""); // file-level dedupe only
+const normalizePhoneInFile = (s: string) => s.replace(/[^\d+]/g, "");
 
-// ---------- Experience parsing helpers ----------
-
-// Parse basic Chinese numeral up to thousands: 零/〇, 一..九, 两, 十/百/千
+// ---------- Chinese/Arabic numerals & experience parsing ----------
 function parseChineseNumeralInt(s: string): number | null {
   const digit: Record<string, number> = {
     零: 0,
@@ -63,7 +60,6 @@ function parseChineseNumeralInt(s: string): number | null {
   };
   const unit: Record<string, number> = { 十: 10, 百: 100, 千: 1000 };
 
-  const total = 0;
   let section = 0;
   let num = 0;
   let seen = false;
@@ -74,37 +70,29 @@ function parseChineseNumeralInt(s: string): number | null {
       seen = true;
     } else if (ch in unit) {
       const u = unit[ch];
-      section += (num === 0 ? 1 : num) * u; // e.g. "十" => 10
+      section += (num === 0 ? 1 : num) * u; // "十" => 10
       num = 0;
       seen = true;
-    } else {
-      // ignore non-numeral chars
     }
   }
-
-  const val = total + section + num;
+  const val = section + num;
   return seen ? val : null;
 }
 
 function parseCnOrArabicNumber(token: string): number | null {
   const t = token.trim();
-  // Arabic (supports decimals & comma decimals)
   if (/\d/.test(t)) {
     const n = Number(t.replace(/,/g, "."));
     return Number.isFinite(n) ? n : null;
   }
-  // Chinese numerals
   return parseChineseNumeralInt(t);
 }
 
-// Robust: handles "两年半", "2年3月", "三个月", "半年", "3 yrs", "1/2", "1,5", etc.
 function parseExperienceInput(raw: string): number | null {
   const s = raw.trim();
   if (!s) return null;
 
-  // Prefer structured Chinese patterns first
-
-  // 1) X年Y月 / X年Y个月 (Arabic or Chinese numerals)
+  // X年Y月 / X年Y个月
   {
     const m = s.match(
       /([零〇一二两三四五六七八九十百千\d.,]+)\s*年\s*([零〇一二两三四五六七八九十百千\d.,]+)\s*个?[個]?\s*月/
@@ -115,8 +103,7 @@ function parseExperienceInput(raw: string): number | null {
       if (years !== null && months !== null) return years + months / 12;
     }
   }
-
-  // 2) X年(半)?  — "年半" adds 0.5 (e.g., "两年半" => 2.5)
+  // X年(半)?
   {
     const m = s.match(/([零〇一二两三四五六七八九十百千\d.,]+)\s*年/);
     if (m) {
@@ -127,8 +114,7 @@ function parseExperienceInput(raw: string): number | null {
       }
     }
   }
-
-  // 3) Y月 / Y个月 — months only
+  // Y个月 / Y月
   {
     const m = s.match(
       /([零〇一二两三四五六七八九十百千\d.,]+)\s*个?[個]?\s*月/
@@ -138,62 +124,47 @@ function parseExperienceInput(raw: string): number | null {
       if (months !== null) return months / 12;
     }
   }
-
-  // 4) "半年" => 0.5
   if (/半年/.test(s)) return 0.5;
 
-  // Generic fallbacks
+  const direct = Number(s.replace(/,/g, "."));
+  if (Number.isFinite(direct)) return direct;
 
-  // A) Direct number (accept comma decimal)
-  {
-    const direct = Number(s.replace(/,/g, "."));
-    if (Number.isFinite(direct)) return direct;
+  const frac = s.match(/(\d+)\s*\/\s*(\d+)/);
+  if (frac) {
+    const a = Number(frac[1]);
+    const b = Number(frac[2]);
+    if (b !== 0) return a / b;
   }
 
-  // B) Fraction like "1/2"
-  {
-    const frac = s.match(/(\d+)\s*\/\s*(\d+)/);
-    if (frac) {
-      const a = Number(frac[1]);
-      const b = Number(frac[2]);
-      if (b !== 0) return a / b;
-    }
+  const hasHalf = /半/.test(s);
+  const cn = s.match(/([零〇一二两三四五六七八九十百千]+)/);
+  if (cn) {
+    const base = parseChineseNumeralInt(cn[1]);
+    if (base !== null) return base + (hasHalf ? 0.5 : 0);
   }
 
-  // C) Chinese numeral + optional "半"
-  {
-    const hasHalf = /半/.test(s);
-    const cn = s.match(/([零〇一二两三四五六七八九十百千]+)/);
-    if (cn) {
-      const base = parseChineseNumeralInt(cn[1]);
-      if (base !== null) return base + (hasHalf ? 0.5 : 0);
-    }
-
-    // D) First Arabic number in the text (+ half if present)
-    const num = s.replace(/,/g, ".").match(/-?\d+(\.\d+)?/);
-    if (num) {
-      const n = Number(num[0]);
-      if (Number.isFinite(n)) return n + (hasHalf ? 0.5 : 0);
-    }
+  const num = s.replace(/,/g, ".").match(/-?\d+(\.\d+)?/);
+  if (num) {
+    const n = Number(num[0]);
+    if (Number.isFinite(n)) return n + (hasHalf ? 0.5 : 0);
   }
-
   return null;
 }
 
-// ---------- Type guards for DB rows (no `any`) ----------
+// ---------- Type guards for DB rows ----------
 type RowIdName = { id: string | number; name: string | null };
 const isRowIdName = (v: unknown): v is RowIdName => {
   if (typeof v !== "object" || v === null) return false;
   const r = v as { id?: unknown; name?: unknown };
-  const idOk = typeof r.id === "string" || typeof r.id === "number";
-  const nameOk = typeof r.name === "string" || r.name === null;
-  return idOk && nameOk;
+  return (
+    (typeof r.id === "string" || typeof r.id === "number") &&
+    (typeof r.name === "string" || r.name === null)
+  );
 };
 
 type RowEmail = { email: string | null };
 type RowStaffId = { staffId: string | null };
 type RowPhone = { phone: string | null };
-
 const hasEmailKey = (v: unknown): v is RowEmail => {
   if (typeof v !== "object" || v === null) return false;
   const e = (v as { email?: unknown }).email;
@@ -216,7 +187,6 @@ function chunk<T>(arr: T[], size: number) {
   return out;
 }
 
-// Skipped-row reasons returned to client
 type SkipReason =
   | "missing_required"
   | "duplicate_in_file_email"
@@ -227,7 +197,7 @@ type SkipReason =
   | "existing_phone";
 
 type SkippedDetail = {
-  index: number; // 0-based in the uploaded array (after any client-side deletions)
+  index: number;
   email?: string | null;
   staffId?: string | null;
   phone?: string | null;
@@ -238,7 +208,6 @@ export async function POST(req: Request) {
   try {
     const body = (await req.json()) as CommitRequest;
     const { rows, mapping, resolve = {} } = body;
-
     if (!rows?.length || !mapping) {
       return NextResponse.json(
         { error: "Missing rows or mapping" },
@@ -247,7 +216,7 @@ export async function POST(req: Request) {
     }
 
     // Request-scoped Supabase (RLS)
-    const cookieStore = cookies(); // NOTE: no 'await' here
+    const cookieStore = cookies();
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
       process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -262,14 +231,13 @@ export async function POST(req: Request) {
       }
     );
 
-    // Current hospital
+    // Hospital
     const { data: profile, error: profErr } = await supabase
       .from("profiles")
       .select("hospitalId")
       .single();
     if (profErr)
       return NextResponse.json({ error: profErr.message }, { status: 500 });
-
     const hospitalId = profile?.hospitalId;
     if (!hospitalId) {
       return NextResponse.json(
@@ -278,43 +246,47 @@ export async function POST(req: Request) {
       );
     }
 
-    // Helpers to locate a mapped column / read a value
-    const colFor = (target: TargetField) => {
-      const found = Object.entries(mapping).find(([, v]) => v === target)?.[0];
-      return typeof found !== "undefined" ? Number(found) : NaN;
-    };
-    const get = (row: string[], target: TargetField) => {
-      const idx = colFor(target);
-      return Number.isFinite(idx) ? String(row[idx] ?? "").trim() : "";
-    };
-
-    // ---------- Create missing departments/levels per resolve, and index names ----------
+    // ---------- Handle "create new" for departments/levels ----------
     const depResolve = resolve.department ?? {};
     const lvlResolve = resolve.level ?? {};
 
     const newDeptNames = Object.entries(depResolve)
       .filter(([, v]) => v.type === "new")
       .map(([raw]) => raw);
+
     const newLevelNames = Object.entries(lvlResolve)
       .filter(([, v]) => v.type === "new")
       .map(([raw]) => raw);
 
-    const depNameToId = new Map<string, string>();
-    const lvlNameToId = new Map<string, string>();
-
-    for (const [raw, v] of Object.entries(depResolve)) {
-      if (v.type === "existing") depNameToId.set(norm(raw), v.id);
-    }
-    for (const [raw, v] of Object.entries(lvlResolve)) {
-      if (v.type === "existing") lvlNameToId.set(norm(raw), v.id);
-    }
-
     if (newDeptNames.length) {
-      const upsertRows = newDeptNames.map((name) => ({ hospitalId, name }));
+      const { error } = await supabase.from("departments").upsert(
+        newDeptNames.map((name) => ({ hospitalId, name })),
+        {
+          onConflict: "hospitalId,name",
+        }
+      );
+      if (error)
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    if (newLevelNames.length) {
+      const { error } = await supabase.from("levels").upsert(
+        newLevelNames.map((name) => ({ hospitalId, name })),
+        {
+          onConflict: "hospitalId,name",
+        }
+      );
+      if (error)
+        return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    // ---------- IMPORTANT: fetch FULL lists to build complete maps ----------
+    const depNameToId = new Map<string, string>();
+    {
       const { data, error } = await supabase
         .from("departments")
-        .upsert(upsertRows, { onConflict: "hospitalId,name" })
-        .select("id,name");
+        .select("id,name")
+        .eq("hospitalId", hospitalId);
       if (error)
         return NextResponse.json({ error: error.message }, { status: 500 });
       for (const r of data ?? []) {
@@ -323,12 +295,12 @@ export async function POST(req: Request) {
       }
     }
 
-    if (newLevelNames.length) {
-      const upsertRows = newLevelNames.map((name) => ({ hospitalId, name }));
+    const lvlNameToId = new Map<string, string>();
+    {
       const { data, error } = await supabase
         .from("levels")
-        .upsert(upsertRows, { onConflict: "hospitalId,name" })
-        .select("id,name");
+        .select("id,name")
+        .eq("hospitalId", hospitalId);
       if (error)
         return NextResponse.json({ error: error.message }, { status: 500 });
       for (const r of data ?? []) {
@@ -337,7 +309,7 @@ export async function POST(req: Request) {
       }
     }
 
-    // ---------- Stage rows for insert, keep srcIndex ONLY in memory ----------
+    // ---------- Stage rows ----------
     type WorkingRow = {
       srcIndex: number;
       hospitalId: string;
@@ -351,10 +323,6 @@ export async function POST(req: Request) {
       experience: number | null;
     };
 
-    const working: WorkingRow[] = [];
-    const skippedDetails: SkippedDetail[] = [];
-
-    // Role resolution helper
     const roleResolve = resolve.role ?? {};
     const roleFrom = (raw: string): AllowedRole | null => {
       if (!raw) return null;
@@ -366,15 +334,23 @@ export async function POST(req: Request) {
         : null;
     };
 
+    const getCol = (row: string[], t: TargetField) => {
+      const idx = Number(Object.entries(mapping).find(([, v]) => v === t)?.[0]);
+      return Number.isFinite(idx) ? String(row[idx] ?? "").trim() : "";
+    };
+
+    const working: WorkingRow[] = [];
+    const skippedDetails: SkippedDetail[] = [];
+
     rows.forEach((row, idx) => {
-      const name = get(row, "name");
-      const email = get(row, "email");
+      const name = getCol(row, "name");
+      const email = getCol(row, "email");
       if (!name || !email) {
         skippedDetails.push({
           index: idx,
           email,
-          staffId: get(row, "staffId") || null,
-          phone: get(row, "phone") || null,
+          staffId: getCol(row, "staffId") || null,
+          phone: getCol(row, "phone") || null,
           reasons: ["missing_required"],
         });
         return;
@@ -382,19 +358,19 @@ export async function POST(req: Request) {
 
       // Department
       let departmentId: string | null = null;
-      const depIdVal = get(row, "departmentId");
-      const depNameVal = get(row, "department");
+      const depIdVal = getCol(row, "departmentId");
+      const depNameVal = getCol(row, "department");
       if (depIdVal) {
-        departmentId = depIdVal;
+        departmentId = depIdVal; // assume valid UUID string
       } else if (depNameVal) {
         const found = depNameToId.get(norm(depNameVal));
-        departmentId = found ?? null;
+        departmentId = found ?? null; // now resolves for ALL existing names
       }
 
       // Level
       let levelId: string | null = null;
-      const levelIdVal = get(row, "levelId");
-      const levelNameVal = get(row, "level");
+      const levelIdVal = getCol(row, "levelId");
+      const levelNameVal = getCol(row, "level");
       if (levelIdVal) {
         levelId = levelIdVal;
       } else if (levelNameVal) {
@@ -402,13 +378,10 @@ export async function POST(req: Request) {
         levelId = found ?? null;
       }
 
-      const roleRaw = get(row, "role");
-      const role = roleFrom(roleRaw) ?? "STAFF";
-
-      const staffId = get(row, "staffId") || null;
-      const phone = get(row, "phone") || null;
-      const expRaw = get(row, "experience");
-      const experience = parseExperienceInput(expRaw);
+      const staffId = getCol(row, "staffId") || null;
+      const phone = getCol(row, "phone") || null;
+      const role = roleFrom(getCol(row, "role")) ?? "STAFF";
+      const experience = parseExperienceInput(getCol(row, "experience"));
 
       working.push({
         srcIndex: idx,
@@ -439,19 +412,15 @@ export async function POST(req: Request) {
       });
     }
 
-    // ---------- 3) Duplicate handling ----------
-
-    // 3a) Deduplicate within file: email → staffId → phone
+    // ---------- In-file duplicates: email → staffId → phone ----------
     let duplicateInFileEmail = 0;
     let duplicateInFileStaffId = 0;
     let duplicateInFilePhone = 0;
 
-    // Email
-    const seenEmail = new Map<string, number>(); // email -> first srcIndex
+    const seenEmail = new Map<string, number>();
     const afterEmail: WorkingRow[] = [];
     for (const r of working) {
-      const key = r.email;
-      const first = seenEmail.get(key);
+      const first = seenEmail.get(r.email);
       if (typeof first === "number") {
         duplicateInFileEmail++;
         skippedDetails.push({
@@ -463,7 +432,7 @@ export async function POST(req: Request) {
         });
         continue;
       }
-      seenEmail.set(key, r.srcIndex);
+      seenEmail.set(r.email, r.srcIndex);
       afterEmail.push(r);
     }
     if (!afterEmail.length) {
@@ -481,7 +450,6 @@ export async function POST(req: Request) {
       });
     }
 
-    // Staff ID (non-empty)
     const seenStaffId = new Map<string, number>();
     const afterStaffId: WorkingRow[] = [];
     for (const r of afterEmail) {
@@ -517,7 +485,6 @@ export async function POST(req: Request) {
       });
     }
 
-    // Phone (normalized for file-level)
     const seenPhone = new Map<string, number>();
     const afterPhone: WorkingRow[] = [];
     for (const r of afterStaffId) {
@@ -554,26 +521,24 @@ export async function POST(req: Request) {
       });
     }
 
-    // 3b) Skip rows that already exist in DB for each unique field
-
-    // Existing emails
+    // ---------- Existing DB duplicates ----------
+    // Email
     const emailChunks = chunk(
       afterPhone.map((r) => r.email),
       1000
     );
     const existingEmails = new Set<string>();
     for (const c of emailChunks) {
-      const { data: ex, error: exErr } = await supabase
+      const { data: ex, error } = await supabase
         .from("staff")
         .select("email")
         .eq("hospitalId", hospitalId)
         .in("email", c);
-      if (exErr)
-        return NextResponse.json({ error: exErr.message }, { status: 500 });
-      for (const row of ex ?? []) {
+      if (error)
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      for (const row of ex ?? [])
         if (hasEmailKey(row) && row.email)
           existingEmails.add(row.email.toLowerCase());
-      }
     }
     let filtered = afterPhone.filter((r) => {
       const exists = existingEmails.has(r.email);
@@ -604,7 +569,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // Existing staffId (non-empty)
+    // Staff ID
     const staffIdVals = Array.from(
       new Set(
         filtered
@@ -612,20 +577,18 @@ export async function POST(req: Request) {
           .filter((v): v is string => !!v && v.trim() !== "")
       )
     );
-    const staffIdChunks = chunk(staffIdVals, 1000);
     const existingStaffIds = new Set<string>();
-    for (const c of staffIdChunks) {
-      const { data: ex, error: exErr } = await supabase
+    for (const c of chunk(staffIdVals, 1000)) {
+      const { data: ex, error } = await supabase
         .from("staff")
         .select("staffId")
         .eq("hospitalId", hospitalId)
         .in("staffId", c);
-      if (exErr)
-        return NextResponse.json({ error: exErr.message }, { status: 500 });
-      for (const row of ex ?? []) {
+      if (error)
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      for (const row of ex ?? [])
         if (hasStaffIdKey(row) && row.staffId)
           existingStaffIds.add(row.staffId);
-      }
     }
     filtered = filtered.filter((r) => {
       const exists = !!r.staffId && existingStaffIds.has(r.staffId);
@@ -656,7 +619,7 @@ export async function POST(req: Request) {
       });
     }
 
-    // Existing phone (non-empty, exact match)
+    // Phone
     const phoneVals = Array.from(
       new Set(
         filtered
@@ -664,19 +627,17 @@ export async function POST(req: Request) {
           .filter((v): v is string => !!v && v.trim() !== "")
       )
     );
-    const phoneChunks = chunk(phoneVals, 1000);
     const existingPhones = new Set<string>();
-    for (const c of phoneChunks) {
-      const { data: ex, error: exErr } = await supabase
+    for (const c of chunk(phoneVals, 1000)) {
+      const { data: ex, error } = await supabase
         .from("staff")
         .select("phone")
         .eq("hospitalId", hospitalId)
         .in("phone", c);
-      if (exErr)
-        return NextResponse.json({ error: exErr.message }, { status: 500 });
-      for (const row of ex ?? []) {
+      if (error)
+        return NextResponse.json({ error: error.message }, { status: 500 });
+      for (const row of ex ?? [])
         if (hasPhoneKey(row) && row.phone) existingPhones.add(row.phone);
-      }
     }
     const toInsertWorking = filtered.filter((r) => {
       const exists = !!r.phone && existingPhones.has(r.phone);
@@ -708,10 +669,9 @@ export async function POST(req: Request) {
       });
     }
 
-    // ---------- 3c) Insert brand-new rows (strip srcIndex before insert) ----------
+    // ---------- Insert brand-new rows (strip srcIndex) ----------
     // eslint-disable-next-line @typescript-eslint/no-unused-vars
     const insertPayload = toInsertWorking.map(({ srcIndex, ...rest }) => rest);
-
     const { data: inserted, error: insErr } = await supabase
       .from("staff")
       .insert(insertPayload)
