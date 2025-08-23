@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
-import Link from "next/link";
+import { Link } from "@/i18n/navigation";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
@@ -352,11 +352,19 @@ export default function StaffListPage() {
       {/* Row 1: Title + Add (stacks on small) */}
       <div className="mb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <h1 className="text-xl font-semibold">{t("title")}</h1>
-        <Button asChild className="w-full sm:w-auto">
-          <Link href={`/${locale}/admin/staff/add-manually`}>
-            {t("addStaff")}
-          </Link>
-        </Button>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button className="w-full sm:w-auto">{t("addStaff")}</Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            <DropdownMenuItem asChild>
+              <Link href={`/admin/staff/add-manually`}>{t("addManually")}</Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link href={`/admin/staff/import-file`}>{t("importFile")}</Link>
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
 
       {/* Row 2: Search/Filters (left) + Actions (right) */}

@@ -229,6 +229,8 @@
   "StaffList": {
     "title": "员工",
     "addStaff": "新增员工",
+    "addManually": "手动添加",
+    "importFile": "导入文件",
     "searchPlaceholder": "按姓名、邮箱、部门搜索…",
     "loading": "正在加载员工…",
     "empty": "未找到员工。",

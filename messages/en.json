@@ -244,6 +244,8 @@
   "StaffList": {
     "title": "Staff",
     "addStaff": "Add staff",
+    "addManually": "Add Manually",
+    "importFile": "Import File",
     "searchPlaceholder": "Search by name, email, department…",
     "loading": "Loading staff…",
     "empty": "No staff found.",
