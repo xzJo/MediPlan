@@ -575,7 +575,7 @@ export async function POST(req: Request) {
 
     // 3c) Insert only brand-new rows
     // IMPORTANT: strip srcIndex before inserting (it's NOT a DB column)
-    const insertPayload = toInsertWorking.map(({ srcIndex, ...rest }) => rest);
+    const insertPayload = toInsertWorking.map(({ ...rest }) => rest);
 
     const { data: inserted, error: insErr } = await supabase
       .from("staff")

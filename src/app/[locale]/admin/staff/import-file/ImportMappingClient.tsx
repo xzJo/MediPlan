@@ -291,7 +291,7 @@ export default function ImportMappingClient({
 
       // Build a friendly toast message
       if (skippedDetails.length > 0 && inserted === 0) {
-        toast.error("No new rows added. See details.");
+        toast.error("No new staff records added. See details.");
       } else if (skippedDetails.length > 0 && inserted > 0) {
         toast.success(`Added ${inserted} staff. Some rows were skipped.`);
       } else if (inserted > 0) {
