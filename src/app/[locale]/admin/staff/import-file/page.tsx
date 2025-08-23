@@ -2,8 +2,20 @@
 import { notFound } from "next/navigation";
 import { createClient } from "@supabase/supabase-js";
 import ImportMappingClient from "./ImportMappingClient";
+import { cookies } from "next/headers";
+import { createServerClient } from "@supabase/ssr";
 
 export const dynamic = "force-dynamic";
+export const runtime = "nodejs";
+
+type Option = { id: string; name: string };
+type RowIdName = { id: string | number; name: string | null };
+
+const isRowIdName = (v: unknown): v is RowIdName => {
+  if (v == null || typeof v !== "object") return false;
+  const r = v as Record<string, unknown>;
+  return "id" in r && "name" in r;
+};
 
 function extFromPath(path: string) {
   const lower = path.toLowerCase();
@@ -25,14 +37,63 @@ export default async function ImportFilePage({
   const path = Buffer.from(uploadId, "base64url").toString("utf8");
   const fileExt = extFromPath(path);
 
-  const supabase = createClient(
+  // ---- Request-scoped (RLS) client using this request's cookies
+  const cookieStore = await cookies(); // your project types this as Promise
+  const rls = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) {
+          return cookieStore.get(name)?.value;
+        },
+        set() {},
+        remove() {},
+      },
+    }
+  );
+
+  // Hospital (optional if RLS already restricts rows)
+  const { data: profile } = await rls
+    .from("profiles")
+    .select("hospitalId")
+    .single();
+  const hospitalId = profile?.hospitalId ?? null;
+
+  // ---- Fetch departments & levels (no block-scope braces)
+  const { data: depRows } = await rls
+    .from("departments")
+    .select("id,name")
+    .eq("hospitalId", hospitalId)
+    .order("name");
+
+  const departments: Option[] = (depRows ?? [])
+    .filter(isRowIdName)
+    .map((d) => ({ id: String(d.id), name: d.name ?? "" }))
+    .filter((d) => d.name !== "");
+
+  const { data: lvlRows } = await rls
+    .from("levels")
+    .select("id,name")
+    .eq("hospitalId", hospitalId)
+    .order("name");
+
+  const levels: Option[] = (lvlRows ?? [])
+    .filter(isRowIdName)
+    .map((l) => ({ id: String(l.id), name: l.name ?? "" }))
+    .filter((l) => l.name !== "");
+
+  // ---- Service-role client for Storage signed URL
+  const admin = createClient(
     process.env.SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
   );
-  const { data, error } = await supabase.storage
+
+  const { data: signed, error } = await admin.storage
     .from("imports")
-    .createSignedUrl(path, 60 * 10); // 10 minutes
-  if (error || !data?.signedUrl) return notFound();
+    .createSignedUrl(path, 60 * 10);
+
+  if (error || !signed?.signedUrl) return notFound();
 
   return (
     <div className="w-full p-4 lg:max-w-xxl">
@@ -41,8 +102,12 @@ export default async function ImportFilePage({
         Choose a target header for each column. Remove any unused columns.
       </p>
 
-      {/* Client side component */}
-      <ImportMappingClient signedUrl={data.signedUrl} fileExt={fileExt} />
+      <ImportMappingClient
+        signedUrl={signed.signedUrl}
+        fileExt={fileExt}
+        departments={departments}
+        levels={levels}
+      />
     </div>
   );
 }
