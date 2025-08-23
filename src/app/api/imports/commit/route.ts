@@ -39,8 +39,8 @@ type CommitRequest = {
 };
 
 const ALLOWED_ROLES: AllowedRole[] = ["STAFF", "SCHEDULER"];
-
 const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
+const normalizePhoneInFile = (s: string) => s.replace(/[^\d+]/g, ""); // for file-level duplicate detection
 
 type RowIdName = { id: string | number; name: string | null };
 const isRowIdName = (v: unknown): v is RowIdName => {
@@ -50,10 +50,24 @@ const isRowIdName = (v: unknown): v is RowIdName => {
 };
 
 type RowEmail = { email: string | null };
-const isRowEmail = (v: unknown): v is RowEmail => {
-  if (v == null || typeof v !== "object") return false;
-  const r = v as Record<string, unknown>;
-  return "email" in r;
+type RowStaffId = { staffId: string | null };
+type RowPhone = { phone: string | null };
+const hasEmailKey = (v: unknown): v is RowEmail => {
+  if (typeof v !== "object" || v === null) return false;
+  const e = (v as { email?: unknown }).email;
+  return typeof e === "string" || e === null;
+};
+
+const hasStaffIdKey = (v: unknown): v is RowStaffId => {
+  if (typeof v !== "object" || v === null) return false;
+  const s = (v as { staffId?: unknown }).staffId;
+  return typeof s === "string" || s === null;
+};
+
+const hasPhoneKey = (v: unknown): v is RowPhone => {
+  if (typeof v !== "object" || v === null) return false;
+  const p = (v as { phone?: unknown }).phone;
+  return typeof p === "string" || p === null;
 };
 
 function chunk<T>(arr: T[], size: number) {
@@ -75,7 +89,6 @@ export async function POST(req: Request) {
     }
 
     // Request-scoped Supabase (RLS)
-    // In some setups, cookies() is typed async—await it if so.
     const cookieStore = await cookies();
     const supabase = createServerClient(
       process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -138,12 +151,8 @@ export async function POST(req: Request) {
       if (v.type === "existing") lvlNameToId.set(norm(raw), v.id);
     }
 
-    // create missing departments
     if (newDeptNames.length) {
-      const upsertRows = newDeptNames.map((name) => ({
-        hospitalId,
-        name,
-      }));
+      const upsertRows = newDeptNames.map((name) => ({ hospitalId, name }));
       const { data, error } = await supabase
         .from("departments")
         .upsert(upsertRows, { onConflict: "hospitalId,name" })
@@ -151,18 +160,13 @@ export async function POST(req: Request) {
       if (error)
         return NextResponse.json({ error: error.message }, { status: 500 });
       for (const r of data ?? []) {
-        if (isRowIdName(r) && r.name) {
+        if (isRowIdName(r) && r.name)
           depNameToId.set(norm(r.name), String(r.id));
-        }
       }
     }
 
-    // create missing levels
     if (newLevelNames.length) {
-      const upsertRows = newLevelNames.map((name) => ({
-        hospitalId,
-        name,
-      }));
+      const upsertRows = newLevelNames.map((name) => ({ hospitalId, name }));
       const { data, error } = await supabase
         .from("levels")
         .upsert(upsertRows, { onConflict: "hospitalId,name" })
@@ -170,9 +174,8 @@ export async function POST(req: Request) {
       if (error)
         return NextResponse.json({ error: error.message }, { status: 500 });
       for (const r of data ?? []) {
-        if (isRowIdName(r) && r.name) {
+        if (isRowIdName(r) && r.name)
           lvlNameToId.set(norm(r.name), String(r.id));
-        }
       }
     }
 
@@ -262,64 +265,226 @@ export async function POST(req: Request) {
       });
     }
 
+    // If nothing to process
     if (!inserts.length) {
       return NextResponse.json(
-        { inserted: 0, skippedExisting: 0, duplicateInFile: 0 },
+        {
+          inserted: 0,
+          // totals for clarity
+          skippedExistingEmail: 0,
+          skippedExistingStaffId: 0,
+          skippedExistingPhone: 0,
+          duplicateInFileEmail: 0,
+          duplicateInFileStaffId: 0,
+          duplicateInFilePhone: 0,
+        },
         { status: 200 }
       );
     }
 
+    // -----------------------------
     // 3) Friendly duplicate handling
+    // -----------------------------
 
-    // 3a) Deduplicate within the uploaded file (by email)
-    let duplicateInFile = 0;
-    const seen = new Set<string>();
-    const uniqueInserts: InsertRow[] = [];
+    // 3a) Deduplicate WITHIN FILE (email, then staffId, then phone)
+    let duplicateInFileEmail = 0;
+    let duplicateInFileStaffId = 0;
+    let duplicateInFilePhone = 0;
+
+    // by email (lower-cased)
+    const seenEmail = new Set<string>();
+    const afterEmail: InsertRow[] = [];
     for (const r of inserts) {
-      if (!r.email) continue;
-      if (seen.has(r.email)) {
-        duplicateInFile++;
+      const key = r.email;
+      if (!key) continue;
+      if (seenEmail.has(key)) {
+        duplicateInFileEmail++;
         continue;
       }
-      seen.add(r.email);
-      uniqueInserts.push(r);
+      seenEmail.add(key);
+      afterEmail.push(r);
     }
 
-    if (!uniqueInserts.length) {
+    if (!afterEmail.length) {
       return NextResponse.json(
-        { inserted: 0, skippedExisting: 0, duplicateInFile },
+        {
+          inserted: 0,
+          skippedExistingEmail: 0,
+          skippedExistingStaffId: 0,
+          skippedExistingPhone: 0,
+          duplicateInFileEmail,
+          duplicateInFileStaffId,
+          duplicateInFilePhone,
+        },
         { status: 200 }
       );
     }
 
-    // 3b) Find existing emails in DB and skip them (avoid unique violation)
-    const emails = uniqueInserts.map((r) => r.email);
-    const chunks = chunk(emails, 1000);
-    const existingSet = new Set<string>();
+    // by staffId (non-empty)
+    const seenStaffId = new Set<string>();
+    const afterStaffId: InsertRow[] = [];
+    for (const r of afterEmail) {
+      if (r.staffId && r.staffId.trim() !== "") {
+        if (seenStaffId.has(r.staffId)) {
+          duplicateInFileStaffId++;
+          continue;
+        }
+        seenStaffId.add(r.staffId);
+      }
+      afterStaffId.push(r);
+    }
 
-    for (const c of chunks) {
+    if (!afterStaffId.length) {
+      return NextResponse.json(
+        {
+          inserted: 0,
+          skippedExistingEmail: 0,
+          skippedExistingStaffId: 0,
+          skippedExistingPhone: 0,
+          duplicateInFileEmail,
+          duplicateInFileStaffId,
+          duplicateInFilePhone,
+        },
+        { status: 200 }
+      );
+    }
+
+    // by phone (normalized for file-level detection)
+    const seenPhone = new Set<string>();
+    const afterPhone: InsertRow[] = [];
+    for (const r of afterStaffId) {
+      if (r.phone && r.phone.trim() !== "") {
+        const normPhone = normalizePhoneInFile(r.phone);
+        if (seenPhone.has(normPhone)) {
+          duplicateInFilePhone++;
+          continue;
+        }
+        seenPhone.add(normPhone);
+      }
+      afterPhone.push(r);
+    }
+
+    if (!afterPhone.length) {
+      return NextResponse.json(
+        {
+          inserted: 0,
+          skippedExistingEmail: 0,
+          skippedExistingStaffId: 0,
+          skippedExistingPhone: 0,
+          duplicateInFileEmail,
+          duplicateInFileStaffId,
+          duplicateInFilePhone,
+        },
+        { status: 200 }
+      );
+    }
+
+    // 3b) Skip rows that already exist in DB for each unique field
+    // EMAIL
+    const emailList = afterPhone.map((r) => r.email).filter(Boolean);
+    const emailChunks = chunk(emailList, 1000);
+    const existingEmails = new Set<string>();
+    for (const c of emailChunks) {
       const { data: ex, error: exErr } = await supabase
         .from("staff")
         .select("email")
         .eq("hospitalId", hospitalId)
         .in("email", c);
-
-      if (exErr) {
+      if (exErr)
         return NextResponse.json({ error: exErr.message }, { status: 500 });
-      }
-      for (const row of ex ?? []) {
-        if (isRowEmail(row) && row.email) {
-          existingSet.add(row.email.toLowerCase());
-        }
-      }
+      for (const row of ex ?? [])
+        if (hasEmailKey(row) && row.email)
+          existingEmails.add(row.email.toLowerCase());
+    }
+    let filtered = afterPhone.filter((r) => !existingEmails.has(r.email));
+    const skippedExistingEmail = existingEmails.size;
+
+    if (!filtered.length) {
+      return NextResponse.json(
+        {
+          inserted: 0,
+          skippedExistingEmail,
+          skippedExistingStaffId: 0,
+          skippedExistingPhone: 0,
+          duplicateInFileEmail,
+          duplicateInFileStaffId,
+          duplicateInFilePhone,
+        },
+        { status: 200 }
+      );
     }
 
-    const toInsert = uniqueInserts.filter((r) => !existingSet.has(r.email));
-    const skippedExisting = existingSet.size;
+    // STAFF ID (exact match, non-empty)
+    const staffIdList = filtered
+      .map((r) => r.staffId)
+      .filter((v): v is string => !!v && v.trim() !== "");
+    const staffIdChunks = chunk(staffIdList, 1000);
+    const existingStaffIds = new Set<string>();
+    for (const c of staffIdChunks) {
+      const { data: ex, error: exErr } = await supabase
+        .from("staff")
+        .select("staffId")
+        .eq("hospitalId", hospitalId)
+        .in("staffId", c);
+      if (exErr)
+        return NextResponse.json({ error: exErr.message }, { status: 500 });
+      for (const row of ex ?? [])
+        if (hasStaffIdKey(row) && row.staffId)
+          existingStaffIds.add(row.staffId);
+    }
+    filtered = filtered.filter(
+      (r) => !(r.staffId && existingStaffIds.has(r.staffId))
+    );
+    const skippedExistingStaffId = existingStaffIds.size;
+
+    if (!filtered.length) {
+      return NextResponse.json(
+        {
+          inserted: 0,
+          skippedExistingEmail,
+          skippedExistingStaffId,
+          skippedExistingPhone: 0,
+          duplicateInFileEmail,
+          duplicateInFileStaffId,
+          duplicateInFilePhone,
+        },
+        { status: 200 }
+      );
+    }
+
+    // PHONE (exact match, non-empty). Note: DB format may differ; we use exact match.
+    const phoneList = filtered
+      .map((r) => r.phone)
+      .filter((v): v is string => !!v && v.trim() !== "");
+    const phoneChunks = chunk(phoneList, 1000);
+    const existingPhones = new Set<string>();
+    for (const c of phoneChunks) {
+      const { data: ex, error: exErr } = await supabase
+        .from("staff")
+        .select("phone")
+        .eq("hospitalId", hospitalId)
+        .in("phone", c);
+      if (exErr)
+        return NextResponse.json({ error: exErr.message }, { status: 500 });
+      for (const row of ex ?? [])
+        if (hasPhoneKey(row) && row.phone) existingPhones.add(row.phone);
+    }
+    const toInsert = filtered.filter(
+      (r) => !(r.phone && existingPhones.has(r.phone))
+    );
+    const skippedExistingPhone = existingPhones.size;
 
     if (!toInsert.length) {
       return NextResponse.json(
-        { inserted: 0, skippedExisting, duplicateInFile },
+        {
+          inserted: 0,
+          skippedExistingEmail,
+          skippedExistingStaffId,
+          skippedExistingPhone,
+          duplicateInFileEmail,
+          duplicateInFileStaffId,
+          duplicateInFilePhone,
+        },
         { status: 200 }
       );
     }
@@ -331,17 +496,20 @@ export async function POST(req: Request) {
       .select("id");
 
     if (insErr) {
-      // Fallback: if DB still reports duplicates, return a friendly 409
       const friendly = /duplicate key|unique/i.test(insErr.message)
-        ? "Some emails already exist. We skipped those."
+        ? "Some values already exist. We skipped those."
         : insErr.message;
       return NextResponse.json({ error: friendly }, { status: 409 });
     }
 
     return NextResponse.json({
       inserted: inserted?.length ?? 0,
-      skippedExisting,
-      duplicateInFile,
+      skippedExistingEmail,
+      skippedExistingStaffId,
+      skippedExistingPhone,
+      duplicateInFileEmail,
+      duplicateInFileStaffId,
+      duplicateInFilePhone,
     });
   } catch (e: unknown) {
     const msg = e instanceof Error ? e.message : "Server error";
