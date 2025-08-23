@@ -262,6 +262,13 @@
     "inviteDbFailed": "{count} 个创建失败（数据库错误）。",
     "forbiddenInvite": "您没有发送邀请的权限。",
 
+    "importDialogTitle": "导入员工",
+    "importDialogHelp": "上传 CSV 或 Excel 文件（.csv、.xls、.xlsx）。下一步系统会提示您将列映射到表头。",
+    "upload": "上传",
+    "uploading": "正在上传…",
+    "uploadSuccess": "上传成功",
+    "unsupportedFileType": "不支持的文件类型",
+
     "dialogs": {
       "delete": {
         "title": "删除员工",

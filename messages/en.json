@@ -277,6 +277,13 @@
     "inviteDbFailed": "{count} failed to create (database error).",
     "forbiddenInvite": "You don’t have permission to send invites.",
 
+    "importDialogTitle": "Import staff",
+    "importDialogHelp": "Upload a CSV or Excel file (.csv, .xls, .xlsx). You'll be asked to map columns to headers in the next step.",
+    "upload": "Upload",
+    "uploading": "Uploading…",
+    "uploadSuccess": "Upload successful",
+    "unsupportedFileType": "Unsupported file type",
+
     "dialogs": {
       "delete": {
         "title": "Delete staff",

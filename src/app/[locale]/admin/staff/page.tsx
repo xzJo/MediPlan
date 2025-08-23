@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState, useTransition } from "react";
+import { useRouter } from "next/navigation";
 import { Link } from "@/i18n/navigation";
 import { useParams } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -347,6 +348,68 @@ export default function StaffListPage() {
     });
   };
 
+  // IMPORT FILE
+  const [importOpen, setImportOpen] = useState(false);
+  const [fileToImport, setFileToImport] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
+
+  // Router for redirect after successful upload
+  const router = useRouter();
+
+  // Validate file type/extension
+  const onImportFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0] ?? null;
+    if (!f) return;
+
+    const okTypes = [
+      "text/csv",
+      "application/vnd.ms-excel",
+      "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    ];
+    const okExt = [".csv", ".xls", ".xlsx"];
+    const typeOk = okTypes.includes(f.type);
+    const extOk = okExt.some((ext) => f.name.toLowerCase().endsWith(ext));
+
+    if (!typeOk && !extOk) {
+      toast.error(t("unsupportedFileType") || "Unsupported file type");
+      e.currentTarget.value = "";
+      return;
+    }
+    setFileToImport(f);
+  };
+
+  const onUploadImport = async () => {
+    if (!fileToImport) return;
+    try {
+      setIsUploading(true);
+      const fd = new FormData();
+      fd.append("file", fileToImport);
+
+      const res = await fetch("/api/imports", { method: "POST", body: fd });
+      if (!res.ok) {
+        const msg = await res.text();
+        throw new Error(msg || "Upload failed");
+      }
+      const data = (await res.json()) as { uploadId: string };
+      toast.success(t("uploadSuccess") || "Upload successful");
+      setImportOpen(false);
+      setFileToImport(null);
+
+      // Redirect to mapping page
+      router.push(
+        `/${locale}/admin/staff/import-file?uploadId=${data.uploadId}`
+      );
+    } catch (e: unknown) {
+      if (e instanceof Error) {
+        toast.error(e.message);
+      } else {
+        toast.error("Upload failed");
+      }
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
   return (
     <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
       {/* Row 1: Title + Add (stacks on small) */}
@@ -360,13 +423,12 @@ export default function StaffListPage() {
             <DropdownMenuItem asChild>
               <Link href={`/admin/staff/add-manually`}>{t("addManually")}</Link>
             </DropdownMenuItem>
-            <DropdownMenuItem asChild>
-              <Link href={`/admin/staff/import-file`}>{t("importFile")}</Link>
+            <DropdownMenuItem onClick={() => setImportOpen(true)}>
+              {t("importFile")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
-
       {/* Row 2: Search/Filters (left) + Actions (right) */}
       <div className="mb-4 flex flex-row sm:flex-col md:flex-row md:items-center md:justify-between gap-3">
         {/* Left: search + filters (wraps on small) */}
@@ -462,7 +524,6 @@ export default function StaffListPage() {
           </Button>
         </div>
       </div>
-
       {/* Counter */}
       <div className="mb-2 text-xs sm:text-sm text-muted-foreground">
         {t("counterSelected", {
@@ -470,7 +531,6 @@ export default function StaffListPage() {
           total: filtered.length,
         })}
       </div>
-
       {/* Desktop / Tablet TABLE */}
       <Card className="hidden md:block w-full">
         <CardContent className="overflow-x-auto p-0">
@@ -781,7 +841,6 @@ export default function StaffListPage() {
           </table>
         </CardContent>
       </Card>
-
       {/* Mobile LIST (cards) */}
       <div className="md:hidden space-y-3">
         {loading ? (
@@ -1024,7 +1083,6 @@ export default function StaffListPage() {
           })
         )}
       </div>
-
       {/* Sticky edit bar */}
       {isEditing && (
         <div className="sticky bottom-3 z-10 mt-3 flex gap-2">
@@ -1036,7 +1094,6 @@ export default function StaffListPage() {
           </Button>
         </div>
       )}
-
       {/* Delete dialog */}
       <Dialog
         open={deleteOpen}
@@ -1073,6 +1130,63 @@ export default function StaffListPage() {
               disabled={isPending}
             >
               {isPending ? t("deleting") : t("actions.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Import (upload) dialog */}
+      <Dialog
+        open={importOpen}
+        onOpenChange={(o) => {
+          if (!o && !isUploading) {
+            setImportOpen(false);
+            setFileToImport(null);
+          } else {
+            setImportOpen(o);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>
+              {t("importDialogTitle") || "Import staff"}
+            </DialogTitle>
+            <DialogDescription>
+              {t("importDialogHelp") ||
+                "Upload a CSV or Excel file (.csv, .xls, .xlsx). You’ll map the columns on the next screen."}
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-2">
+            <Input
+              type="file"
+              accept=".csv,.xls,.xlsx"
+              onChange={onImportFileChange}
+              disabled={isUploading}
+            />
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                if (!isUploading) {
+                  setImportOpen(false);
+                  setFileToImport(null);
+                }
+              }}
+              disabled={isUploading}
+            >
+              {t("actions.cancel") || t("cancel") || "Cancel"}
+            </Button>
+            <Button
+              onClick={onUploadImport}
+              disabled={!fileToImport || isUploading}
+            >
+              {isUploading
+                ? t("uploading") || "Uploading…"
+                : t("upload") || "Upload"}
             </Button>
           </DialogFooter>
         </DialogContent>
