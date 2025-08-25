@@ -337,6 +337,10 @@ export default function ImportMappingClient({
     }
   }
 
+  const [mounted, setMounted] = useState(false);
+  useEffect(() => setMounted(true), []);
+  if (!mounted) return null;
+
   return (
     <Card className="w-full">
       <CardContent className="overflow-x-auto p-0">

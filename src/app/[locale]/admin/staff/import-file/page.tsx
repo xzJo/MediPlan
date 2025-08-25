@@ -26,26 +26,29 @@ function extFromPath(path: string) {
 }
 
 export default async function ImportFilePage({
+  // If you don't need params, remove it or prefix with underscore to silence ESLint
+  _params,
   searchParams,
 }: {
-  searchParams: { uploadId?: string };
-  params: { locale: string };
+  // On your Next version, these are Promises:
+  _params: Promise<{ locale: string }>;
+  searchParams: Promise<{ uploadId?: string }>;
 }) {
-  const uploadId = searchParams.uploadId;
+  const { uploadId } = await searchParams;
   if (!uploadId) return notFound();
 
   const path = Buffer.from(uploadId, "base64url").toString("utf8");
   const fileExt = extFromPath(path);
 
-  // ---- Request-scoped (RLS) client using this request's cookies
-  const cookieStore = await cookies(); // your project types this as Promise
+  // Request-scoped (RLS) client using this request's cookies
+  const cookieStore = await cookies(); // ✅ await in your setup
   const rls = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
         get(name: string) {
-          return cookieStore.get(name)?.value;
+          return cookieStore.get(name)?.value ?? "";
         },
         set() {},
         remove() {},
@@ -60,7 +63,7 @@ export default async function ImportFilePage({
     .single();
   const hospitalId = profile?.hospitalId ?? null;
 
-  // ---- Fetch departments & levels (no block-scope braces)
+  // Departments
   const { data: depRows } = await rls
     .from("departments")
     .select("id,name")
@@ -72,6 +75,7 @@ export default async function ImportFilePage({
     .map((d) => ({ id: String(d.id), name: d.name ?? "" }))
     .filter((d) => d.name !== "");
 
+  // Levels
   const { data: lvlRows } = await rls
     .from("levels")
     .select("id,name")
@@ -83,7 +87,7 @@ export default async function ImportFilePage({
     .map((l) => ({ id: String(l.id), name: l.name ?? "" }))
     .filter((l) => l.name !== "");
 
-  // ---- Service-role client for Storage signed URL
+  // Service-role client for Storage signed URL
   const admin = createClient(
     process.env.SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!
@@ -103,6 +107,7 @@ export default async function ImportFilePage({
       </p>
 
       <ImportMappingClient
+        key={uploadId}
         signedUrl={signed.signedUrl}
         fileExt={fileExt}
         departments={departments}

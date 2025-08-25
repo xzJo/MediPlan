@@ -1,16 +1,17 @@
+// app/[locale]/layout.tsx
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
-import { NextIntlClientProvider, hasLocale } from "next-intl";
 import { notFound } from "next/navigation";
+import { hasLocale } from "next-intl";
 import { routing } from "@/i18n/routing";
+import { NextIntlClientProvider } from "next-intl";
+import { getMessages } from "next-intl/server";
 import ToasterClient from "@/components/ToasterClient";
+import ClientLayoutBoundary from "@/app/_components/ClientLayoutBoundary";
+import ClearBodyPointerEventsOnRouteChange from "../_components/ClearBodyPointerEventsOnRouteChange";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
+const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
   variable: "--font-geist-mono",
   subsets: ["latin"],
@@ -26,21 +27,32 @@ export default async function RootLayout({
   params,
 }: Readonly<{
   children: React.ReactNode;
+  // Keep your current Promise typing if the rest of the app expects it
   params: Promise<{ locale: string }>;
 }>) {
-  // Ensure that the incoming `locale` is valid
+  // Resolve locale on the server
   const { locale } = await params;
-  if (!hasLocale(routing.locales, locale)) {
-    notFound();
-  }
+  if (!hasLocale(routing.locales, locale)) notFound();
+
+  // Make intl output deterministic by sending snapshot messages
+  const messages = await getMessages();
+
   return (
-    <html lang={locale}>
+    <html lang={locale} suppressHydrationWarning>
       <body
+        suppressHydrationWarning
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        <NextIntlClientProvider>
-          {children}
-          <ToasterClient />
+        <NextIntlClientProvider
+          key={locale}
+          locale={locale}
+          messages={messages}
+        >
+          <ClientLayoutBoundary>
+            <ClearBodyPointerEventsOnRouteChange />
+            {children}
+            <ToasterClient />
+          </ClientLayoutBoundary>
         </NextIntlClientProvider>
       </body>
     </html>
