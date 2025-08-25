@@ -1,0 +1,403 @@
+{
+  "Loader": { "loading": "Loading..." },
+
+  "Landing": {
+    "title": "Welcome to MediPlan",
+    "subtitle": "Smart scheduling, worry-free shifts",
+    "registerCard": {
+      "title": "Register as Admin",
+      "description": "Create an admin account and set up MediPlan for your hospital.",
+      "cta": "Register your hospital",
+      "ctaAria": "Register your hospital as admin"
+    },
+    "loginCard": {
+      "title": "Log in",
+      "description": "Already using MediPlan? Access your account to continue.",
+      "cta": "Log in to your account",
+      "ctaAria": "Log in to your account"
+    }
+  },
+
+  "RegisterAdmin": {
+    "title": "Welcome to MediPlan",
+    "subtitle": "Create your admin account",
+    "workEmail": "Work email",
+    "password": "Password",
+    "passwordReqChar": "At least 8 characters long",
+    "passwordReqUppercase": "At least one lowercase letter",
+    "passwordReqLowercase": "At least one uppercase letter",
+    "passwordReqNum": "At least one number",
+    "hospitalName": "Hospital name",
+    "hospitalAddress": "Hospital address (optional)",
+    "hospitalAddressPlaceholder": "Street, City, State",
+    "registerButton": "Register Admin",
+    "registeringButton": "Registering...",
+    "adminRegistered": "Admin registered! Please verify your email."
+  },
+
+  "Login": {
+    "title": "Welcome back",
+    "subtitle": "Sign in to your account",
+    "workEmail": "Work email",
+    "password": "Password",
+    "loginButton": "Login",
+    "loggingInButton": "Logging in..."
+  },
+
+  "AcceptInvite": {
+    "heroAlt": "Stethoscope with a red heart on white background",
+    "titleChecking": "Checking your invite",
+    "titleSetPassword": "Set your password",
+    "titleStatus": "Invite status",
+    "subtitle": "You’re joining {hospitalName} as {role} using {email}.",
+    "loading": "Checking your invite…",
+    "errors": {
+      "missingToken": "Missing or invalid invite token.",
+      "loadFailed": "Failed to load invite.",
+      "invalidTokenGeneric": "Invalid invite token."
+    },
+    "status": {
+      "accepted": "This invite was already accepted. You can sign in.",
+      "expired": "This invite has expired. Please contact your admin for a new invite.",
+      "revoked": "This invite was revoked. Please contact your admin."
+    },
+    "labels": {
+      "password": "New password",
+      "confirm": "Confirm password"
+    },
+    "placeholders": {
+      "password": "At least 8 characters"
+    },
+    "buttons": {
+      "setPassword": "Set password",
+      "saving": "Saving…",
+      "cancel": "Cancel",
+      "goToLogin": "Go to login"
+    },
+    "toasts": {
+      "passwordTooShort": "Password must be at least 8 characters.",
+      "passwordsMismatch": "Passwords do not match.",
+      "successSet": "Your password has been set. You can now sign in.",
+      "serverError": "Could not complete invite.",
+      "networkError": "Network error."
+    },
+    "aria": {
+      "showPassword": "Show password",
+      "hidePassword": "Hide password"
+    },
+    "role": {
+      "STAFF": "Staff",
+      "SCHEDULER": "Scheduler"
+    }
+  },
+
+  "TopNav": {
+    "admin": "Admin",
+    "scheduler": "Scheduler",
+    "staff": "Staff",
+    "myAccount": "My Account",
+    "settings": "Settings",
+    "logOut": "Log out",
+    "manageHospital": "Manage hospital"
+  },
+
+  "ManageHospital": {
+    "title": "Manage Hospital",
+    "options": {
+      "departments": {
+        "title": "Departments",
+        "description": "Manage hospital departments"
+      },
+      "levels": {
+        "title": "Levels",
+        "description": "Manage staff levels"
+      },
+      "shiftTypes": {
+        "title": "Shift Types",
+        "description": "Manage different shift types"
+      }
+    }
+  },
+
+  "DepartmentsPage": {
+    "title": "Manage Departments",
+    "loading": "Loading…",
+    "empty": "No departments yet.",
+    "actions": {
+      "add": "Add Department",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "save": "Save"
+    },
+    "dialogs": {
+      "add": { "title": "Add Department" },
+      "delete": {
+        "title": "Delete Department",
+        "body": "Are you sure you want to delete"
+      },
+      "rename": { "title": "Rename Department" }
+    },
+    "placeholders": {
+      "departmentName": "Department name",
+      "newName": "New name"
+    },
+    "aria": {
+      "rename": "Rename {name}",
+      "delete": "Delete {name}"
+    }
+  },
+
+  "LevelsPage": {
+    "title": "Manage Levels",
+    "loading": "Loading…",
+    "empty": "No levels yet.",
+    "actions": {
+      "add": "Add Level",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "save": "Save"
+    },
+    "dialogs": {
+      "add": { "title": "Add Level" },
+      "delete": {
+        "title": "Delete Level",
+        "body": "Are you sure you want to delete"
+      },
+      "rename": { "title": "Rename Level" }
+    },
+    "placeholders": {
+      "levelName": "Level name",
+      "newName": "New name"
+    },
+    "aria": {
+      "rename": "Rename {name}",
+      "delete": "Delete {name}"
+    }
+  },
+
+  "Errors": {
+    "notAuthenticated": "You need to sign in first.",
+    "hospitalNotFound": "We couldn’t find your hospital. Please contact support.",
+    "loadFailed": "Couldn’t load data. Please try again.",
+    "addFailed": "Couldn’t add the item. Please try again.",
+    "deleteFailed": "Couldn’t delete the item. Please try again.",
+    "renameFailed": "Couldn’t rename the item. Please try again.",
+    "duplicateDepartment": "That department already exists.",
+    "duplicateLevel": "That level already exists.",
+    "missingRequired": "Something important was missing. Please check and try again.",
+    "noPermission": "You don’t have permission to do that.",
+    "network": "Network error. Please check your connection.",
+    "unknown": "Something went wrong. Please try again."
+  },
+
+  "AddStaffManually": {
+    "title": "Add Staff Manually",
+    "actions": {
+      "addRow": "Add row",
+      "saveAll": "Save all",
+      "saving": "Saving..."
+    },
+    "toasts": {
+      "loadFailed": "Failed to load departments and levels",
+      "saved": "Saved {count} staff",
+      "saveFailed": "Save failed",
+      "validationFailed": "Validation failed",
+      "uniqueViolation": "Email or Staff ID already exists in this hospital. Please fix duplicates and try again."
+    },
+    "validation": {
+      "nameRequired": "Name is required",
+      "emailInvalid": "Please enter a valid email address",
+      "experienceMin": "Experience must be at least 0",
+      "noRows": "No rows to save"
+    },
+    "table": {
+      "name": "Name*",
+      "department": "Department",
+      "role": "Role",
+      "staffId": "Staff ID",
+      "email": "Email*",
+      "phone": "Phone",
+      "experience": "Experience (Years)",
+      "level": "Level",
+      "remove": "Remove"
+    },
+    "placeholders": {
+      "none": "None",
+      "loading": "Loading...",
+      "fullName": "Full name",
+      "internalId": "Optional",
+      "email": "name@example.com",
+      "phone": "Optional",
+      "experience": "0",
+      "departmentOptional": "Optional",
+      "levelOptional": "Optional"
+    },
+    "mobile": {
+      "row": "Row {index}"
+    },
+    "role": {
+      "STAFF": "Staff",
+      "SCHEDULER": "Scheduler"
+    }
+  },
+
+  "StaffList": {
+    "title": "Staff",
+    "addStaff": "Add staff",
+    "addManually": "Add Manually",
+    "importFile": "Import File",
+    "searchPlaceholder": "Search by name, email, department…",
+    "loading": "Loading staff…",
+    "empty": "No staff found.",
+    "selectAll": "Select all",
+    "selectRow": "Select row",
+    "moreActions": "More actions",
+    "selectedCount": "{count} selected",
+    "loadFailed": "Failed to load staff.",
+    "saveFailed": "Could not save your changes.",
+    "saved": "Changes saved.",
+    "saving": "Saving…",
+    "departmentPlaceholder": "Department",
+    "levelPlaceholder": "Level",
+    "placeholders": {
+      "none": "None"
+    },
+    "counterSelected": "{selected} of {total} selected",
+
+    "confirmDeleteOne": "Delete this staff member? This can’t be undone.",
+    "confirmDeleteN": "Delete {count} selected staff? This can’t be undone.",
+    "deleted": "Deleted {count} staff.",
+    "deleteFailed": "Could not delete.",
+    "deleting": "Deleting…",
+
+    "invited": "{count} invite(s) sent.",
+    "inviteFailed": "Failed to send invites.",
+    "inviteAlreadyPending": "{count} already had a pending invite.",
+    "inviteNoEmail": "{count} missing email address.",
+    "inviteDbFailed": "{count} failed to create (database error).",
+    "forbiddenInvite": "You don’t have permission to send invites.",
+
+    "importDialogTitle": "Import staff",
+    "importDialogHelp": "Upload a CSV or Excel file (.csv, .xls, .xlsx). You'll be asked to map columns to headers in the next step.",
+    "upload": "Upload",
+    "uploading": "Uploading…",
+    "uploadSuccess": "Upload successful. Redirecting...",
+    "unsupportedFileType": "Unsupported file type",
+
+    "dialogs": {
+      "delete": {
+        "title": "Delete staff",
+        "descOne": "This will permanently delete this staff member. This can’t be undone.",
+        "descN": "This will permanently delete {count} staff. This can’t be undone."
+      }
+    },
+
+    "filters": {
+      "department": "Department",
+      "role": "Role",
+      "level": "Level",
+      "allDepartments": "All departments",
+      "allRoles": "All roles",
+      "allLevels": "All levels"
+    },
+
+    "actions": {
+      "view": "View",
+      "edit": "Edit",
+      "delete": "Delete",
+      "save": "Save",
+      "cancel": "Cancel",
+      "invite": "Invite"
+    },
+
+    "table": {
+      "name": "Name",
+      "department": "Department",
+      "role": "Role",
+      "staffId": "Staff ID",
+      "email": "Email",
+      "phone": "Phone",
+      "experience": "Experience",
+      "level": "Level"
+    },
+
+    "role": {
+      "STAFF": "Staff",
+      "SCHEDULER": "Scheduler"
+    }
+  },
+  "ImportMapping": {
+    "fields": {
+      "name": "Name",
+      "department": "Department",
+      "departmentId": "Department ID",
+      "role": "Role",
+      "staffId": "Staff ID",
+      "email": "Email",
+      "phone": "Phone",
+      "experience": "Experience (years)",
+      "level": "Level",
+      "levelId": "Level ID",
+      "__skip__": "Unassigned"
+    },
+    "loading": "Loading…",
+    "noRows": "No rows found in the uploaded file.",
+    "selectField": "Select field",
+    "clearSelections": "Clear selections",
+    "saving": "Saving…",
+    "continue": "Continue",
+    "confirm": "Confirm",
+    "back": "Back",
+    "close": "Close",
+    "toasts": {
+      "mapAtLeastOne": "Please map at least one column",
+      "conflict": "Some values already exist and were not imported.",
+      "importFailed": "Import failed",
+      "noneAddedSeeDetails": "No new staff records added. See details.",
+      "addedWithSkips": "Added {count} staff. Some rows were skipped.",
+      "added": "Added {count} staff",
+      "skippedExistingEmail": "{count} email(s) already exist and were skipped",
+      "duplicatesInFile": "{count} duplicate(s) in the file were skipped",
+      "importComplete": "Import complete",
+      "clearedSelections": "Cleared selections"
+    },
+    "reconcile": {
+      "title": "Review unmatched values",
+      "departments": "Departments",
+      "levels": "Levels",
+      "roles": "Roles",
+      "mapTo": "Map to…",
+      "createNew": "Create new “{value}”",
+      "chooseRoleFor": "Choose a role for “{value}”"
+    },
+    "results": {
+      "title": "Import results",
+      "none": "No details.",
+      "addedNoSkips": "Added {count} staff. No rows were skipped.",
+      "summary": "Added {inserted} staff. Skipped {skipped} row(s):",
+      "row": "Row",
+      "email": "Email",
+      "staffId": "Staff ID",
+      "phone": "Phone",
+      "reason": "Reason",
+      "rowHint": "Row numbers correspond to the file rows you see on this page (after any deletions)."
+    },
+    "aria": {
+      "removeColumn": "Remove {label}",
+      "deleteRow": "Delete row {n}"
+    },
+    "reasons": {
+      "missing_required": "Missing required email",
+      "duplicate_in_file_email": "Duplicate email in uploaded file",
+      "duplicate_in_file_staffId": "Duplicate staff ID in uploaded file",
+      "duplicate_in_file_phone": "Duplicate phone number in uploaded file",
+      "existing_email": "Email already exists in staff list",
+      "existing_staffId": "Staff ID already exists in staff list",
+      "existing_phone": "Phone number already exists in staff list"
+    }
+  },
+  "ImportFilePage": {
+    "title": "Select Column Headers",
+    "subtitle": "Choose a target header for each column. Remove any unused columns."
+  }
+}

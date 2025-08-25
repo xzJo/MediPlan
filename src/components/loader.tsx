@@ -1,4 +1,5 @@
 import { cn } from "@/lib/utils";
+import { useTranslations } from "next-intl";
 
 type LoaderProps = {
   label?: string;
@@ -14,11 +15,15 @@ const sizeMap = {
 } as const;
 
 export function Loader({
-  label = "Loading...",
+  label,
   size = "md",
   fullscreen = false,
   className,
 }: LoaderProps) {
+  const t = useTranslations("Loader");
+
+  const finalLabel = label ?? t("loading");
+
   const spinner = (
     <div
       aria-hidden="true"
@@ -32,7 +37,7 @@ export function Loader({
   const content = (
     <div className={cn("flex items-center gap-3", className)}>
       {spinner}
-      <span className="text-sm text-muted-foreground">{label}</span>
+      <span className="text-sm text-muted-foreground">{finalLabel}</span>
     </div>
   );
 

@@ -23,21 +23,34 @@ model Hospital {
   // Relationships
   profiles  Profile[]
   invites   Invite[]
+  staff     Staff[]
+  departments Department[]
+  levels Level[]
+
+  @@map("hospitals")
 }
 
+/// Profile represents an authenticated system user linked to Supabase Auth.
+/// - Exists only if the staff member has an account and has logged in.
+/// - Stores minimal data needed for access control (role, hospital link).
+/// - Optionally linked to a Staff record for employee details.
+/// - Keeps auth concerns separate from HR data to avoid clutter and nulls.
 model Profile {
   id         String   @id @db.Uuid  
   hospitalId String?  @db.Uuid
-  role       Role
+  role       AppRole
+  name       String?   
+  staffId     String? @unique @db.Uuid
   createdAt  DateTime @default(now())
 
   // Relationships
   hospital   Hospital? @relation(fields: [hospitalId], references: [id])
+  staff      Staff?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
 
   @@map("profiles")
 }
 
-enum Role {
+enum AppRole {
   admin
   scheduler
   staff
@@ -45,15 +58,92 @@ enum Role {
 
 model Invite {
   id         String   @id @default(uuid())
+  staffId    String?  @db.Uuid
   email      String
-  role       Role
+  role       JobRole
   hospitalId String   @db.Uuid
   token      String   @unique
   expiresAt  DateTime
   acceptedAt DateTime?
+  status     InviteStatus @default(PENDING)
 
   // Relationships
   hospital   Hospital @relation(fields: [hospitalId], references: [id])
+  staff      Staff?   @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@map("invites")
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
+/// Staff holds the full HR record of an employee,
+/// even if they never log in to the system.
+/// - Exists for all hospital employees (login or not).
+/// - Does NOT store authentication info — that's handled by Profile.
+model Staff {
+  id           String     @id @default(uuid()) @db.Uuid
+  hospitalId   String     @db.Uuid
+  departmentId String?    @db.Uuid
+  role         JobRole
+  staffId      String?    // Internal hospital staff ID
+  name         String?
+  email        String
+  phone        String?
+  experience   Float?
+  levelId      String?    @db.Uuid
+  createdAt    DateTime   @default(now())
+
+  // Relationships
+  hospital     Hospital   @relation(fields: [hospitalId], references: [id])
+  department   Department? @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  level        Level?      @relation(fields: [levelId], references: [id], onDelete: SetNull)
+  invites      Invite[] 
+  profile      Profile?    
+
+  @@unique([hospitalId, email])
+  @@unique([hospitalId, staffId])
+
+  @@index([departmentId])
+  @@index([email])
+  @@index([levelId])
+
+  @@map("staff")
+}
+
+enum JobRole {
+  STAFF
+  SCHEDULER
+}
+
+model Department {
+  id         String    @id @default(uuid()) @db.Uuid
+  hospitalId String    @db.Uuid
+  name       String
+  createdAt  DateTime  @default(now())
+
+  // Relationships
+  hospital   Hospital  @relation(fields: [hospitalId], references: [id])
+  staff      Staff[]
+
+  @@unique([hospitalId, name]) // Prevent duplicate department names within the same hospital
+  @@map("departments")
+}
+
+model Level {
+  id         String    @id @default(uuid()) @db.Uuid
+  hospitalId String    @db.Uuid
+  name       String
+  createdAt  DateTime  @default(now())
+
+  // Relationships
+  hospital   Hospital  @relation(fields: [hospitalId], references: [id])
+  staff      Staff[]
+
+  @@unique([hospitalId, name]) // Prevent duplicate level names within the same hospital
+  @@map("levels")              
 }
