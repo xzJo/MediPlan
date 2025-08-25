@@ -92,7 +92,6 @@ function parseExperienceInput(raw: string): number | null {
   const s = raw.trim();
   if (!s) return null;
 
-  // X年Y月 / X年Y个月
   {
     const m = s.match(
       /([零〇一二两三四五六七八九十百千\d.,]+)\s*年\s*([零〇一二两三四五六七八九十百千\d.,]+)\s*个?[個]?\s*月/
@@ -103,7 +102,6 @@ function parseExperienceInput(raw: string): number | null {
       if (years !== null && months !== null) return years + months / 12;
     }
   }
-  // X年(半)?
   {
     const m = s.match(/([零〇一二两三四五六七八九十百千\d.,]+)\s*年/);
     if (m) {
@@ -114,7 +112,6 @@ function parseExperienceInput(raw: string): number | null {
       }
     }
   }
-  // Y个月 / Y月
   {
     const m = s.match(
       /([零〇一二两三四五六七八九十百千\d.,]+)\s*个?[個]?\s*月/
@@ -188,7 +185,7 @@ function chunk<T>(arr: T[], size: number) {
 }
 
 type SkipReason =
-  | "missing_required"
+  | "missing_required" // used when required email is missing
   | "duplicate_in_file_email"
   | "duplicate_in_file_staffId"
   | "duplicate_in_file_phone"
@@ -280,7 +277,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // ---------- IMPORTANT: fetch FULL lists to build complete maps ----------
+    // ---------- Build full name->id maps ----------
     const depNameToId = new Map<string, string>();
     {
       const { data, error } = await supabase
@@ -313,7 +310,7 @@ export async function POST(req: Request) {
     type WorkingRow = {
       srcIndex: number;
       hospitalId: string;
-      name: string;
+      name: string | null; // <- now nullable
       departmentId: string | null;
       levelId: string | null;
       role: AllowedRole;
@@ -343,15 +340,17 @@ export async function POST(req: Request) {
     const skippedDetails: SkippedDetail[] = [];
 
     rows.forEach((row, idx) => {
-      const name = getCol(row, "name");
+      const nameRaw = getCol(row, "name");
       const email = getCol(row, "email");
-      if (!name || !email) {
+
+      // Only email is required
+      if (!email) {
         skippedDetails.push({
           index: idx,
-          email,
+          email: null,
           staffId: getCol(row, "staffId") || null,
           phone: getCol(row, "phone") || null,
-          reasons: ["missing_required"],
+          reasons: ["missing_required"], // means "required email missing"
         });
         return;
       }
@@ -361,10 +360,10 @@ export async function POST(req: Request) {
       const depIdVal = getCol(row, "departmentId");
       const depNameVal = getCol(row, "department");
       if (depIdVal) {
-        departmentId = depIdVal; // assume valid UUID string
+        departmentId = depIdVal;
       } else if (depNameVal) {
         const found = depNameToId.get(norm(depNameVal));
-        departmentId = found ?? null; // now resolves for ALL existing names
+        departmentId = found ?? null;
       }
 
       // Level
@@ -386,7 +385,7 @@ export async function POST(req: Request) {
       working.push({
         srcIndex: idx,
         hospitalId,
-        name,
+        name: nameRaw || null, // <- store null if empty
         departmentId,
         levelId,
         role,

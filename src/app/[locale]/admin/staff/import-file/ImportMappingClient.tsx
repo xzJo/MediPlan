@@ -233,7 +233,7 @@ export default function ImportMappingClient({
   // helper to humanize reasons
   function reasonText(reasons: string[]) {
     const map: Record<string, string> = {
-      missing_required: "Missing required fields (name or email)",
+      missing_required: "Missing required email",
       duplicate_in_file_email: "Duplicate email in uploaded file",
       duplicate_in_file_staffId: "Duplicate staff ID in uploaded file",
       duplicate_in_file_phone: "Duplicate phone number in uploaded file",
