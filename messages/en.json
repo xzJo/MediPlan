@@ -325,5 +325,79 @@
       "STAFF": "Staff",
       "SCHEDULER": "Scheduler"
     }
+  },
+  "ImportMapping": {
+    "fields": {
+      "name": "Name",
+      "department": "Department",
+      "departmentId": "Department ID",
+      "role": "Role",
+      "staffId": "Staff ID",
+      "email": "Email",
+      "phone": "Phone",
+      "experience": "Experience (years)",
+      "level": "Level",
+      "levelId": "Level ID",
+      "__skip__": "Unassigned"
+    },
+    "loading": "Loading…",
+    "noRows": "No rows found in the uploaded file.",
+    "selectField": "Select field",
+    "clearSelections": "Clear selections",
+    "saving": "Saving…",
+    "continue": "Continue",
+    "confirm": "Confirm",
+    "back": "Back",
+    "close": "Close",
+    "toasts": {
+      "mapAtLeastOne": "Please map at least one column",
+      "conflict": "Some values already exist and were not imported.",
+      "importFailed": "Import failed",
+      "noneAddedSeeDetails": "No new staff records added. See details.",
+      "addedWithSkips": "Added {count} staff. Some rows were skipped.",
+      "added": "Added {count} staff",
+      "skippedExistingEmail": "{count} email(s) already exist and were skipped",
+      "duplicatesInFile": "{count} duplicate(s) in the file were skipped",
+      "importComplete": "Import complete",
+      "clearedSelections": "Cleared selections"
+    },
+    "reconcile": {
+      "title": "Review unmatched values",
+      "departments": "Departments",
+      "levels": "Levels",
+      "roles": "Roles",
+      "mapTo": "Map to…",
+      "createNew": "Create new “{value}”",
+      "chooseRoleFor": "Choose a role for “{value}”"
+    },
+    "results": {
+      "title": "Import results",
+      "none": "No details.",
+      "addedNoSkips": "Added {count} staff. No rows were skipped.",
+      "summary": "Added {inserted} staff. Skipped {skipped} row(s):",
+      "row": "Row",
+      "email": "Email",
+      "staffId": "Staff ID",
+      "phone": "Phone",
+      "reason": "Reason",
+      "rowHint": "Row numbers correspond to the file rows you see on this page (after any deletions)."
+    },
+    "aria": {
+      "removeColumn": "Remove {label}",
+      "deleteRow": "Delete row {n}"
+    },
+    "reasons": {
+      "missing_required": "Missing required email",
+      "duplicate_in_file_email": "Duplicate email in uploaded file",
+      "duplicate_in_file_staffId": "Duplicate staff ID in uploaded file",
+      "duplicate_in_file_phone": "Duplicate phone number in uploaded file",
+      "existing_email": "Email already exists in staff list",
+      "existing_staffId": "Staff ID already exists in staff list",
+      "existing_phone": "Phone number already exists in staff list"
+    }
+  },
+  "ImportFilePage": {
+    "title": "Select Column Headers",
+    "subtitle": "Choose a target header for each column. Remove any unused columns."
   }
 }

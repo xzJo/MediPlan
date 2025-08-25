@@ -21,6 +21,7 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
+import { useTranslations } from "next-intl";
 
 // ---------- Types ----------
 type Option = { id: string; name: string };
@@ -29,20 +30,20 @@ const ALLOWED_ROLES = ["STAFF", "SCHEDULER"] as const;
 type AllowedRole = (typeof ALLOWED_ROLES)[number];
 
 const TARGET_FIELDS = [
-  { value: "name", label: "Name" },
-  { value: "department", label: "Department" }, // by name
-  { value: "departmentId", label: "Department ID" }, // by ID
-  { value: "role", label: "Role" }, // STAFF / SCHEDULER
-  { value: "staffId", label: "Staff ID" },
-  { value: "email", label: "Email" },
-  { value: "phone", label: "Phone" },
-  { value: "experience", label: "Experience (years)" },
-  { value: "level", label: "Level" }, // by name
-  { value: "levelId", label: "Level ID" }, // by ID
-  { value: "__skip__", label: "Select field" }, // default/unassigned (UI avoids "ignore")
+  "name",
+  "department",
+  "departmentId",
+  "role",
+  "staffId",
+  "email",
+  "phone",
+  "experience",
+  "level",
+  "levelId",
+  "__skip__",
 ] as const;
 
-type TargetField = (typeof TARGET_FIELDS)[number]["value"];
+type TargetField = (typeof TARGET_FIELDS)[number];
 
 type Props = {
   signedUrl: string;
@@ -111,6 +112,8 @@ export default function ImportMappingClient({
   departments,
   levels,
 }: Props) {
+  const t = useTranslations("ImportMapping");
+
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<string[][]>([]);
   const [columns, setColumns] = useState<Column[]>([]);
@@ -230,24 +233,36 @@ export default function ImportMappingClient({
     });
   };
 
-  // helper to humanize reasons
+  // ---------- Reason translations (Option A) ----------
+  type ReasonKey =
+    | "missing_required"
+    | "duplicate_in_file_email"
+    | "duplicate_in_file_staffId"
+    | "duplicate_in_file_phone"
+    | "existing_email"
+    | "existing_staffId"
+    | "existing_phone";
+
+  const KNOWN_REASONS: Record<ReasonKey, true> = {
+    missing_required: true,
+    duplicate_in_file_email: true,
+    duplicate_in_file_staffId: true,
+    duplicate_in_file_phone: true,
+    existing_email: true,
+    existing_staffId: true,
+    existing_phone: true,
+  };
+
   function reasonText(reasons: string[]) {
-    const map: Record<string, string> = {
-      missing_required: "Missing required email",
-      duplicate_in_file_email: "Duplicate email in uploaded file",
-      duplicate_in_file_staffId: "Duplicate staff ID in uploaded file",
-      duplicate_in_file_phone: "Duplicate phone number in uploaded file",
-      existing_email: "Email already exists in staff list",
-      existing_staffId: "Staff ID already exists in staff list",
-      existing_phone: "Phone number already exists in staff list",
-    };
-    return reasons.map((r) => map[r] ?? r).join("; ");
+    return reasons
+      .map((r) => (r in KNOWN_REASONS ? t(`reasons.${r as ReasonKey}`) : r))
+      .join("; ");
   }
 
   // Server commit
   async function commitToServer(resolve?: ResolvePayload) {
     if (!Object.values(mapping).some((v) => v && v !== "__skip__")) {
-      toast.error("Please map at least one column");
+      toast.error(t("toasts.mapAtLeastOne"));
       return;
     }
     setIsSaving(true);
@@ -263,12 +278,11 @@ export default function ImportMappingClient({
       });
       const data = await res.json();
       if (!res.ok) {
-        // Friendly message for 409 (conflict/duplicates) or generic error
         const msg =
           data?.error ||
           (res.status === 409
-            ? "Some values already exist and were not imported."
-            : "Import failed");
+            ? t("toasts.conflict")
+            : t("toasts.importFailed"));
         toast.error(msg);
         return;
       }
@@ -284,53 +298,40 @@ export default function ImportMappingClient({
       }[] = Array.isArray(data?.skippedDetails) ? data.skippedDetails : [];
 
       if (skippedDetails.length > 0) {
-        // Open results dialog with row-by-row reasons
         setResults({ inserted, skippedDetails });
         setResultsOpen(true);
       }
 
-      // Build a friendly toast message
+      // Friendly toast
       if (skippedDetails.length > 0 && inserted === 0) {
-        toast.error("No new staff records added. See details.");
+        toast.error(t("toasts.noneAddedSeeDetails"));
       } else if (skippedDetails.length > 0 && inserted > 0) {
-        toast.success(`Added ${inserted} staff. Some rows were skipped.`);
+        toast.success(t("toasts.addedWithSkips", { count: inserted }));
       } else if (inserted > 0) {
-        toast.success(`Added ${inserted} staff`);
+        toast.success(t("toasts.added", { count: inserted }));
       } else {
-        // Backward-compat: if the API returns old summary fields
+        // Back-compat older summary fields
         const skippedExisting = Number(data?.skippedExisting ?? 0);
         const duplicateInFile = Number(data?.duplicateInFile ?? 0);
         const parts: string[] = [];
-        if (inserted > 0) parts.push(`Added ${inserted} staff`);
+        if (inserted > 0) parts.push(t("toasts.added", { count: inserted }));
         if (skippedExisting > 0) {
           parts.push(
-            `${skippedExisting} of the email${
-              skippedExisting === 1 ? "" : "s"
-            } you tried to add ${
-              skippedExisting === 1 ? "already exists" : "already exist"
-            } in your staff list and ${
-              skippedExisting === 1 ? "was" : "were"
-            } skipped`
+            t("toasts.skippedExistingEmail", { count: skippedExisting })
           );
         }
-        if (duplicateInFile > 0)
-          parts.push(
-            `${duplicateInFile} duplicate${
-              duplicateInFile === 1 ? "" : "s"
-            } in the file skipped`
-          );
-        const msg = parts.join(". ") || "Import complete";
+        if (duplicateInFile > 0) {
+          parts.push(t("toasts.duplicatesInFile", { count: duplicateInFile }));
+        }
+        const msg = parts.join(". ") || t("toasts.importComplete");
         if (inserted === 0 && (skippedExisting > 0 || duplicateInFile > 0)) {
           toast.error(msg);
         } else {
           toast.success(msg);
         }
       }
-
-      // Optionally navigate back:
-      // router.push(`/${locale}/admin/staff`);
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Import failed";
+      const msg = err instanceof Error ? err.message : t("toasts.importFailed");
       toast.error(msg);
     } finally {
       setIsSaving(false);
@@ -345,10 +346,12 @@ export default function ImportMappingClient({
     <Card className="w-full">
       <CardContent className="overflow-x-auto p-0">
         {loading ? (
-          <div className="p-4 text-center text-muted-foreground">Loading…</div>
+          <div className="p-4 text-center text-muted-foreground">
+            {t("loading")}
+          </div>
         ) : rows.length === 0 || columns.length === 0 ? (
           <div className="p-4 text-center text-muted-foreground">
-            No rows found in the uploaded file.
+            {t("noRows")}
           </div>
         ) : (
           <table className="w-full text-sm">
@@ -369,12 +372,12 @@ export default function ImportMappingClient({
                         }
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Select field" />
+                          <SelectValue placeholder={t("selectField")} />
                         </SelectTrigger>
                         <SelectContent>
                           {TARGET_FIELDS.map((f) => (
-                            <SelectItem key={f.value} value={f.value}>
-                              {f.label}
+                            <SelectItem key={f} value={f}>
+                              {t(`fields.${f}`)}
                             </SelectItem>
                           ))}
                         </SelectContent>
@@ -384,8 +387,12 @@ export default function ImportMappingClient({
                         size="icon"
                         className="shrink-0"
                         onClick={() => dropColumn(c.index)}
-                        aria-label={`Remove ${colLabel(c.index)}`}
-                        title={`Remove ${colLabel(c.index)}`}
+                        aria-label={t("aria.removeColumn", {
+                          label: colLabel(c.index),
+                        })}
+                        title={t("aria.removeColumn", {
+                          label: colLabel(c.index),
+                        })}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -407,8 +414,8 @@ export default function ImportMappingClient({
                       variant="ghost"
                       size="icon"
                       onClick={() => dropRow(i)}
-                      aria-label={`Delete row ${i + 1}`}
-                      title={`Delete row ${i + 1}`}
+                      aria-label={t("aria.deleteRow", { n: i + 1 })}
+                      title={t("aria.deleteRow", { n: i + 1 })}
                     >
                       <Trash2 className="h-4 w-4" />
                     </Button>
@@ -431,11 +438,11 @@ export default function ImportMappingClient({
           variant="outline"
           onClick={() => {
             setMapping({});
-            toast.message("Cleared selections");
+            toast.message(t("toasts.clearedSelections"));
           }}
           disabled={isSaving}
         >
-          Clear selections
+          {t("clearSelections")}
         </Button>
         <Button
           onClick={() => {
@@ -461,7 +468,6 @@ export default function ImportMappingClient({
             // Departments
             let unknownDept: string[] = [];
             if (Number.isFinite(deptColById)) {
-              // by ID: anything not matching an existing id is unknown
               const ids = new Set(departments.map((d) => d.id));
               unknownDept = uniq(
                 getColVals(deptColById).filter((v) => !ids.has(v))
@@ -487,7 +493,7 @@ export default function ImportMappingClient({
               );
             }
 
-            // Roles (must match allowed enum; cannot create)
+            // Roles
             let unknownR: string[] = [];
             if (Number.isFinite(roleCol)) {
               const allowed = new Set(ALLOWED_ROLES);
@@ -539,7 +545,7 @@ export default function ImportMappingClient({
           }}
           disabled={isSaving}
         >
-          {isSaving ? "Saving…" : "Continue"}
+          {isSaving ? t("saving") : t("continue")}
         </Button>
       </div>
 
@@ -547,14 +553,16 @@ export default function ImportMappingClient({
       <Dialog open={reconcileOpen} onOpenChange={setReconcileOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Review unmatched values</DialogTitle>
+            <DialogTitle>{t("reconcile.title")}</DialogTitle>
           </DialogHeader>
 
           <div className="space-y-6">
             {/* Departments */}
             {unknownDepartments.length > 0 && (
               <section>
-                <h3 className="font-medium mb-2">Departments</h3>
+                <h3 className="font-medium mb-2">
+                  {t("reconcile.departments")}
+                </h3>
                 <div className="space-y-2">
                   {unknownDepartments.map((src) => (
                     <div key={src} className="flex items-center gap-2">
@@ -587,7 +595,7 @@ export default function ImportMappingClient({
                         }}
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Map to…" />
+                          <SelectValue placeholder={t("reconcile.mapTo")} />
                         </SelectTrigger>
                         <SelectContent>
                           {departments.map((d) => (
@@ -596,7 +604,7 @@ export default function ImportMappingClient({
                             </SelectItem>
                           ))}
                           <SelectItem value="__create__">
-                            Create new “{src}”
+                            {t("reconcile.createNew", { value: src })}
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -609,7 +617,7 @@ export default function ImportMappingClient({
             {/* Levels */}
             {unknownLevels.length > 0 && (
               <section>
-                <h3 className="font-medium mb-2">Levels</h3>
+                <h3 className="font-medium mb-2">{t("reconcile.levels")}</h3>
                 <div className="space-y-2">
                   {unknownLevels.map((src) => (
                     <div key={src} className="flex items-center gap-2">
@@ -642,7 +650,7 @@ export default function ImportMappingClient({
                         }}
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Map to…" />
+                          <SelectValue placeholder={t("reconcile.mapTo")} />
                         </SelectTrigger>
                         <SelectContent>
                           {levels.map((l) => (
@@ -651,7 +659,7 @@ export default function ImportMappingClient({
                             </SelectItem>
                           ))}
                           <SelectItem value="__create__">
-                            Create new “{src}”
+                            {t("reconcile.createNew", { value: src })}
                           </SelectItem>
                         </SelectContent>
                       </Select>
@@ -664,7 +672,7 @@ export default function ImportMappingClient({
             {/* Roles */}
             {unknownRoles.length > 0 && (
               <section>
-                <h3 className="font-medium mb-2">Roles</h3>
+                <h3 className="font-medium mb-2">{t("reconcile.roles")}</h3>
                 <div className="space-y-2">
                   {unknownRoles.map((src) => (
                     <div key={src} className="flex items-center gap-2">
@@ -684,7 +692,7 @@ export default function ImportMappingClient({
                         }
                       >
                         <SelectTrigger className="w-full">
-                          <SelectValue placeholder="Map to…" />
+                          <SelectValue placeholder={t("reconcile.mapTo")} />
                         </SelectTrigger>
                         <SelectContent>
                           {ALLOWED_ROLES.map((r) => (
@@ -707,7 +715,7 @@ export default function ImportMappingClient({
               onClick={() => setReconcileOpen(false)}
               disabled={isSaving}
             >
-              Back
+              {t("back")}
             </Button>
             <Button
               onClick={async () => {
@@ -715,7 +723,9 @@ export default function ImportMappingClient({
                 if (unknownRoles.length) {
                   const missing = unknownRoles.find((src) => !roleChoice[src]);
                   if (missing) {
-                    toast.error(`Choose a role for “${missing}”`);
+                    toast.error(
+                      t("reconcile.chooseRoleFor", { value: missing })
+                    );
                     return;
                   }
                 }
@@ -753,7 +763,7 @@ export default function ImportMappingClient({
               }}
               disabled={isSaving}
             >
-              {isSaving ? "Saving…" : "Confirm"}
+              {isSaving ? t("saving") : t("confirm")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -763,35 +773,35 @@ export default function ImportMappingClient({
       <Dialog open={resultsOpen} onOpenChange={setResultsOpen}>
         <DialogContent className="max-w-3xl">
           <DialogHeader>
-            <DialogTitle>Import results</DialogTitle>
+            <DialogTitle>{t("results.title")}</DialogTitle>
           </DialogHeader>
 
           {!results ? (
-            <div className="text-sm text-muted-foreground">No details.</div>
+            <div className="text-sm text-muted-foreground">
+              {t("results.none")}
+            </div>
           ) : results.skippedDetails.length === 0 ? (
             <div className="text-sm">
-              Added {results.inserted} staff. No rows were skipped.
+              {t("results.addedNoSkips", { count: results.inserted })}
             </div>
           ) : (
             <div className="space-y-3">
               <div className="text-sm">
-                Added <span className="font-medium">{results.inserted}</span>{" "}
-                staff. Skipped{" "}
-                <span className="font-medium">
-                  {results.skippedDetails.length}
-                </span>{" "}
-                row{results.skippedDetails.length === 1 ? "" : "s"}:
+                {t("results.summary", {
+                  inserted: results.inserted,
+                  skipped: results.skippedDetails.length,
+                })}
               </div>
 
               <div className="rounded-md border overflow-hidden">
                 <table className="w-full text-sm">
                   <thead className="bg-muted/50">
                     <tr className="text-left">
-                      <th className="py-2 px-3 w-20">Row</th>
-                      <th className="py-2 px-3">Email</th>
-                      <th className="py-2 px-3">Staff ID</th>
-                      <th className="py-2 px-3">Phone</th>
-                      <th className="py-2 px-3">Reason</th>
+                      <th className="py-2 px-3 w-20">{t("results.row")}</th>
+                      <th className="py-2 px-3">{t("results.email")}</th>
+                      <th className="py-2 px-3">{t("results.staffId")}</th>
+                      <th className="py-2 px-3">{t("results.phone")}</th>
+                      <th className="py-2 px-3">{t("results.reason")}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -815,14 +825,13 @@ export default function ImportMappingClient({
               </div>
 
               <div className="text-xs text-muted-foreground">
-                Row numbers correspond to the file rows you see on this page
-                (after any deletions).
+                {t("results.rowHint")}
               </div>
             </div>
           )}
 
           <div className="flex justify-end gap-2 pt-2">
-            <Button onClick={() => setResultsOpen(false)}>Close</Button>
+            <Button onClick={() => setResultsOpen(false)}>{t("close")}</Button>
           </div>
         </DialogContent>
       </Dialog>

@@ -4,6 +4,7 @@ import { createClient } from "@supabase/supabase-js";
 import ImportMappingClient from "./ImportMappingClient";
 import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
+import { getTranslations } from "next-intl/server";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -26,7 +27,7 @@ function extFromPath(path: string) {
 }
 
 export default async function ImportFilePage({
-  // If you don't need params, remove it or prefix with underscore to silence ESLint
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   _params,
   searchParams,
 }: {
@@ -34,6 +35,8 @@ export default async function ImportFilePage({
   _params: Promise<{ locale: string }>;
   searchParams: Promise<{ uploadId?: string }>;
 }) {
+  const t = await getTranslations("ImportFilePage");
+
   const { uploadId } = await searchParams;
   if (!uploadId) return notFound();
 
@@ -101,10 +104,8 @@ export default async function ImportFilePage({
 
   return (
     <div className="w-full p-4 lg:max-w-xxl">
-      <h1 className="text-xl font-semibold mb-3">Select Column Headers</h1>
-      <p className="text-sm text-muted-foreground mb-4">
-        Choose a target header for each column. Remove any unused columns.
-      </p>
+      <h1 className="text-xl font-semibold mb-3">{t("title")}</h1>
+      <p className="text-sm text-muted-foreground mb-4">{t("subtitle")}</p>
 
       <ImportMappingClient
         key={uploadId}

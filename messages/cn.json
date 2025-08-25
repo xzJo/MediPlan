@@ -308,5 +308,79 @@
       "STAFF": "员工",
       "SCHEDULER": "排班员"
     }
+  },
+  "ImportMapping": {
+    "fields": {
+      "name": "姓名",
+      "department": "部门",
+      "departmentId": "部门ID",
+      "role": "角色",
+      "staffId": "工号",
+      "email": "邮箱",
+      "phone": "电话",
+      "experience": "工作年限",
+      "level": "级别",
+      "levelId": "级别ID",
+      "__skip__": "未分配"
+    },
+    "loading": "加载中…",
+    "noRows": "未找到任何行。",
+    "selectField": "选择字段",
+    "clearSelections": "清除选择",
+    "saving": "保存中…",
+    "continue": "继续",
+    "confirm": "确认",
+    "back": "返回",
+    "close": "关闭",
+    "toasts": {
+      "mapAtLeastOne": "请至少映射一个列",
+      "conflict": "部分值已存在，未被导入。",
+      "importFailed": "导入失败",
+      "noneAddedSeeDetails": "未新增任何员工，请查看详情。",
+      "addedWithSkips": "已添加 {count} 位员工，有部分行被跳过。",
+      "added": "已添加 {count} 位员工",
+      "skippedExistingEmail": "{count} 个邮箱已存在，被跳过",
+      "duplicatesInFile": "文件中有 {count} 个重复项被跳过",
+      "importComplete": "导入完成",
+      "clearedSelections": "已清除选择"
+    },
+    "reconcile": {
+      "title": "检查未匹配的值",
+      "departments": "科室",
+      "levels": "级别",
+      "roles": "角色",
+      "mapTo": "映射到…",
+      "createNew": "新建 “{value}”",
+      "chooseRoleFor": "请选择 “{value}” 的角色"
+    },
+    "results": {
+      "title": "导入结果",
+      "none": "没有详情。",
+      "addedNoSkips": "已添加 {count} 位员工，没有行被跳过。",
+      "summary": "已添加 {inserted} 位员工，跳过 {skipped} 行：",
+      "row": "行号",
+      "email": "邮箱",
+      "staffId": "工号",
+      "phone": "电话",
+      "reason": "原因",
+      "rowHint": "行号对应页面中显示的文件行（删除后显示的行）。"
+    },
+    "aria": {
+      "removeColumn": "移除 {label}",
+      "deleteRow": "删除第 {n} 行"
+    },
+    "reasons": {
+      "missing_required": "缺少必填邮箱",
+      "duplicate_in_file_email": "上传文件中邮箱重复",
+      "duplicate_in_file_staffId": "上传文件中工号重复",
+      "duplicate_in_file_phone": "上传文件中电话重复",
+      "existing_email": "邮箱已存在于员工列表",
+      "existing_staffId": "工号已存在于员工列表",
+      "existing_phone": "电话已存在于员工列表"
+    }
+  },
+  "ImportFilePage": {
+    "title": "选择列标题",
+    "subtitle": "为每一列选择目标字段；可以删除不需要的列。"
   }
 }
