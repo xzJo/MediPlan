@@ -134,6 +134,7 @@ model Department {
   // Relationships
   hospital       Hospital        @relation(fields: [hospitalId], references: [id])
   staff          Staff[]
+  scheduleRuns   ScheduleRun[]
   shiftTemplates ShiftTemplate[]
   shiftDemands   ShiftDemand[]
   assignments    Assignment[]
@@ -226,6 +227,7 @@ model Unavailability {
 model ScheduleRun {
   id         String         @id @default(cuid())
   hospitalId String         @db.Uuid
+  departmentId  String          @db.Uuid 
   status     ScheduleStatus
   startDate  DateTime
   endDate    DateTime
@@ -236,10 +238,12 @@ model ScheduleRun {
   solvedAt   DateTime?
 
   hospital    Hospital     @relation(fields: [hospitalId], references: [id])
+  department    Department  @relation(fields: [departmentId], references: [id])
   assignments Assignment[]
 
   @@index([hospitalId, createdAt])
   @@index([status])
+  @@index([departmentId])
   @@map("schedule_runs")
 }
 

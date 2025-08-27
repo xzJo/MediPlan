@@ -174,3 +174,130 @@ USING (
       AND p.role IN ('admin','scheduler')
   )
 );
+
+-- What department is the current user in (via their Profile -> Staff)?
+create or replace function my_department_id()
+returns uuid
+language sql stable as $$
+  select s."departmentId"
+  from profiles p
+  join staff s on s.id = p."staffId"
+  where p.id = auth.uid()
+  limit 1
+$$;
+
+-- Is the current user a SCHEDULER in the given department?
+create or replace function is_scheduler_in_dept(dept uuid)
+returns boolean
+language sql stable as $$
+  select exists (
+    select 1
+    from profiles p
+    join staff s on s.id = p."staffId"
+    where p.id = auth.uid()
+      and p.role = 'scheduler'
+      and s."departmentId" = dept
+  );
+$$;
+
+alter table shift_templates  enable row level security;
+alter table shift_demands    enable row level security;
+alter table schedule_runs    enable row level security;
+alter table assignments      enable row level security;
+alter table unavailabilities enable row level security;
+
+-- READ: anyone in same hospital can read (optional). If you want stricter, restrict to same dept.
+create policy "read shift_templates same hospital"
+on shift_templates for select
+using (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_templates."hospitalId"
+  )
+);
+
+-- INSERT/UPDATE/DELETE: only SCHEDULER of the same department
+create policy "scheduler insert shift_templates in own dept"
+on shift_templates for insert
+with check ( is_scheduler_in_dept(shift_templates."departmentId") );
+
+create policy "scheduler update shift_templates in own dept"
+on shift_templates for update
+using     ( is_scheduler_in_dept(shift_templates."departmentId") )
+with check( is_scheduler_in_dept(shift_templates."departmentId") );
+
+create policy "scheduler delete shift_templates in own dept"
+on shift_templates for delete
+using ( is_scheduler_in_dept(shift_templates."departmentId") );
+
+-- INSERT/UPDATE/DELETE: only SCHEDULER of the same department
+create policy "scheduler insert shift_demands in own dept"
+on shift_demands for insert
+with check ( is_scheduler_in_dept(shift_demands."departmentId") );
+
+create policy "scheduler update shift_demands in own dept"
+on shift_demands for update
+using     ( is_scheduler_in_dept(shift_demands."departmentId") )
+with check( is_scheduler_in_dept(shift_demands."departmentId") );
+
+create policy "scheduler delete shift_demands in own dept"
+on shift_demands for delete
+using ( is_scheduler_in_dept(shift_demands."departmentId") );
+
+create policy "scheduler insert schedule_runs in own dept"
+on schedule_runs for insert
+with check ( is_scheduler_in_dept(schedule_runs."departmentId") );
+
+create policy "scheduler update schedule_runs in own dept"
+on schedule_runs for update
+using     ( is_scheduler_in_dept(schedule_runs."departmentId") )
+with check( is_scheduler_in_dept(schedule_runs."departmentId") );
+
+create policy "scheduler delete schedule_runs in own dept"
+on schedule_runs for delete
+using ( is_scheduler_in_dept(schedule_runs."departmentId") );
+
+create policy "read assignments same hospital"
+on assignments for select
+using (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = assignments."hospitalId"
+  )
+);
+
+create policy "scheduler insert assignments in own dept"
+on assignments for insert
+with check ( is_scheduler_in_dept(assignments."departmentId") );
+
+create policy "scheduler update assignments in own dept"
+on assignments for update
+using     ( is_scheduler_in_dept(assignments."departmentId") )
+with check( is_scheduler_in_dept(assignments."departmentId") );
+
+create policy "scheduler delete assignments in own dept"
+on assignments for delete
+using ( is_scheduler_in_dept(assignments."departmentId") );
+
+-- Only allow SCHEDULERs to read unavailability of staff in their own department
+create policy "scheduler read unavailability in own dept"
+on unavailabilities for select
+using (
+  exists (
+    select 1
+    from profiles p
+    join staff s on s.id = p."staffId"
+    where p.id = auth.uid()
+      and p.role = 'scheduler'
+      and s."departmentId" = (
+        select s2."departmentId"
+        from staff s2
+        where s2.id = unavailabilities."staffId"
+        limit 1
+      )
+  )
+);
+
+
