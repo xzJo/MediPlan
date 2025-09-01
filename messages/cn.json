@@ -382,5 +382,26 @@
   "ImportFilePage": {
     "title": "选择列标题",
     "subtitle": "为每一列选择目标字段；可以删除不需要的列。"
+  },
+  "Schedule": {
+    "title": "排班管理",
+    "controls": "排班控制",
+    "startDate": "开始日期",
+    "endDate": "结束日期",
+    "paramsPreset": "参数预设",
+    "default": "默认",
+    "strictRest": "严格休息",
+    "nightLight": "少夜班",
+    "runSchedule": "生成排班",
+    "running": "正在生成…",
+    "recentRuns": "最近的运行",
+    "noRuns": "没有找到运行记录",
+    "results": "排班结果",
+    "selectRun": "选择一个运行以查看结果",
+    "noAssignments": "没有排班记录",
+    "metrics": "运行指标",
+    "manualEdits": "人工调整",
+    "reSolve": "重新求解",
+    "editInstructions": "点击单元格可切换锁定状态"
   }
 }

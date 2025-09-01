@@ -399,5 +399,26 @@
   "ImportFilePage": {
     "title": "Select Column Headers",
     "subtitle": "Choose a target header for each column. Remove any unused columns."
+  },
+  "Schedule": {
+    "title": "Schedule Management",
+    "controls": "Schedule Controls",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "paramsPreset": "Params Preset",
+    "default": "Default",
+    "strictRest": "Strict Rest",
+    "nightLight": "Night Light",
+    "runSchedule": "Run Schedule",
+    "running": "Running...",
+    "recentRuns": "Recent Runs",
+    "noRuns": "No runs found",
+    "results": "Schedule Results",
+    "selectRun": "Select a run to view results",
+    "noAssignments": "No assignments found",
+    "metrics": "Run Metrics",
+    "manualEdits": "Manual Edits",
+    "reSolve": "Re-solve",
+    "editInstructions": "Click on cells to toggle locks"
   }
 }
