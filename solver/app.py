@@ -6,6 +6,7 @@ from dotenv import load_dotenv
 from ortools.sat.python import cp_model
 from typing import List, Dict, TypedDict, Tuple, Optional
 import json
+from uuid import uuid4
 
 # TypedDict definitions for return types
 class ScheduleRunData(TypedDict):
@@ -220,7 +221,7 @@ def write_back(run_id: str, assignments: List[Dict], metrics: Dict):
     assignments_to_insert = []
     for assignment in assignments:
         assignments_to_insert.append({
-            'id': None,  # Auto-generated
+            'id': f"asgn_{uuid4().hex}",  
             'runId': run_id,
             'hospitalId': hospital_id,
             'departmentId': department_id,
@@ -284,9 +285,10 @@ def solve(data: dict):
         try:
             update_data = {
                 "status": "error",
+                "summary": {"error": str(e)},
                 "solvedAt": datetime.utcnow().isoformat()
             }
             supabase.table("schedule_runs").update(update_data).eq("id", run_id).execute()
-        except:
-            pass  # Ignore if update fails
+        except Exception as e2:
+            print("Failed to update run to error:", e2)
         raise HTTPException(status_code=500, detail=f"Error solving schedule: {str(e)}")

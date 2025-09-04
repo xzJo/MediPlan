@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
+import { createClientComponentClient } from "@supabase/auth-helpers-nextjs";
 
 type ScheduleRun = {
   id: string;
@@ -156,6 +157,8 @@ export default function ScheduleClient({
 }: {
   departmentId: string;
 }) {
+  const supabase = createClientComponentClient();
+
   const t = useTranslations("Schedule");
   const [runs, setRuns] = useState<ScheduleRun[]>([]);
   const [selectedRun, setSelectedRun] = useState<ScheduleRun | null>(null);
@@ -201,6 +204,121 @@ export default function ScheduleClient({
       active = false;
     };
   }, [departmentId]);
+
+  useEffect(() => {
+    if (!selectedRun) return;
+
+    // Realtime: subscribe to changes on this run row
+    const channel = supabase
+      .channel(`run-${selectedRun.id}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "UPDATE",
+          schema: "public",
+          table: "schedule_runs",
+          filter: `id=eq.${selectedRun.id}`,
+        },
+        (payload) => {
+          const run = payload.new as ScheduleRun;
+
+          // Update the selected run immediately
+          setSelectedRun((prev) =>
+            prev && prev.id === run.id ? { ...prev, ...run } : prev
+          );
+
+          // Also update the runs list badge so the panel reflects the change
+          setRuns((prev) =>
+            prev.map((r) => (r.id === run.id ? { ...r, ...run } : r))
+          );
+
+          // If it reached a terminal state, fetch assignments once
+          if (["solved", "infeasible", "error"].includes(run.status)) {
+            (async () => {
+              try {
+                const res = await fetch(`/api/schedule/runs/${run.id}`);
+                if (res.ok) {
+                  const data = await res.json();
+                  setAssignments(data.assignments ?? []);
+                }
+              } catch {
+                /* ignore */
+              }
+            })();
+          }
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [selectedRun, supabase]);
+
+  useEffect(() => {
+    if (!selectedRun) return;
+
+    // only poll while solving
+    if (selectedRun.status !== "solving") return;
+
+    let cancelled = false;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(`/api/schedule/runs/${selectedRun.id}`);
+        if (!res.ok) return;
+
+        const data = await res.json(); // expected: { run, assignments? }
+        if (cancelled) return;
+
+        // update the selected run immediately
+        setSelectedRun((prev) =>
+          prev && prev.id === data.run.id ? { ...prev, ...data.run } : prev
+        );
+
+        // also update the runs panel so the badge flips
+        setRuns((prev) =>
+          prev.map((r) => (r.id === data.run.id ? { ...r, ...data.run } : r))
+        );
+
+        // when it finishes, pull assignments once
+        if (["solved", "infeasible", "error"].includes(data.run.status)) {
+          setAssignments(data.assignments ?? []);
+          clearInterval(interval);
+        }
+      } catch {
+        /* ignore transient errors */
+      }
+    }, 1500);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [selectedRun]);
+
+  useEffect(() => {
+    const hasSolving = runs.some((r) => r.status === "solving");
+    if (!hasSolving) return;
+
+    let cancelled = false;
+    const interval = setInterval(async () => {
+      try {
+        const res = await fetch(
+          `/api/schedule/runs?departmentId=${departmentId}&limit=5`
+        );
+        if (!res.ok) return;
+        const data = await res.json();
+        if (!cancelled) setRuns(data.runs);
+      } catch {
+        /* ignore */
+      }
+    }, 2000);
+
+    return () => {
+      cancelled = true;
+      clearInterval(interval);
+    };
+  }, [runs, departmentId]);
 
   useEffect(() => {
     if (!selectedRun) {

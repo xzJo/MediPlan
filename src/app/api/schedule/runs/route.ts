@@ -142,7 +142,8 @@ export async function POST(req: NextRequest) {
     });
 
     // Call solver asynchronously
-    fetch("http://localhost:5000/internal/solve", {
+    const solverUrl = process.env.SOLVER_URL!;
+    fetch(`${solverUrl}/internal/solve`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ runId: run.id }),
