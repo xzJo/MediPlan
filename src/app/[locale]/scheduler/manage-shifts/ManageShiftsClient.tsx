@@ -12,6 +12,14 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogFooter,
+  DialogOverlay,
+} from "@/components/ui/dialog";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
@@ -962,10 +970,17 @@ function CreateTemplateDialog({
   };
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h2 className="text-lg font-semibold mb-4">{t("templates.create")}</h2>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      {/* Optional: override overlay look */}
+      <DialogOverlay className="bg-black/40 backdrop-blur-sm" />
+
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("templates.create")}</DialogTitle>
+        </DialogHeader>
+
         <div className="space-y-4">
+          {/* Code */}
           <div>
             <label className="block text-sm font-medium mb-1">
               {t("templates.code")}
@@ -980,6 +995,8 @@ function CreateTemplateDialog({
               placeholder="e.g., DAY"
             />
           </div>
+
+          {/* Start time */}
           <div>
             <label className="block text-sm font-medium mb-1">
               {t("templates.startTime")}
@@ -996,6 +1013,8 @@ function CreateTemplateDialog({
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
             />
           </div>
+
+          {/* End time */}
           <div>
             <label className="block text-sm font-medium mb-1">
               {t("templates.endTime")}
@@ -1012,6 +1031,8 @@ function CreateTemplateDialog({
               className="w-full px-3 py-2 border border-gray-300 rounded-md"
             />
           </div>
+
+          {/* Night */}
           <div className="flex items-center">
             <input
               type="checkbox"
@@ -1027,14 +1048,15 @@ function CreateTemplateDialog({
             </label>
           </div>
         </div>
-        <div className="flex justify-end gap-2 mt-6">
+
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>
             {t("templates.cancel")}
           </Button>
           <Button onClick={handleSave}>{t("templates.save")}</Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -1063,11 +1085,15 @@ function CascadeDeleteModal({
       counts.unavailabilities > 0);
 
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
-      <div className="bg-white rounded-lg p-6 w-full max-w-md">
-        <h2 className="text-lg font-semibold mb-4">
-          {t("templates.cascadeDeleteTitle") || "Delete Template"}
-        </h2>
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogOverlay className="bg-black/40 backdrop-blur-sm" />
+
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {t("templates.cascadeDeleteTitle") || "Delete Template"}
+          </DialogTitle>
+        </DialogHeader>
 
         {message && (
           <p className="text-sm text-amber-600 mb-4 p-3 bg-amber-50 rounded">
@@ -1081,21 +1107,22 @@ function CascadeDeleteModal({
               This template has the following dependent records:
             </p>
             <ul className="list-disc list-inside space-y-1">
-              {counts.demands > 0 && (
+              {counts!.demands > 0 && (
                 <li>
-                  {counts.demands} shift demand{counts.demands !== 1 ? "s" : ""}
+                  {counts!.demands} shift demand
+                  {counts!.demands !== 1 ? "s" : ""}
                 </li>
               )}
-              {counts.assignments > 0 && (
+              {counts!.assignments > 0 && (
                 <li>
-                  {counts.assignments} assignment
-                  {counts.assignments !== 1 ? "s" : ""}
+                  {counts!.assignments} assignment
+                  {counts!.assignments !== 1 ? "s" : ""}
                 </li>
               )}
-              {counts.unavailabilities > 0 && (
+              {counts!.unavailabilities > 0 && (
                 <li>
-                  {counts.unavailabilities} unavailabilit
-                  {counts.unavailabilities !== 1 ? "ies" : "y"}
+                  {counts!.unavailabilities} unavailabilit
+                  {counts!.unavailabilities !== 1 ? "ies" : "y"}
                 </li>
               )}
             </ul>
@@ -1109,7 +1136,7 @@ function CascadeDeleteModal({
               "This template has associated shift demands. Do you want to delete it and all related demands?"}
         </p>
 
-        <div className="flex justify-end gap-2">
+        <DialogFooter className="gap-2">
           <Button variant="outline" onClick={onClose}>
             {t("templates.cancel")}
           </Button>
@@ -1118,17 +1145,17 @@ function CascadeDeleteModal({
             onClick={() => {
               const cascadeAll =
                 hasCounts &&
-                (counts.assignments > 0 || counts.unavailabilities > 0);
+                (counts!.assignments > 0 || counts!.unavailabilities > 0);
               onConfirm(cascadeAll);
             }}
           >
             {hasCounts &&
-            (counts.assignments > 0 || counts.unavailabilities > 0)
+            (counts!.assignments > 0 || counts!.unavailabilities > 0)
               ? "Delete All Records"
               : t("templates.deleteWithCascade") || "Delete with Demands"}
           </Button>
-        </div>
-      </div>
-    </div>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
   );
 }
