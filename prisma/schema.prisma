@@ -173,6 +173,8 @@ model ShiftTemplate {
   startMinute  Int
   endMinute    Int
   isNight      Boolean @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   hospital   Hospital   @relation(fields: [hospitalId], references: [id])
   department Department @relation(fields: [departmentId], references: [id])
@@ -181,9 +183,8 @@ model ShiftTemplate {
   assignments      Assignment[]
   unavailabilities Unavailability[]
 
-  @@unique([departmentId, code])
-  @@index([hospitalId])
-  @@index([departmentId])
+  @@index([hospitalId, departmentId])
+  @@unique([hospitalId, departmentId, code])
   @@map("shift_templates")
 }
 
@@ -191,18 +192,18 @@ model ShiftDemand {
   id           String   @id @default(cuid())
   hospitalId   String   @db.Uuid
   departmentId String   @db.Uuid
-  date         DateTime
+  date         DateTime // store date at 00:00 UTC
   templateId   String
   required     Int
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
 
   hospital   Hospital      @relation(fields: [hospitalId], references: [id])
   department Department    @relation(fields: [departmentId], references: [id])
   template   ShiftTemplate @relation(fields: [templateId], references: [id])
 
-  @@unique([departmentId, date, templateId])
-  @@index([hospitalId])
-  @@index([departmentId, date])
-  @@index([templateId, date])
+  @@index([hospitalId, departmentId, date])
+  @@unique([hospitalId, departmentId, date, templateId])
   @@map("shift_demands")
 }
 

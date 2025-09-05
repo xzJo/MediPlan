@@ -403,5 +403,64 @@
     "manualEdits": "人工调整",
     "reSolve": "重新求解",
     "editInstructions": "点击单元格可切换锁定状态"
+  },
+  "ManageShifts": {
+    "title": "管理班次",
+    "selectDepartment": "选择科室",
+    "noDepartment": "请选择科室以继续",
+    "tabs": {
+      "templates": "班次模板",
+      "demands": "班次需求"
+    },
+    "templates": {
+      "title": "班次模板",
+      "code": "代码",
+      "startTime": "开始 (HH:mm)",
+      "endTime": "结束 (HH:mm)",
+      "isNight": "夜班?",
+      "actions": "操作",
+      "create": "创建模板",
+      "edit": "编辑",
+      "delete": "删除",
+      "save": "保存",
+      "cancel": "取消",
+      "confirmDelete": "确定要删除此模板吗？",
+      "search": "按代码搜索...",
+      "noTemplates": "未找到模板",
+      "loading": "正在加载模板...",
+      "validation": {
+        "codeRequired": "代码为必填项",
+        "codeUnique": "代码必须唯一",
+        "startRequired": "开始时间为必填项",
+        "endRequired": "结束时间为必填项",
+        "timeInvalid": "时间格式无效",
+        "endAfterStart": "结束时间必须晚于开始时间"
+      }
+    },
+    "demands": {
+      "title": "班次需求",
+      "dateRange": "日期范围",
+      "templateFilter": "按模板筛选",
+      "allTemplates": "所有模板",
+      "required": "需求",
+      "addRow": "添加行",
+      "bulkFill": "批量填充",
+      "deleteRows": "删除行",
+      "confirmDeleteRows": "确定要删除选中的行吗？",
+      "noDemands": "未找到需求",
+      "loading": "正在加载需求...",
+      "saving": "正在保存...",
+      "validation": {
+        "requiredInvalid": "需求必须为 0-99"
+      }
+    },
+    "common": {
+      "loading": "加载中...",
+      "error": "错误",
+      "success": "成功",
+      "confirm": "确认",
+      "yes": "是",
+      "no": "否"
+    }
   }
 }

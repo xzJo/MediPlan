@@ -5,7 +5,7 @@ import requests
 run_id = os.getenv('RUN_ID', 'seeded_run_id_placeholder')  # Replace 'seeded_run_id_placeholder' with actual seeded runId if known
 
 # Assuming the solver is running on localhost:8000
-url = 'http://localhost:8000/internal/solve'
+url = 'http://localhost:8001/internal/solve'
 
 try:
     response = requests.post(url, json={'runId': run_id})

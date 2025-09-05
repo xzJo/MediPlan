@@ -218,32 +218,99 @@ using (
 );
 
 -- INSERT/UPDATE/DELETE: only SCHEDULER of the same department
-create policy "scheduler insert shift_templates in own dept"
+create policy "insert shift_templates as admin/scheduler"
 on shift_templates for insert
-with check ( is_scheduler_in_dept(shift_templates."departmentId") );
+with check (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_templates."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+);
 
-create policy "scheduler update shift_templates in own dept"
+create policy "update shift_templates as admin/scheduler"
 on shift_templates for update
-using     ( is_scheduler_in_dept(shift_templates."departmentId") )
-with check( is_scheduler_in_dept(shift_templates."departmentId") );
+using (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_templates."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+)
+with check (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_templates."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+);
 
-create policy "scheduler delete shift_templates in own dept"
+create policy "delete shift_templates as admin/scheduler"
 on shift_templates for delete
-using ( is_scheduler_in_dept(shift_templates."departmentId") );
+using (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_templates."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+);
 
--- INSERT/UPDATE/DELETE: only SCHEDULER of the same department
-create policy "scheduler insert shift_demands in own dept"
+-- READ: anyone in same hospital can read shift_demands
+create policy "read shift_demands same hospital"
+on shift_demands for select
+using (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_demands."hospitalId"
+  )
+);
+
+-- INSERT/UPDATE/DELETE: only admin/scheduler in same hospital
+create policy "insert shift_demands as admin/scheduler"
 on shift_demands for insert
-with check ( is_scheduler_in_dept(shift_demands."departmentId") );
+with check (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_demands."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+);
 
-create policy "scheduler update shift_demands in own dept"
+create policy "update shift_demands as admin/scheduler"
 on shift_demands for update
-using     ( is_scheduler_in_dept(shift_demands."departmentId") )
-with check( is_scheduler_in_dept(shift_demands."departmentId") );
+using (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_demands."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+)
+with check (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_demands."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+);
 
-create policy "scheduler delete shift_demands in own dept"
+create policy "delete shift_demands as admin/scheduler"
 on shift_demands for delete
-using ( is_scheduler_in_dept(shift_demands."departmentId") );
+using (
+  exists (
+    select 1 from profiles p
+    where p.id = auth.uid()
+      and p."hospitalId" = shift_demands."hospitalId"
+      and p.role in ('admin','scheduler')
+  )
+);
 
 create policy "scheduler insert schedule_runs in own dept"
 on schedule_runs for insert
