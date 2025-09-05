@@ -941,9 +941,6 @@ function CreateTemplateDialog({
   };
 
   const handleSave = () => {
-    const startMinute = formData.startMinute; // already minutes
-    const endMinute = formData.endMinute;
-
     // Validation
     if (!formData.code.trim()) {
       toast.error(t("templates.validation.codeRequired"));
