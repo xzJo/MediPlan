@@ -7,7 +7,7 @@ export const ShiftDemandCreateSchema = z
       .string()
       .regex(/^\d{4}-\d{2}-\d{2}$/, "Date must be in YYYY-MM-DD format"),
     templateId: z.string(),
-    required: z.number().int().min(0).max(99),
+    required: z.coerce.number().int().min(0).max(99),
   })
   .refine(
     (data) => {

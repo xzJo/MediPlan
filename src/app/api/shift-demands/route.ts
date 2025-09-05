@@ -170,7 +170,12 @@ export async function GET(req: NextRequest) {
       orderBy: [{ date: "asc" }, { template: { code: "asc" } }],
     });
 
-    return NextResponse.json({ demands });
+    const normalized = demands.map((d) => ({
+      ...d,
+      date: new Date(d.date).toISOString().slice(0, 10),
+    }));
+
+    return NextResponse.json({ demands: normalized });
   } catch (error: unknown) {
     console.error(error);
     const err = error as Error;
@@ -226,18 +231,17 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check if template exists in department
+    /// Check if template exists by ID and belongs to the same hospital/department
     const template = await prisma.shiftTemplate.findUnique({
-      where: {
-        hospitalId_departmentId_code: {
-          hospitalId: userContext.hospitalId,
-          departmentId,
-          code: templateId,
-        },
-      },
+      where: { id: templateId },
+      select: { id: true, hospitalId: true, departmentId: true },
     });
 
-    if (!template) {
+    if (
+      !template ||
+      template.hospitalId !== userContext.hospitalId ||
+      template.departmentId !== departmentId
+    ) {
       return NextResponse.json(
         { error: "Template not found in department" },
         { status: 400 }
@@ -289,7 +293,15 @@ export async function POST(req: NextRequest) {
       demand
     );
 
-    return NextResponse.json({ demand }, { status: 201 });
+    return NextResponse.json(
+      {
+        demand: {
+          ...demand,
+          date: new Date(demand.date).toISOString().slice(0, 10),
+        },
+      },
+      { status: 201 }
+    );
   } catch (error: unknown) {
     console.error(error);
     const err = error as Error;

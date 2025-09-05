@@ -452,7 +452,14 @@
       "saving": "正在保存...",
       "validation": {
         "requiredInvalid": "需求必须为 0-99"
-      }
+      },
+      "applyRow": "应用",
+      "applying": "正在应用…",
+      "edit": "编辑",
+      "editRow": "整行编辑",
+      "editCells": "逐格编辑",
+      "editingCells": "正在逐格编辑…",
+      "shift": "班次"
     },
     "common": {
       "loading": "加载中...",
@@ -460,7 +467,11 @@
       "success": "成功",
       "confirm": "确认",
       "yes": "是",
-      "no": "否"
+      "no": "否",
+      "edit": "编辑",
+      "save": "保存",
+      "cancel": "取消",
+      "actions": "操作"
     }
   }
 }

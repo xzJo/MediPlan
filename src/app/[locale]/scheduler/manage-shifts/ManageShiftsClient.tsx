@@ -1,6 +1,12 @@
 "use client";
 
-import { useEffect, useState, useTransition, useCallback } from "react";
+import {
+  useEffect,
+  useState,
+  useTransition,
+  useCallback,
+  useMemo,
+} from "react";
 import { useTranslations } from "next-intl";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -20,6 +26,13 @@ import {
   DialogFooter,
   DialogOverlay,
 } from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { Pencil } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
@@ -101,7 +114,7 @@ export default function ManageShiftsClient({
     return (
       <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
         <div className="flex justify-center">
-          <Loader />
+          <Loader fullscreen />
         </div>
       </div>
     );
@@ -494,20 +507,207 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
   });
   const [endDate, setEndDate] = useState(() => {
     const future = new Date();
-    future.setDate(future.getDate() + 14);
+    future.setDate(future.getDate() + 6);
     return future.toISOString().split("T")[0];
   });
-  const [selectedTemplateId, setSelectedTemplateId] = useState<string>("");
+  const [selectedTemplateId, setSelectedTemplateId] = useState<
+    string | undefined
+  >(undefined);
   const [optimisticUpdates, setOptimisticUpdates] = useState<
     Record<string, number>
   >({});
+  const [editingTemplateId, setEditingTemplateId] = useState<string | null>(
+    null
+  );
 
+  // edit mode per row: "idle" | "row" | "cells"
+  type RowEditMode = "idle" | "row" | "cells";
+  const [rowMode, setRowMode] = useState<Record<string, RowEditMode>>({});
+  const [rowApplying, setRowApplying] = useState<Record<string, boolean>>({});
+  const [rowValue, setRowValue] = useState<Record<string, number>>({});
+
+  // drafts for cell editing per row: templateId -> { [date]: number }
+  const [rowDrafts, setRowDrafts] = useState<
+    Record<string, Record<string, number>>
+  >({});
+  const [rowSaving, setRowSaving] = useState<Record<string, boolean>>({});
+
+  // current display for a cell (honors optimisticUpdates)
+  const currentDisplayFor = (date: string, templateId: string) => {
+    const key = `${date}-${templateId}`;
+    const demand = getDemandForDateAndTemplate(date, templateId);
+    const optimisticValue = optimisticUpdates[key];
+    return optimisticValue !== undefined
+      ? optimisticValue
+      : demand?.required || 0;
+  };
+
+  // open "edit whole row" mode
+  const startRowEdit = (templateId: string) => {
+    setEditingTemplateId(templateId);
+    setRowMode((m) => ({ ...m, [templateId]: "row" }));
+    if (rowValue[templateId] === undefined) {
+      setRowValue((v) => ({ ...v, [templateId]: 0 }));
+    }
+  };
+
+  // open "edit cells" mode – seed drafts from current view
+  const startCellEdit = (templateId: string) => {
+    setEditingTemplateId(templateId);
+    const seeded: Record<string, number> = {};
+    for (const d of dates) seeded[d] = currentDisplayFor(d, templateId);
+    setRowDrafts((prev) => ({ ...prev, [templateId]: seeded }));
+    setRowMode((m) => ({ ...m, [templateId]: "cells" }));
+  };
+
+  // cancel any edit for the row
+  const cancelRowEdit = (templateId: string) => {
+    setRowMode((m) => ({ ...m, [templateId]: "idle" }));
+    setRowApplying((a) => ({ ...a, [templateId]: false }));
+    setRowSaving((s) => ({ ...s, [templateId]: false }));
+    setRowDrafts((prev) => {
+      const { [templateId]: _rm, ...rest } = prev;
+      return rest;
+    });
+    setRowValue((prev) => {
+      const { [templateId]: _rv, ...rest } = prev;
+      return rest;
+    });
+
+    setEditingTemplateId((cur) => (cur === templateId ? null : cur));
+  };
+
+  // apply one value to entire row (reuses your server calls)
+  const applyRowValue = async (templateId: string) => {
+    const value = Number.isFinite(rowValue[templateId])
+      ? rowValue[templateId]
+      : 0;
+    try {
+      setRowApplying((prev) => ({ ...prev, [templateId]: true }));
+      await Promise.all(
+        dates.map((date) => handleDemandChange(date, templateId, value))
+      );
+      toast.success(t("common.success"));
+      cancelRowEdit(templateId);
+    } catch {
+      // handleDemandChange already toasts on error
+    }
+  };
+
+  // save cell drafts for a row (only changed cells)
+  const saveCellEdits = async (templateId: string) => {
+    try {
+      setRowSaving((s) => ({ ...s, [templateId]: true }));
+      const drafts = rowDrafts[templateId] || {};
+      const changes = dates.filter(
+        (d) => drafts[d] !== currentDisplayFor(d, templateId)
+      );
+
+      await Promise.all(
+        changes.map((d) => handleDemandChange(d, templateId, drafts[d] ?? 0))
+      );
+
+      toast.success(t("common.success"));
+      cancelRowEdit(templateId);
+    } catch {
+      // handleDemandChange already toasts on error
+    } finally {
+      setRowSaving((s) => ({ ...s, [templateId]: false }));
+    }
+  };
+
+  const demandByKey = useMemo(() => {
+    const m: Record<string, ShiftDemand> = {};
+    for (const d of demands) {
+      const key = `${new Date(d.date).toISOString().slice(0, 10)}|${d.templateId}`;
+      m[key] = d;
+    }
+    return m;
+  }, [demands]);
+
+  const startEditRow = (templateId: string) => {
+    const draft: Record<string, number> = {};
+    dates.forEach((date) => {
+      const ex = demandByKey[`${date}|${templateId}`];
+      draft[date] = ex?.required ?? 0;
+    });
+    setRowDrafts((prev) => ({ ...prev, [templateId]: draft }));
+    setEditingTemplateId(templateId);
+  };
+
+  const cancelEditRow = () => {
+    if (!editingTemplateId) return;
+    setRowDrafts((prev) => {
+      const { [editingTemplateId]: _, ...rest } = prev;
+      return rest;
+    });
+    setEditingTemplateId(null);
+  };
+
+  const saveRow = async (templateId: string) => {
+    const draft = rowDrafts[templateId];
+    if (!draft) return;
+
+    try {
+      const ops: Promise<Response>[] = [];
+
+      for (const date of dates) {
+        const val = draft[date] ?? 0;
+        const existing = demandByKey[`${date}|${templateId}`];
+
+        if (existing) {
+          if (existing.required !== val) {
+            ops.push(
+              fetch(`/api/shift-demands/${existing.id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ required: val }),
+              })
+            );
+          }
+        } else if (val > 0) {
+          // create only if > 0 to avoid cluttering zeros
+          ops.push(
+            fetch(`/api/shift-demands`, {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({
+                departmentId,
+                date,
+                templateId,
+                required: val,
+              }),
+            })
+          );
+        }
+      }
+
+      const res = await Promise.all(ops);
+      const bad = res.find((r) => !r.ok);
+      if (bad) {
+        const data = await bad.json().catch(() => ({}));
+        throw new Error(data.error || "Failed to save row");
+      }
+
+      await loadData();
+      // clear editing state
+      setRowDrafts((prev) => {
+        const { [templateId]: _, ...rest } = prev;
+        return rest;
+      });
+      setEditingTemplateId(null);
+      toast.success(t("common.success"));
+    } catch (e) {
+      console.error(e);
+      toast.error(t("common.error"));
+    }
+  };
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
       const [demandsRes, templatesRes] = await Promise.all([
         fetch(
-          `/api/shift-demands?departmentId=${departmentId}&startDate=${startDate}&endDate=${endDate}`
+          `/api/shift-demands?departmentId=${departmentId}&dateFrom=${startDate}&dateTo=${endDate}`
         ),
         fetch(`/api/shift-templates?departmentId=${departmentId}`),
       ]);
@@ -518,11 +718,13 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
       const demandsData = await demandsRes.json();
       const templatesData = await templatesRes.json();
 
-      setDemands(demandsData.demands || []);
+      setDemands(
+        (demandsData.demands || []).map((d: ShiftDemand) => ({
+          ...d,
+          date: new Date(d.date).toISOString().slice(0, 10),
+        }))
+      );
       setTemplates(templatesData.templates || []);
-      if (templatesData.templates?.length > 0 && !selectedTemplateId) {
-        setSelectedTemplateId(templatesData.templates[0].id);
-      }
     } catch (error) {
       console.error(error);
       toast.error(t("common.error"));
@@ -547,8 +749,12 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     dates.push(d.toISOString().split("T")[0]);
   }
 
+  const toYMD = (input: string) => new Date(input).toISOString().slice(0, 10);
+
   const getDemandForDateAndTemplate = (date: string, templateId: string) => {
-    return demands.find((d) => d.date === date && d.templateId === templateId);
+    return demands.find(
+      (d) => toYMD(d.date) === date && d.templateId === templateId
+    );
   };
 
   const handleDemandChange = async (
@@ -587,10 +793,35 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
             required,
           }),
         });
-        if (!res.ok) throw new Error("Failed to create demand");
-
-        const newDemand = await res.json();
-        setDemands((prev) => [...prev, newDemand]);
+        if (res.status === 409) {
+          // If it already exists (due to race/normalization), try updating instead
+          const existingNow = getDemandForDateAndTemplate(date, templateId);
+          if (existingNow) {
+            const up = await fetch(`/api/shift-demands/${existingNow.id}`, {
+              method: "PUT",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ required }),
+            });
+            if (!up.ok) throw new Error("Failed to update demand after 409");
+            setDemands((prev) =>
+              prev.map((d) =>
+                d.id === existingNow.id ? { ...d, required } : d
+              )
+            );
+          } else {
+            throw new Error(
+              "Demand already exists (409) but not found locally."
+            );
+          }
+        } else if (!res.ok) {
+          const err = await res.json().catch(() => ({}));
+          throw new Error(err.error || "Failed to create demand");
+        } else {
+          const { demand } = await res.json();
+          // normalize date defensive
+          demand.date = new Date(demand.date).toISOString().slice(0, 10);
+          setDemands((prev) => [...prev, demand]);
+        }
       }
     } catch (error) {
       console.error(error);
@@ -611,11 +842,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
         });
       }, 1000);
     }
-  };
-
-  const handleBulkFill = () => {
-    // Implementation for bulk fill
-    toast.info("Bulk fill functionality coming soon");
   };
 
   return (
@@ -651,14 +877,19 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                 {t("demands.templateFilter")}
               </label>
               <Select
-                value={selectedTemplateId}
-                onValueChange={setSelectedTemplateId}
+                value={selectedTemplateId ?? undefined}
+                onValueChange={(v) =>
+                  setSelectedTemplateId(v === "__ALL__" ? undefined : v)
+                }
               >
                 <SelectTrigger>
                   <SelectValue placeholder={t("demands.allTemplates")} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="">{t("demands.allTemplates")}</SelectItem>
+                  {/* Use a non-empty sentinel instead of "" */}
+                  <SelectItem value="__ALL__">
+                    {t("demands.allTemplates")}
+                  </SelectItem>
                   {templates.map((template) => (
                     <SelectItem key={template.id} value={template.id}>
                       {template.code}
@@ -666,27 +897,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                   ))}
                 </SelectContent>
               </Select>
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                {t("demands.bulkFill")}
-              </label>
-              <div className="flex gap-2">
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleBulkFill()}
-                >
-                  +1 Week
-                </Button>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  onClick={() => handleBulkFill()}
-                >
-                  +2 Weeks
-                </Button>
-              </div>
             </div>
           </div>
         </CardContent>
@@ -711,9 +921,12 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
               >
                 <thead>
                   <tr className="border-b">
-                    <th className="text-left py-3 px-4 font-medium min-w-[120px]">
-                      {t("demands.required")}
+                    {/* First column: shift/code + edit UI */}
+                    <th className="text-left py-3 px-4 font-medium min-w-[140px]">
+                      {t("demands.shift")}
                     </th>
+
+                    {/* Date columns */}
                     {dates.map((date) => (
                       <th
                         key={date}
@@ -726,42 +939,182 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                         })}
                       </th>
                     ))}
+
+                    {/* Last column: row actions for cells mode */}
+                    <th className="text-right py-3 px-4 font-medium w-[160px]">
+                      {t("common.actions")}
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
-                  {filteredTemplates.map((template) => (
-                    <tr key={template.id} className="border-b hover:bg-gray-50">
-                      <td className="py-3 px-4 font-medium">{template.code}</td>
-                      {dates.map((date) => {
-                        const demand = getDemandForDateAndTemplate(
-                          date,
-                          template.id
-                        );
-                        const key = `${date}-${template.id}`;
-                        const optimisticValue = optimisticUpdates[key];
-                        const displayValue =
-                          optimisticValue !== undefined
-                            ? optimisticValue
-                            : demand?.required || 0;
 
-                        return (
-                          <td key={date} className="text-center py-3 px-2">
-                            <input
-                              type="number"
-                              min="0"
-                              max="99"
-                              value={displayValue}
-                              onChange={(e) => {
-                                const value = parseInt(e.target.value) || 0;
-                                handleDemandChange(date, template.id, value);
-                              }}
-                              className="w-12 text-center px-1 py-1 border border-gray-300 rounded text-sm"
-                            />
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
+                <tbody>
+                  {filteredTemplates.map((template) => {
+                    const isEditing = editingTemplateId === template.id;
+                    const row = isEditing ? rowDrafts[template.id] : undefined;
+
+                    return (
+                      <tr
+                        key={template.id}
+                        className="border-b hover:bg-gray-50"
+                      >
+                        {/* 1) First cell: code + edit menu + row-mode UI */}
+                        <td className="py-3 px-4 font-medium">
+                          <div className="flex items-center gap-2">
+                            {/* edit trigger */}
+                            <DropdownMenu>
+                              <DropdownMenuTrigger asChild>
+                                <Button
+                                  variant="ghost"
+                                  size="icon"
+                                  className="h-7 w-7"
+                                  aria-label={t("demands.edit")}
+                                >
+                                  <Pencil className="h-4 w-4" />
+                                </Button>
+                              </DropdownMenuTrigger>
+                              <DropdownMenuContent align="start">
+                                <DropdownMenuItem
+                                  onClick={() => startRowEdit(template.id)}
+                                >
+                                  {t("demands.editRow")}
+                                </DropdownMenuItem>
+                                <DropdownMenuItem
+                                  onClick={() => startCellEdit(template.id)}
+                                >
+                                  {t("demands.editCells")}
+                                </DropdownMenuItem>
+                              </DropdownMenuContent>
+                            </DropdownMenu>
+
+                            {/* template code */}
+                            <span className="min-w-[56px]">
+                              {template.code}
+                            </span>
+
+                            {/* ROW MODE: whole-row input + apply/cancel */}
+                            {rowMode[template.id] === "row" && (
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={99}
+                                  value={rowValue[template.id] ?? 0}
+                                  onChange={(e) =>
+                                    setRowValue((prev) => ({
+                                      ...prev,
+                                      [template.id]: Math.max(
+                                        0,
+                                        Math.min(
+                                          99,
+                                          parseInt(e.target.value) || 0
+                                        )
+                                      ),
+                                    }))
+                                  }
+                                  className="w-16 text-center px-2 py-1 border border-gray-300 rounded text-sm"
+                                  aria-label={`${template.code} ${t("demands.required")}`}
+                                />
+                                <Button
+                                  size="sm"
+                                  variant="secondary"
+                                  disabled={!!rowApplying[template.id]}
+                                  onClick={() => applyRowValue(template.id)}
+                                >
+                                  {t("demands.applyRow")}
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() => cancelRowEdit(template.id)}
+                                >
+                                  {t("common.cancel")}
+                                </Button>
+                              </div>
+                            )}
+
+                            {/* CELLS MODE badge */}
+                            {rowMode[template.id] === "cells" && (
+                              <span className="text-xs text-muted-foreground">
+                                {t("demands.editingCells")}
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        {/* 2) Date cells (ONLY these are inside the map) */}
+                        {dates.map((date) => {
+                          // CELLS EDIT MODE: show number inputs
+                          if (
+                            editingTemplateId === template.id &&
+                            rowMode[template.id] === "cells"
+                          ) {
+                            const v =
+                              rowDrafts[template.id]?.[date] ??
+                              currentDisplayFor(date, template.id) ??
+                              0;
+
+                            return (
+                              <td key={date} className="text-center py-3 px-2">
+                                <input
+                                  type="number"
+                                  min={0}
+                                  max={99}
+                                  value={v}
+                                  onChange={(e) => {
+                                    const n = Math.max(
+                                      0,
+                                      Math.min(
+                                        99,
+                                        parseInt(e.target.value) || 0
+                                      )
+                                    );
+                                    setRowDrafts((prev) => ({
+                                      ...prev,
+                                      [template.id]: {
+                                        ...(prev[template.id] || {}),
+                                        [date]: n,
+                                      },
+                                    }));
+                                  }}
+                                  className="w-12 text-center px-1 py-1 border border-gray-300 rounded text-sm"
+                                />
+                              </td>
+                            );
+                          }
+
+                          // VIEW (non-edit) MODE: show numbers
+                          return (
+                            <td key={date} className="text-center py-3 px-2">
+                              {currentDisplayFor(date, template.id)}
+                            </td>
+                          );
+                        })}
+
+                        {/* 3) Last cell: actions for cells mode (outside the dates loop) */}
+                        <td className="py-3 px-4">
+                          {rowMode[template.id] === "cells" && (
+                            <div className="flex gap-2 justify-end">
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={!!rowSaving[template.id]}
+                                onClick={() => saveCellEdits(template.id)}
+                              >
+                                {t("common.save")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => cancelRowEdit(template.id)}
+                              >
+                                {t("common.cancel")}
+                              </Button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

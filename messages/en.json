@@ -469,7 +469,14 @@
       "saving": "Saving...",
       "validation": {
         "requiredInvalid": "Required must be 0-99"
-      }
+      },
+      "applyRow": "Apply",
+      "applying": "Applying…",
+      "edit": "Edit",
+      "editRow": "Edit whole row",
+      "editCells": "Edit cells",
+      "editingCells": "Editing cells…",
+      "shift": "Shift"
     },
     "common": {
       "loading": "Loading...",
@@ -477,7 +484,11 @@
       "success": "Success",
       "confirm": "Confirm",
       "yes": "Yes",
-      "no": "No"
+      "no": "No",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "actions": "Actions"
     }
   }
 }

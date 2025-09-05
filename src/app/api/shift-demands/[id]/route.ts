@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { ShiftDemandUpdateSchema } from "../schema";
 import { AppRole, JobRole } from "@/generated/prisma";
+import { z } from "zod";
 
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
@@ -113,6 +114,75 @@ function logOperation(
       after,
     })
   );
+}
+
+const UpdateDemandSchema = z.object({
+  required: z.coerce.number().int().min(0).max(99),
+});
+
+export async function PUT(
+  req: NextRequest,
+  { params }: { params: { id: string } }
+) {
+  try {
+    const userContext = await getUserContext();
+    if (userContext.role !== AppRole.scheduler) {
+      return NextResponse.json(
+        { error: "Unauthorized: scheduler role required" },
+        { status: 403 }
+      );
+    }
+
+    const { id } = params;
+    const body = await req.json();
+    const parse = UpdateDemandSchema.safeParse(body);
+    if (!parse.success) {
+      return NextResponse.json(
+        { error: "Validation failed", details: parse.error.issues },
+        { status: 400 }
+      );
+    }
+
+    // Load demand + guard rails (must be in same hospital)
+    const demand = await prisma.shiftDemand.findUnique({
+      where: { id },
+      include: { template: true },
+    });
+    if (!demand)
+      return NextResponse.json({ error: "Demand not found" }, { status: 404 });
+    if (demand.hospitalId !== userContext.hospitalId)
+      return NextResponse.json({ error: "Demand not found" }, { status: 404 });
+
+    // Check department access
+    const can = await validateSchedulerAccess(userContext, demand.departmentId);
+    if (!can)
+      return NextResponse.json(
+        { error: "Not authorized for this department" },
+        { status: 403 }
+      );
+
+    const updated = await prisma.shiftDemand.update({
+      where: { id },
+      data: { required: parse.data.required },
+      include: { template: { select: { code: true } } },
+    });
+
+    return NextResponse.json({ demand: updated });
+  } catch (error: unknown) {
+    const err = error as Error;
+    if (err.message === "notAuthenticated")
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    if (err.message === "hospitalNotFound")
+      return NextResponse.json(
+        { error: "Hospital not found" },
+        { status: 404 }
+      );
+    console.error(error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
 }
 
 export async function PATCH(
@@ -275,8 +345,7 @@ export async function DELETE(
       existingDemand.departmentId,
       "shift_demand",
       id,
-      existingDemand,
-      null
+      existingDemand
     );
 
     return NextResponse.json({
