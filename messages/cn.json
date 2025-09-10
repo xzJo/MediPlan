@@ -473,5 +473,30 @@
       "cancel": "取消",
       "actions": "操作"
     }
+  },
+  "LeaveRequests": {
+    "kinds": {
+      "FULL_DAY": "全天",
+      "PARTIAL": "部分"
+    },
+    "statuses": {
+      "PENDING": "待处理",
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝",
+      "CANCELED": "已取消"
+    },
+    "fields": {
+      "kind": "类型",
+      "startDate": "开始日期",
+      "endDate": "结束日期",
+      "reason": "原因",
+      "status": "状态"
+    },
+    "actions": {
+      "submit": "提交",
+      "approve": "批准",
+      "reject": "拒绝",
+      "cancel": "取消"
+    }
   }
 }

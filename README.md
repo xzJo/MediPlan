@@ -119,3 +119,61 @@ The `/admin/schedule` page provides a comprehensive interface for hospital staff
 - `SOLVER_URL`: URL of the scheduling solver service (default: `http://localhost:8001`)
 - `SUPABASE_URL`: Supabase project URL (for solver data access)
 - `SUPABASE_SERVICE_ROLE_KEY`: Supabase service role key (for solver data access)
+
+## Leave & Time-Off Application
+
+### Overview
+
+The Leave & Time-Off feature allows hospital staff to request time off and schedulers to manage these requests. It integrates with the scheduling solver to ensure approved leave is automatically considered in shift assignments, preventing scheduling conflicts.
+
+### Workflow Lifecycle
+
+1. **Request Submission**
+
+   - Staff members submit leave requests through the `/staff/leave-time-off` page
+   - Requests can be FULL_DAY (covering entire dates) or PARTIAL (specific shift templates)
+   - All requests start with PENDING status
+   - Validation ensures no overlapping requests and dates are in the future
+
+2. **Scheduler Review**
+
+   - Schedulers access pending requests via `/scheduler/leave-approvals`
+   - Only requests from staff in managed departments are visible
+   - Real-time updates via Supabase channels notify of new submissions
+
+3. **Decision Process**
+
+   - Schedulers can APPROVE or REJECT requests
+   - Approved requests automatically create unavailability records
+   - Rejected requests remain in the system for reference
+   - Staff can edit or cancel only PENDING requests
+
+4. **Integration with Scheduling**
+   - Approved leave creates unavailability entries for each affected date
+   - The solver fetches and respects these unavailabilities during optimization
+   - Prevents assignment of unavailable staff to conflicting shifts
+
+### Data Model Overview
+
+#### LeaveRequest Entity
+
+- **Fields**: id, hospitalId, staffId, kind (FULL_DAY/PARTIAL), status (PENDING/APPROVED/REJECTED/CANCELED), startDate, endDate?, reason?, timestamps
+- **Relationships**: Links to Hospital, Staff, and Unavailabilities
+- **Constraints**: No overlapping approved/pending requests per staff member
+
+#### Unavailability Integration
+
+- Approved leave requests generate Unavailability records
+- Each date in the leave period creates a separate unavailability
+- Type set to "LEAVE" with reference to the originating request
+- Solver queries unavailabilities to exclude unavailable staff from assignments
+
+### Key Acceptance Criteria
+
+- **Date Validation**: Start dates must be today or in the future
+- **Overlap Prevention**: No concurrent approved/pending requests for the same staff
+- **Role-Based Access**: Staff manage their requests; schedulers manage departmental requests
+- **State Management**: Only PENDING requests can be edited or deleted
+- **Real-time Synchronization**: All changes broadcast via Supabase channels
+- **Solver Integration**: Approved leave automatically prevents conflicting assignments
+- **Audit Trail**: All decisions include optional reason fields for transparency

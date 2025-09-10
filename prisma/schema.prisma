@@ -29,6 +29,7 @@ model Hospital {
   shiftTemplates   ShiftTemplate[]
   shiftDemands     ShiftDemand[]
   unavailabilities Unavailability[]
+  leaveRequests    LeaveRequest[]
   scheduleRuns     ScheduleRun[]
   assignments      Assignment[]
 
@@ -111,6 +112,7 @@ model Staff {
   profile          Profile?
   assignments      Assignment[]
   unavailabilities Unavailability[]
+  leaveRequests    LeaveRequest[]
 
   @@unique([hospitalId, email])
   @@unique([hospitalId, staffId])
@@ -165,6 +167,18 @@ enum ScheduleStatus {
   error
 }
 
+enum LeaveKind {
+  FULL_DAY
+  PARTIAL
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELED
+}
+
 model ShiftTemplate {
   id           String  @id @default(cuid())
   hospitalId   String  @db.Uuid
@@ -208,21 +222,46 @@ model ShiftDemand {
 }
 
 model Unavailability {
-  id         String   @id @default(cuid())
-  hospitalId String   @db.Uuid
-  staffId    String   @db.Uuid
-  date       DateTime
-  templateId String? // null = full-day; set = partial-day
-  type       String // consider enum later
-  reason     String?
+  id             String   @id @default(cuid())
+  hospitalId     String   @db.Uuid
+  staffId        String   @db.Uuid
+  date           DateTime
+  templateId     String? // null = full-day; set = partial-day
+  type           String // consider enum later
+  reason         String?
+  leaveRequestId String?  @db.Uuid
 
-  hospital Hospital       @relation(fields: [hospitalId], references: [id])
-  staff    Staff          @relation(fields: [staffId], references: [id])
-  template ShiftTemplate? @relation(fields: [templateId], references: [id])
+  hospital     Hospital       @relation(fields: [hospitalId], references: [id])
+  staff        Staff          @relation(fields: [staffId], references: [id])
+  template     ShiftTemplate? @relation(fields: [templateId], references: [id])
+  leaveRequest LeaveRequest?  @relation(fields: [leaveRequestId], references: [id])
 
   @@index([hospitalId, staffId, date])
   @@index([templateId, date])
+  @@index([leaveRequestId])
   @@map("unavailabilities")
+}
+
+model LeaveRequest {
+  id         String      @id @default(uuid()) @db.Uuid
+  hospitalId String      @db.Uuid
+  staffId    String      @db.Uuid
+  kind       LeaveKind
+  status     LeaveStatus @default(PENDING)
+  startDate  DateTime
+  endDate    DateTime?
+  reason     String?
+  createdAt  DateTime    @default(now())
+  updatedAt  DateTime    @updatedAt
+
+  // Relations
+  hospital        Hospital        @relation(fields: [hospitalId], references: [id])
+  staff           Staff           @relation(fields: [staffId], references: [id])
+  unavailabilities Unavailability[]
+
+  @@index([hospitalId, staffId])
+  @@index([status])
+  @@map("leave_requests")
 }
 
 model ScheduleRun {

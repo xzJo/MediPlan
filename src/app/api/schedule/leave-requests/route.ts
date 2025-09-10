@@ -1,0 +1,158 @@
+import { NextRequest, NextResponse } from "next/server";
+import { prisma } from "@/server/prisma";
+import { cookies } from "next/headers";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { AppRole, JobRole } from "@/generated/prisma";
+
+type CookieValue = { value?: string } | undefined;
+type CookieStoreLike = {
+  get: (name: string) => CookieValue;
+  set?: (name: string, value: string, options?: CookieOptions) => void;
+};
+
+function isWritable(
+  store: CookieStoreLike
+): store is Required<CookieStoreLike> {
+  return typeof store.set === "function";
+}
+
+interface UserContext {
+  userId: string;
+  hospitalId: string;
+  role: AppRole;
+  staff: { id: string; role: JobRole; departmentId: string | null } | null;
+}
+
+async function getUserContext(): Promise<UserContext> {
+  const raw = await cookies();
+  const cookieStore = raw as unknown as CookieStoreLike;
+
+  const supabase = createServerClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+    {
+      cookies: {
+        get(name: string) {
+          return cookieStore.get(name)?.value;
+        },
+        set(name: string, value: string, options?: CookieOptions) {
+          if (isWritable(cookieStore)) cookieStore.set(name, value, options);
+        },
+        remove(name: string, options?: CookieOptions) {
+          if (isWritable(cookieStore))
+            cookieStore.set(name, "", { ...options, maxAge: 0 });
+        },
+      },
+    }
+  );
+
+  const {
+    data: { user },
+    error,
+  } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    throw new Error("notAuthenticated");
+  }
+
+  const profile = await prisma.profile.findUnique({
+    where: { id: user.id },
+    include: { staff: true },
+  });
+
+  if (!profile?.hospitalId) throw new Error("hospitalNotFound");
+
+  return {
+    userId: user.id,
+    hospitalId: profile.hospitalId,
+    role: profile.role,
+    staff: profile.staff,
+  };
+}
+
+export async function GET(req: NextRequest) {
+  try {
+    const userContext = await getUserContext();
+
+    // Check role: scheduler or admin
+    if (userContext.role !== "scheduler" && userContext.role !== "admin") {
+      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    }
+
+    // Get managed departments
+    let managedDepartmentIds: string[] = [];
+    if (userContext.role === "admin") {
+      // Admin manages all departments
+      const departments = await prisma.department.findMany({
+        where: { hospitalId: userContext.hospitalId },
+        select: { id: true },
+      });
+      managedDepartmentIds = departments.map((d) => d.id);
+    } else if (userContext.staff?.departmentId) {
+      // Scheduler manages their department
+      managedDepartmentIds = [userContext.staff.departmentId];
+    } else {
+      return NextResponse.json(
+        { error: "No managed departments" },
+        { status: 403 }
+      );
+    }
+
+    const { searchParams } = new URL(req.url);
+    const cursor = searchParams.get("cursor");
+    const limit = Math.min(parseInt(searchParams.get("limit") || "20"), 100);
+
+    const where: Record<string, unknown> = {
+      hospitalId: userContext.hospitalId,
+      status: "PENDING",
+      staff: {
+        departmentId: { in: managedDepartmentIds },
+      },
+    };
+
+    if (cursor) {
+      where.id = { gt: cursor };
+    }
+
+    const requests = await prisma.leaveRequest.findMany({
+      where,
+      orderBy: { id: "asc" },
+      take: limit + 1, // +1 to check if there are more
+      include: {
+        staff: {
+          select: {
+            name: true,
+            email: true,
+            department: { select: { name: true } },
+          },
+        },
+      },
+    });
+
+    const hasNextPage = requests.length > limit;
+    const data = hasNextPage ? requests.slice(0, -1) : requests;
+    const nextCursor = hasNextPage ? data[data.length - 1].id : null;
+
+    return NextResponse.json({
+      requests: data,
+      nextCursor,
+      hasNextPage,
+    });
+  } catch (error: unknown) {
+    console.error(error);
+    const err = error as Error;
+    if (err.message === "notAuthenticated") {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+    if (err.message === "hospitalNotFound") {
+      return NextResponse.json(
+        { error: "Hospital not found" },
+        { status: 404 }
+      );
+    }
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+}

@@ -490,5 +490,30 @@
       "cancel": "Cancel",
       "actions": "Actions"
     }
+  },
+  "LeaveRequests": {
+    "kinds": {
+      "FULL_DAY": "Full Day",
+      "PARTIAL": "Partial"
+    },
+    "statuses": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "CANCELED": "Canceled"
+    },
+    "fields": {
+      "kind": "Type",
+      "startDate": "Start Date",
+      "endDate": "End Date",
+      "reason": "Reason",
+      "status": "Status"
+    },
+    "actions": {
+      "submit": "Submit",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Cancel"
+    }
   }
 }
