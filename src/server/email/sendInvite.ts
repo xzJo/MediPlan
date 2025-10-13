@@ -25,7 +25,7 @@ export async function sendInviteEmail({
   const baseUrl =
     process.env.APP_URL ||
     process.env.NEXT_PUBLIC_APP_URL ||
-    "http://localhost:8080";
+    "http://localhost:3000";
 
   const inviteUrl = `${baseUrl}/${locale}/accept-invite?token=${encodeURIComponent(
     token
