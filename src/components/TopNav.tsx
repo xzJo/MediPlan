@@ -148,7 +148,7 @@ export function TopNav() {
                 </DropdownMenuItem>
               )}
               <DropdownMenuItem asChild>
-                <Link href="/settings">{t("settings")}</Link>
+                <Link href={`/settings`}>{t("settings")}</Link>
               </DropdownMenuItem>
               <DropdownMenuItem onClick={handleLogout}>
                 {t("logOut")}

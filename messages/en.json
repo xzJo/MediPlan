@@ -515,5 +515,43 @@
       "reject": "Reject",
       "cancel": "Cancel"
     }
+  },
+
+  "Settings": {
+    "title": "Settings",
+    "account": "Account Information",
+    "email": "Email",
+    "role": "Role",
+    "resetPassword": {
+      "button": "Reset Password",
+      "requesting": "Requesting...",
+      "success": "Password reset email sent. Check your inbox.",
+      "error": "Failed to send password reset email. Please try again."
+    }
+  },
+
+  "ResetPassword": {
+    "title": "Reset Password",
+    "newPassword": {
+      "label": "New Password"
+    },
+    "confirmPassword": {
+      "label": "Confirm Password"
+    },
+    "submit": "Update Password",
+    "updating": "Updating...",
+    "success": "Password updated successfully. You have been signed out.",
+    "invalidSession": "Invalid or expired link."
+  },
+
+  "nav": {
+    "settings": "Settings"
+  },
+
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "errorRequired": "This field is required",
+    "errorMinLength": "Must be at least {min} characters"
   }
 }
