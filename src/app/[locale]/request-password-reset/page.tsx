@@ -10,12 +10,11 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
 import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
-import { supabase } from "@/lib/supabaseClient";
 import { toast } from "sonner";
 import { resetPasswordForEmail } from "./actions";
 
-export default function ForgotPasswordPage() {
-  const t = useTranslations("ForgotPassword");
+export default function RequestResetPasswordPage() {
+  const t = useTranslations("RequestResetPassword");
   const locale = useLocale();
 
   const [email, setEmail] = useState("");

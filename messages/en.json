@@ -92,8 +92,8 @@
     }
   },
 
-  "ForgotPassword": {
-    "title": "Forgot password",
+  "RequestResetPassword": {
+    "title": "Request password reset",
     "subtitle": "Enter your email address and we'll send you a link to reset your password.",
     "workEmail": "Work email",
     "sendButton": "Send reset link",
@@ -536,12 +536,7 @@
     "account": "Account Information",
     "email": "Email",
     "role": "Role",
-    "resetPassword": {
-      "button": "Reset Password",
-      "requesting": "Requesting...",
-      "success": "Password reset email sent. Check your inbox.",
-      "error": "Failed to send password reset email. Please try again."
-    }
+    "resetPassword": "Reset Password"
   },
 
   "ResetPassword": {
