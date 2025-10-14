@@ -533,21 +533,18 @@
 
   "Settings": {
     "title": "Settings",
-    "account": "Account Information",
-    "email": "Email",
-    "role": "Role",
-    "resetPassword": "Reset Password"
+    "resetPassword": "Reset password"
   },
 
   "ResetPassword": {
-    "title": "Reset Password",
+    "title": "Reset password",
     "newPassword": {
-      "label": "New Password"
+      "label": "New password"
     },
     "confirmPassword": {
-      "label": "Confirm Password"
+      "label": "Confirm password"
     },
-    "submit": "Update Password",
+    "submit": "Update password",
     "updating": "Updating...",
     "success": "Password updated successfully. You have been signed out.",
     "invalidSession": "Invalid or expired link."
