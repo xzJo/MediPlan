@@ -21,6 +21,7 @@ export async function middleware(request: NextRequest) {
     "/register-admin",
     "/accept-invite",
     "/reset-password",
+    "/forgot-password",
   ];
 
   const isLocaleRoot = routing.locales.some(

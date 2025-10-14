@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
@@ -12,15 +12,17 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
+import Link from "next/link";
 
 export default function LoginPage() {
   const t = useTranslations("Login");
+  const locale = useLocale();
+  const router = useRouter();
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [showPwd, setShowPwd] = useState(false);
-  const router = useRouter();
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -162,8 +164,18 @@ export default function LoginPage() {
                     )}
                   </button>
                 </div>
+                {/* Forgot password link */}
+                <p className="text-sm text-muted-foreground">
+                  <Link
+                    href={`/${locale}/forgot-password`}
+                    className="text-primary hover:underline"
+                  >
+                    {t("forgotPassword")}
+                  </Link>
+                </p>
               </div>
 
+              {/* Login button */}
               <Button
                 type="submit"
                 disabled={loading}
