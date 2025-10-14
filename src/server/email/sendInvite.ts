@@ -38,29 +38,58 @@ export async function sendInviteEmail({
 
   const subject =
     locale === "cn"
-      ? `邀请加入 ${hospitalName}`
-      : `You're invited to ${hospitalName}`;
+      ? `邀请您加入 ${hospitalName} 的 MediPlan 团队`
+      : `You're invited to join ${hospitalName} on MediPlan`;
 
   const html = `
-    <div style="font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.5">
-      <h2 style="margin:0 0 12px">${subject}</h2>
-      <p style="margin:0 0 16px">
-        ${locale === "cn" ? "点击下方按钮设置密码以激活您的账号。" : "Click the button below to set your password and activate your account."}
-      </p>
-      <p style="margin:24px 0">
-        <a href="${inviteUrl}" style="display:inline-block;padding:10px 16px;border-radius:8px;background:#111;color:#fff;text-decoration:none">
-          ${locale === "cn" ? "设置密码" : "Set password"}
-        </a>
-      </p>
-      <p style="margin:16px 0;color:#555">
-        ${locale === "cn" ? "链接 7 天后失效。若您未请求该邀请，请忽略本邮件。" : "This link expires in 7 days. If you didn’t request this, you can ignore this email."}
-      </p>
-      <p style="margin:16px 0;color:#555">
-        ${locale === "cn" ? "若按钮无法点击，请复制粘贴此链接：" : "If the button doesn’t work, copy and paste this link:"}<br/>
-        <a href="${inviteUrl}">${inviteUrl}</a>
-      </p>
-    </div>
-  `;
+  <div style="font-family:system-ui,Segoe UI,Roboto,Helvetica,Arial,sans-serif;line-height:1.6;color:#111;">
+    ${
+      locale === "cn"
+        ? `
+        <h2 style="margin:0 0 12px">邀请您加入美迪班 🎉</h2>
+        <p style="margin:0 0 16px">
+          您已被邀请加入 <strong>${hospitalName}</strong> 的 <strong>美迪班</strong> 团队——一个为现代医疗团队打造的智能排班平台。
+        </p>
+        <p style="margin:0 0 16px">
+          请点击下方按钮设置密码以激活您的账户：
+        </p>
+        <p style="margin:24px 0;">
+          <a href="${inviteUrl}" style="display:inline-block;padding:10px 20px;border-radius:6px;background:#000000;color:#ffffff;text-decoration:none;font-weight:500;">
+            设置密码
+          </a>
+        </p>
+        <p style="margin:16px 0;color:#555;">
+          此链接将在 7 天后失效。若您未预期收到此邀请，请忽略本邮件。
+        </p>
+        <p style="margin:16px 0;color:#555;">
+          若按钮无法点击，请复制并粘贴以下链接到浏览器：<br/>
+          <a href="${inviteUrl}" style="color:#000000;">${inviteUrl}</a>
+        </p>
+      `
+        : `
+        <h2 style="margin:0 0 12px">You're Invited to Join MediPlan 🎉</h2>
+        <p style="margin:0 0 16px;">
+          You’ve been invited to join <strong>${hospitalName}</strong> on <strong>MediPlan</strong> — the smart scheduling platform for modern healthcare teams.
+        </p>
+        <p style="margin:0 0 16px;">
+          Click the button below to set your password and activate your account:
+        </p>
+        <p style="margin:24px 0;">
+          <a href="${inviteUrl}" style="display:inline-block;padding:10px 20px;border-radius:6px;background:#000000;color:#ffffff;text-decoration:none;font-weight:500;">
+            Set Password
+          </a>
+        </p>
+        <p style="margin:16px 0;color:#555;">
+          This link will expire in 7 days. If you were not expecting this invitation, please ignore this email.
+        </p>
+        <p style="margin:16px 0;color:#555;">
+          If the button doesn’t work, copy and paste this link into your browser:<br/>
+          <a href="${inviteUrl}" style="color:#000000;">${inviteUrl}</a>
+        </p>
+      `
+    }
+  </div>
+`;
 
   try {
     const { data, error } = await resend.emails.send({
