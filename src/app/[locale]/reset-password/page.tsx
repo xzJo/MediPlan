@@ -23,8 +23,6 @@ import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import { toast } from "sonner";
-
-// 🔽 new imports for i18n error handling
 import type { AppError } from "@/types/error";
 import { fromSupabase } from "@/lib/error-map";
 import ErrorText from "@/components/ErrorText";
@@ -40,12 +38,11 @@ export default function ResetPasswordPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState<AppError | null>(null); // 🔽 structured error
+  const [error, setError] = useState<AppError | null>(null);
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
 
-  // 🔽 locale-aware Zod schema (recomputed if locale changes)
   const formSchema = useMemo(() => {
     return z
       .object({
@@ -180,7 +177,7 @@ export default function ResetPasswordPage() {
               <Alert variant="destructive" className="mb-6">
                 <AlertCircle className="h-4 w-4" />
                 <AlertDescription>
-                  <ErrorText err={error} /> {/* 🔽 translated */}
+                  <ErrorText err={error} />
                 </AlertDescription>
               </Alert>
             )}
@@ -217,7 +214,7 @@ export default function ResetPasswordPage() {
                           </button>
                         </div>
                       </FormControl>
-                      <FormMessage /> {/* 🔽 shows Zod (already translated) */}
+                      <FormMessage />
                     </FormItem>
                   )}
                 />

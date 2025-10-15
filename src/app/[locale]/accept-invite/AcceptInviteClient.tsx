@@ -102,11 +102,11 @@ export default function AcceptInviteClient({ token }: Props) {
     const p2 = confirmPassword.trim();
 
     if (p1.length < 8) {
-      toast.error(t("toasts.passwordTooShort"));
+      setErrorMsg(t("toasts.passwordTooShort"));
       return;
     }
     if (p1 !== p2) {
-      toast.error(t("toasts.passwordsMismatch"));
+      setErrorMsg(t("toasts.passwordsMismatch"));
       return;
     }
 
@@ -204,30 +204,10 @@ export default function AcceptInviteClient({ token }: Props) {
                   <AlertCircle className="h-4 w-4" />
                   <AlertDescription>{errorMsg}</AlertDescription>
                 </Alert>
-                <Button
-                  onClick={() => router.replace(`/${locale}/login`)}
-                  className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  {t("buttons.goToLogin")}
-                </Button>
               </>
             )}
 
-            {!loading && !errorMsg && invite && invite.status !== "PENDING" && (
-              <>
-                <p className="mb-6 text-sm text-muted-foreground">
-                  {statusMsg[invite.status]}
-                </p>
-                <Button
-                  onClick={() => router.replace(`/${locale}/login`)}
-                  className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
-                >
-                  {t("buttons.goToLogin")}
-                </Button>
-              </>
-            )}
-
-            {!loading && !errorMsg && invite && invite.status === "PENDING" && (
+            {!loading && invite && invite.status === "PENDING" && (
               <form className="space-y-6" onSubmit={onSubmit}>
                 <div className="space-y-2">
                   <Label
