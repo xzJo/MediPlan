@@ -69,6 +69,9 @@ export async function POST(req: Request) {
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
     email,
     password,
+    options: {
+      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/login`,
+    },
   });
 
   if (signUpError || !signUpData?.user) {
