@@ -8,12 +8,14 @@
       "title": "Register as Admin",
       "description": "Create an admin account and set up MediPlan for your hospital.",
       "cta": "Register your hospital",
+      "loadingCta": "Redirecting...",
       "ctaAria": "Register your hospital as admin"
     },
     "loginCard": {
       "title": "Log in",
       "description": "Already using MediPlan? Access your account to continue.",
       "cta": "Log in to your account",
+      "loadingCta": "Redirecting...",
       "ctaAria": "Log in to your account"
     }
   },

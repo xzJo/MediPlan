@@ -9,12 +9,14 @@
       "title": "注册为管理员",
       "description": "创建管理员账号，为您的医院开通并配置美迪班。",
       "cta": "为医院注册",
+      "loadingCta": "正在跳转中…",
       "ctaAria": "以管理员身份为医院注册"
     },
     "loginCard": {
       "title": "登录",
       "description": "已经在使用美迪班？登录以继续使用。",
       "cta": "登录您的账户",
+      "loadingCta": "正在跳转中…",
       "ctaAria": "登录您的账户"
     }
   },
