@@ -14,6 +14,9 @@ import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
+import type { AppError } from "@/types/error";
+import { fromSupabase, fromApi } from "@/lib/error-map";
+import ErrorText from "@/components/ErrorText";
 
 export default function LoginPage() {
   const t = useTranslations("Login");
@@ -22,7 +25,7 @@ export default function LoginPage() {
 
   const [form, setForm] = useState({ email: "", password: "" });
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<AppError | null>(null);
   const [showPwd, setShowPwd] = useState(false);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -32,16 +35,16 @@ export default function LoginPage() {
   const handleLogin = async (e?: React.FormEvent) => {
     e?.preventDefault();
     setLoading(true);
-    setError("");
+    setError(null);
 
-    const { data, error } = await supabase.auth.signInWithPassword({
+    const { data, error: sbError } = await supabase.auth.signInWithPassword({
       email: form.email,
       password: form.password,
     });
 
-    if (error || !data.user) {
+    if (sbError || !data.user) {
       setLoading(false);
-      setError(error?.message || "Login failed");
+      setError(fromSupabase(sbError));
       return;
     }
 
@@ -52,27 +55,30 @@ export default function LoginPage() {
       body: JSON.stringify({ userId: data.user.id }),
     });
 
-    const result = await res.json();
+    const json = await res.json();
     setLoading(false);
 
-    if (res.ok) {
-      // Redirect based on role
-      switch (result.role) {
-        case "admin":
-          router.push("/admin");
-          break;
-        case "scheduler":
-          router.push("/scheduler");
-          break;
-        case "staff":
-          router.push("/staff");
-          break;
-        default:
-          setError("Unknown role");
-      }
-    } else {
-      setError(result.error || "Failed to get role");
+    if (!res.ok) {
+      setError(fromApi(json));
+      return;
     }
+
+    // 3) Route by role (fallback to an i18n error if unknown)
+    switch (json.role) {
+      case "admin":
+        router.push("/admin");
+        break;
+      case "scheduler":
+        router.push("/scheduler");
+        break;
+      case "staff":
+        router.push("/staff");
+        break;
+      default:
+        setError({ code: "auth.unknown_role" });
+    }
+
+    console.log("err.code:", error?.code);
   };
 
   return (
@@ -110,7 +116,9 @@ export default function LoginPage() {
             {error && (
               <Alert variant="destructive" className="mb-6">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>
+                  <ErrorText err={error} />
+                </AlertDescription>
               </Alert>
             )}
 

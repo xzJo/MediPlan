@@ -195,7 +195,12 @@
     "invalid_request": "必填信息缺失。",
     "sign_up_failed": "无法创建您的账户。",
     "db_error": "保存数据时出现错误。",
-    "common.network": "网络错误，请稍后再试。"
+    "common": { "network": "网络错误，请稍后再试。" },
+    "auth": {
+      "invalid_credentials": "邮箱或密码不正确。",
+      "rate_limited": "尝试过多，请在 {seconds} 秒后重试。",
+      "unknown_role": "未知的角色。"
+    }
   },
   "AddStaffManually": {
     "title": "手动添加员工",

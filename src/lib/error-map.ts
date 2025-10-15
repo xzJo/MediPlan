@@ -14,3 +14,16 @@ export function fromApi(
     ? { code, values: { detail: payload.detail } }
     : { code };
 }
+
+export function fromSupabase(e?: { code?: string } | null): AppError {
+  switch (e?.code) {
+    case "invalid_credentials":
+    case "email_not_confirmed":
+      return { code: "auth.invalid_credentials" };
+    case "over_email_send_rate_limit": // sample of another common one
+    case "too_many_requests":
+      return { code: "auth.rate_limited", values: { seconds: 60 } };
+    default:
+      return { code: "common.network" };
+  }
+}

@@ -209,7 +209,12 @@
     "invalid_request": "Required fields are missing.",
     "sign_up_failed": "We couldn’t create your account.",
     "db_error": "Something went wrong while saving your data.",
-    "common.network": "Network error. Please try again."
+    "common": { "network": "Network error. Please try again." },
+    "auth": {
+      "invalid_credentials": "Invalid email or password.",
+      "rate_limited": "Too many attempts. Try again in {seconds} seconds.",
+      "unknown_role": "Unknown role."
+    }
   },
 
   "AddStaffManually": {
