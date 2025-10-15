@@ -20,6 +20,7 @@ export async function middleware(request: NextRequest) {
     "/login",
     "/register-admin",
     "/accept-invite",
+    "/request-password-reset",
     "/reset-password",
     "/forgot-password",
   ];

@@ -169,7 +169,7 @@ export default function LoginPage() {
                 {/* Forgot password link */}
                 <p className="text-sm text-muted-foreground">
                   <Link
-                    href={`/${locale}/forgot-password`}
+                    href={`/${locale}/request-password-reset`}
                     className="text-primary hover:underline"
                   >
                     {t("forgotPassword")}
