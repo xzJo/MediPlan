@@ -1,7 +1,7 @@
 // app/(auth)/[locale]/reset-password/page.tsx
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useForm } from "react-hook-form";
@@ -10,7 +10,6 @@ import * as z from "zod";
 import { supabase } from "@/lib/supabaseClient";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Form,
@@ -25,33 +24,43 @@ import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import { toast } from "sonner";
 
-const formSchema = z
-  .object({
-    password: z.string().min(8, "Password must be at least 8 characters"),
-    confirmPassword: z.string(),
-  })
-  .refine((data) => data.password === data.confirmPassword, {
-    message: "Passwords don't match",
-    path: ["confirmPassword"],
-  });
+// 🔽 new imports for i18n error handling
+import type { AppError } from "@/types/error";
+import { fromSupabase } from "@/lib/error-map";
+import ErrorText from "@/components/ErrorText";
 
-type FormData = z.infer<typeof formSchema>;
+type FormData = {
+  password: string;
+  confirmPassword: string;
+};
 
 export default function ResetPasswordPage() {
   const t = useTranslations("ResetPassword");
+  const tVal = useTranslations("Validation");
   const router = useRouter();
+
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<AppError | null>(null); // 🔽 structured error
   const [showPassword, setShowPassword] = useState(false);
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [sessionReady, setSessionReady] = useState(false);
 
+  // 🔽 locale-aware Zod schema (recomputed if locale changes)
+  const formSchema = useMemo(() => {
+    return z
+      .object({
+        password: z.string().min(8, tVal("password.min", { min: 8 })),
+        confirmPassword: z.string(),
+      })
+      .refine((data) => data.password === data.confirmPassword, {
+        message: tVal("password.mismatch"),
+        path: ["confirmPassword"],
+      });
+  }, [tVal]);
+
   const form = useForm<FormData>({
     resolver: zodResolver(formSchema),
-    defaultValues: {
-      password: "",
-      confirmPassword: "",
-    },
+    defaultValues: { password: "", confirmPassword: "" },
   });
 
   useEffect(() => {
@@ -62,9 +71,10 @@ export default function ResetPasswordPage() {
       const url = new URL(window.location.href);
       const code = url.searchParams.get("code");
       if (code) {
-        const { error } = await supabase.auth.exchangeCodeForSession(code);
-        if (error) {
-          setError("Invalid or expired link.");
+        const { error: exErr } =
+          await supabase.auth.exchangeCodeForSession(code);
+        if (exErr) {
+          setError({ code: "reset.invalid_link" }); // 🔽 translated
           return;
         }
       }
@@ -78,16 +88,16 @@ export default function ResetPasswordPage() {
         const refresh_token = hp.get("refresh_token");
 
         if (errCode) {
-          setError("Invalid or expired link.");
+          setError({ code: "reset.invalid_link" });
           return;
         }
         if (access_token && refresh_token) {
-          const { error } = await supabase.auth.setSession({
+          const { error: sessErr } = await supabase.auth.setSession({
             access_token,
             refresh_token,
           });
-          if (error) {
-            setError("Invalid or expired link.");
+          if (sessErr) {
+            setError({ code: "reset.invalid_link" });
             return;
           }
         }
@@ -103,32 +113,38 @@ export default function ResetPasswordPage() {
       setTimeout(async () => {
         const { data: s } = await supabase.auth.getSession();
         if (s?.session) setSessionReady(true);
-        else if (!error) setError("Invalid or expired link.");
+        else if (!error) setError({ code: "reset.invalid_link" });
       }, 150);
     })();
 
     return () => unsub?.unsubscribe();
-  }, []);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);
-    setError("");
+    setError(null);
 
     try {
-      const { error } = await supabase.auth.updateUser({
+      const { error: upErr } = await supabase.auth.updateUser({
         password: data.password,
       });
 
-      if (error) {
-        setError(error.message);
+      if (upErr) {
+        // Map known Supabase codes; otherwise show a generic update_failed
+        // fromSupabase covers things like "weak_password" / "too_many_requests" if applicable
+        const mapped = fromSupabase(upErr);
+        setError(
+          mapped?.code === "common.network"
+            ? { code: "reset.update_failed" }
+            : mapped
+        );
       } else {
         toast.success(t("success"));
-        // Sign out the user after successful password update
         await supabase.auth.signOut();
         router.push("/login");
       }
-    } catch (err) {
-      setError("An unexpected error occurred");
+    } catch (_e) {
+      setError({ code: "common.network" });
     } finally {
       setLoading(false);
     }
@@ -136,7 +152,6 @@ export default function ResetPasswordPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      {/* Responsive layout similar to login page */}
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
         <div className="relative h-56 sm:h-72 md:h-auto md:min-h-screen">
           <Image
@@ -154,6 +169,7 @@ export default function ResetPasswordPage() {
             <div className="flex justify-end mb-4">
               <LocaleToggle />
             </div>
+
             <header className="mb-6 sm:mb-8">
               <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
                 {t("title")}
@@ -163,7 +179,9 @@ export default function ResetPasswordPage() {
             {error && (
               <Alert variant="destructive" className="mb-6">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>
+                  <ErrorText err={error} /> {/* 🔽 translated */}
+                </AlertDescription>
               </Alert>
             )}
 
@@ -199,7 +217,7 @@ export default function ResetPasswordPage() {
                           </button>
                         </div>
                       </FormControl>
-                      <FormMessage />
+                      <FormMessage /> {/* 🔽 shows Zod (already translated) */}
                     </FormItem>
                   )}
                 />

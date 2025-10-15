@@ -200,8 +200,20 @@
       "invalid_credentials": "邮箱或密码不正确。",
       "rate_limited": "尝试过多，请在 {seconds} 秒后重试。",
       "unknown_role": "未知的角色。"
+    },
+    "reset": {
+      "invalid_link": "链接无效或已过期。",
+      "reset.update_failed": "无法更新密码，请重试。"
     }
   },
+
+  "Validation": {
+    "password": {
+      "min": "密码至少 {min} 个字符。",
+      "mismatch": "两次密码输入不一致。"
+    }
+  },
+
   "AddStaffManually": {
     "title": "手动添加员工",
     "actions": {

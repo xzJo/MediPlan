@@ -214,6 +214,17 @@
       "invalid_credentials": "Invalid email or password.",
       "rate_limited": "Too many attempts. Try again in {seconds} seconds.",
       "unknown_role": "Unknown role."
+    },
+    "reset": {
+      "invalid_link": "Invalid or expired link.",
+      "reset.update_failed": "Could not update your password. Please try again."
+    }
+  },
+
+  "Validation": {
+    "password": {
+      "min": "Password must be at least {min} characters.",
+      "mismatch": "Passwords don't match."
     }
   },
 
