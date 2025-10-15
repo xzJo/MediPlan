@@ -11,6 +11,7 @@ import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
 import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import BackButton from "@/components/BackButton";
+import { toast } from "sonner";
 
 export default function RegisterAdminPage() {
   const t = useTranslations("RegisterAdmin");
@@ -48,7 +49,7 @@ export default function RegisterAdminPage() {
     if (!res.ok) {
       setError(data.error);
     } else {
-      alert(t("adminRegistered"));
+      toast.success(t("adminRegistered"));
     }
   };
 
