@@ -1,7 +1,7 @@
 // app/[locale]/register-admin/page.tsx
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useTranslations } from "next-intl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -30,15 +30,42 @@ export default function RegisterAdminPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
+  // NEW: track submit to show validation state
+  const [submitted, setSubmitted] = useState(false);
+  const pwdInputRef = useRef<HTMLInputElement>(null);
+
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
   };
 
+  const pwdRules = useMemo(() => {
+    const pwd = form.password;
+    return {
+      length: pwd.length >= 8,
+      lower: /[a-z]/.test(pwd),
+      upper: /[A-Z]/.test(pwd),
+      number: /[0-9]/.test(pwd),
+    };
+  }, [form.password]);
+
+  const allPwdOk =
+    pwdRules.length && pwdRules.lower && pwdRules.upper && pwdRules.number;
+
+  const showPwdInvalid = submitted && !allPwdOk;
+
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
+    setSubmitted(true);
+    setError(null);
+
+    // Client-side password validation gate
+    if (!allPwdOk) {
+      // visually indicate + focus
+      pwdInputRef.current?.focus();
+      return;
+    }
 
     setLoading(true);
-    setError(null);
 
     const res = await fetch("/api/register-admin", {
       method: "POST",
@@ -55,16 +82,6 @@ export default function RegisterAdminPage() {
       toast.success(t("adminRegistered"));
     }
   };
-
-  const pwdRules = useMemo(() => {
-    const pwd = form.password;
-    return {
-      length: pwd.length >= 8,
-      lower: /[a-z]/.test(pwd),
-      upper: /[A-Z]/.test(pwd),
-      number: /[0-9]/.test(pwd),
-    };
-  }, [form.password]);
 
   return (
     <main className="min-h-screen bg-background">
@@ -89,6 +106,7 @@ export default function RegisterAdminPage() {
               <BackButton />
               <LocaleToggle />
             </div>
+
             <header className="mb-6 sm:mb-8">
               <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
                 {t("title")}
@@ -136,6 +154,7 @@ export default function RegisterAdminPage() {
                 </Label>
                 <div className="relative">
                   <Input
+                    ref={pwdInputRef}
                     id="password"
                     type={showPwd ? "text" : "password"}
                     name="password"
@@ -143,7 +162,16 @@ export default function RegisterAdminPage() {
                     value={form.password}
                     onChange={handleChange}
                     autoComplete="new-password"
-                    className="h-10 rounded-md border border-input bg-background pr-10 placeholder:text-muted-foreground"
+                    aria-invalid={showPwdInvalid || undefined}
+                    aria-describedby={
+                      showPwdInvalid ? "password-error" : undefined
+                    }
+                    className={
+                      "h-10 rounded-md border bg-background pr-10 placeholder:text-muted-foreground " +
+                      (showPwdInvalid
+                        ? "border-destructive focus-visible:ring-destructive"
+                        : "border-input")
+                    }
                     required
                   />
                   <button
@@ -160,23 +188,38 @@ export default function RegisterAdminPage() {
                   </button>
                 </div>
 
-                {/* Requirements */}
+                {/* Inline password error (only after submit) */}
+                {showPwdInvalid && (
+                  <p
+                    id="password-error"
+                    className="mt-1 text-sm text-destructive"
+                  >
+                    {t("passwordInvalid")}{" "}
+                    {/* e.g., "Please meet all password requirements." */}
+                  </p>
+                )}
+
+                {/* Requirements: unmet ones turn red after submit */}
                 <ul className="mt-2 grid gap-2">
                   <Requirement
                     met={pwdRules.length}
                     text={t("passwordReqChar")}
+                    highlightUnmet={submitted}
                   />
                   <Requirement
                     met={pwdRules.lower}
                     text={t("passwordReqUppercase")}
+                    highlightUnmet={submitted}
                   />
                   <Requirement
                     met={pwdRules.upper}
                     text={t("passwordReqLowercase")}
+                    highlightUnmet={submitted}
                   />
                   <Requirement
                     met={pwdRules.number}
                     text={t("passwordReqNum")}
+                    highlightUnmet={submitted}
                   />
                 </ul>
               </div>
@@ -235,14 +278,38 @@ export default function RegisterAdminPage() {
   );
 }
 
-function Requirement({ met, text }: { met: boolean; text: string }) {
+function Requirement({
+  met,
+  text,
+  highlightUnmet,
+}: {
+  met: boolean;
+  text: string;
+  highlightUnmet?: boolean;
+}) {
+  const unmet = highlightUnmet && !met;
   return (
     <li className="flex items-start gap-2 text-sm">
       <CheckCircle2
-        className={`mt-0.5 size-4 ${met ? "text-primary" : "text-muted-foreground"}`}
+        className={
+          "mt-0.5 size-4 " +
+          (met
+            ? "text-primary"
+            : unmet
+              ? "text-destructive"
+              : "text-muted-foreground")
+        }
         aria-hidden="true"
       />
-      <span className={met ? "text-foreground" : "text-muted-foreground"}>
+      <span
+        className={
+          met
+            ? "text-foreground"
+            : unmet
+              ? "text-destructive"
+              : "text-muted-foreground"
+        }
+      >
         {text}
       </span>
     </li>

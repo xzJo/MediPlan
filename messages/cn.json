@@ -34,7 +34,8 @@
     "hospitalAddressPlaceholder": "街道，城市，州/省",
     "registerButton": "注册管理员",
     "registeringButton": "正在注册...",
-    "adminRegistered": "管理员已注册！请验证您的邮箱。"
+    "adminRegistered": "管理员已注册！请验证您的邮箱。",
+    "passwordInvalid": "请先满足所有密码要求。"
   },
   "Login": {
     "title": "欢迎回来",

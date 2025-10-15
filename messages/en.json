@@ -34,7 +34,8 @@
     "hospitalAddressPlaceholder": "Street, City, State",
     "registerButton": "Register Admin",
     "registeringButton": "Registering...",
-    "adminRegistered": "Admin registered! Please verify your email."
+    "adminRegistered": "Admin registered! Please verify your email.",
+    "passwordInvalid": "Please meet all password requirements."
   },
 
   "Login": {
