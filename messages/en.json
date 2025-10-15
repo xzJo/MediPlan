@@ -203,7 +203,12 @@
     "missingRequired": "Something important was missing. Please check and try again.",
     "noPermission": "You don’t have permission to do that.",
     "network": "Network error. Please check your connection.",
-    "unknown": "Something went wrong. Please try again."
+    "unknown": "Something went wrong. Please try again.",
+
+    "invalid_request": "Required fields are missing.",
+    "sign_up_failed": "We couldn’t create your account.",
+    "db_error": "Something went wrong while saving your data.",
+    "common.network": "Network error. Please try again."
   },
 
   "AddStaffManually": {

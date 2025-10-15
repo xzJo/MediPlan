@@ -12,6 +12,9 @@ import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import BackButton from "@/components/BackButton";
 import { toast } from "sonner";
+import type { AppError } from "@/types/error";
+import { fromApi } from "@/lib/error-map";
+import ErrorText from "@/components/ErrorText";
 
 export default function RegisterAdminPage() {
   const t = useTranslations("RegisterAdmin");
@@ -25,7 +28,7 @@ export default function RegisterAdminPage() {
 
   const [showPwd, setShowPwd] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState<AppError | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setForm({ ...form, [e.target.name]: e.target.value });
@@ -35,7 +38,7 @@ export default function RegisterAdminPage() {
     e.preventDefault();
 
     setLoading(true);
-    setError("");
+    setError(null);
 
     const res = await fetch("/api/register-admin", {
       method: "POST",
@@ -47,7 +50,7 @@ export default function RegisterAdminPage() {
     setLoading(false);
 
     if (!res.ok) {
-      setError(data.error);
+      setError(fromApi(data));
     } else {
       toast.success(t("adminRegistered"));
     }
@@ -98,7 +101,9 @@ export default function RegisterAdminPage() {
             {error && (
               <Alert variant="destructive" className="mb-6">
                 <AlertCircle className="h-4 w-4" />
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>
+                  <ErrorText err={error} />
+                </AlertDescription>
               </Alert>
             )}
 

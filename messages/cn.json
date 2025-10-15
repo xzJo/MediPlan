@@ -189,7 +189,12 @@
     "missingRequired": "缺少必要信息，请检查后重试。",
     "noPermission": "您没有执行此操作的权限。",
     "network": "网络错误，请检查您的连接。",
-    "unknown": "发生未知错误，请重试。"
+    "unknown": "发生未知错误，请重试。",
+
+    "invalid_request": "必填信息缺失。",
+    "sign_up_failed": "无法创建您的账户。",
+    "db_error": "保存数据时出现错误。",
+    "common.network": "网络错误，请稍后再试。"
   },
   "AddStaffManually": {
     "title": "手动添加员工",
