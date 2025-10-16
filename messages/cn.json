@@ -23,13 +23,13 @@
   "RegisterAdmin": {
     "title": "欢迎使用美迪班",
     "subtitle": "创建您的管理员账户",
-    "workEmail": "工作邮箱",
-    "password": "密码",
+    "workEmail": "工作邮箱*",
+    "password": "密码*",
     "passwordReqChar": "至少 8 个字符",
     "passwordReqUppercase": "至少包含一个小写字母",
     "passwordReqLowercase": "至少包含一个大写字母",
     "passwordReqNum": "至少包含一个数字",
-    "hospitalName": "医院名称",
+    "hospitalName": "医院名称*",
     "hospitalAddress": "医院地址（可选）",
     "hospitalAddressPlaceholder": "街道，城市，州/省",
     "registerButton": "注册管理员",
@@ -199,7 +199,7 @@
     "auth": {
       "invalid_credentials": "邮箱或密码不正确。",
       "rate_limited": "尝试过多，请在 {seconds} 秒后重试。",
-      "unknown_role": "未知的角色。"
+      "unknown_role": "用户角色未知。"
     },
     "reset": {
       "invalid_link": "链接无效或已过期。",

@@ -10,7 +10,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
-import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
@@ -21,6 +20,7 @@ import AuthSideImage from "@/components/AuthSideImage";
 
 export default function LoginPage() {
   const t = useTranslations("Login");
+
   const locale = useLocale();
   const router = useRouter();
 
@@ -78,8 +78,6 @@ export default function LoginPage() {
       default:
         setError({ code: "auth.unknown_role" });
     }
-
-    console.log("err.code:", error?.code);
   };
 
   return (

@@ -1,3 +1,4 @@
+// app/[locale]/page.tsx
 "use client";
 
 import { useState } from "react";
@@ -11,7 +12,6 @@ import {
   CardTitle,
   CardDescription,
 } from "@/components/ui/card";
-import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import AuthSideImage from "@/components/AuthSideImage";
 
@@ -38,6 +38,7 @@ export default function Home() {
         {/* Left side (image) */}
         <AuthSideImage />
 
+        {/* Right side (image) */}
         <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
           <div className="w-full max-w-md">
             {/* language switcher */}

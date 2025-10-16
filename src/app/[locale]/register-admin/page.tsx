@@ -8,7 +8,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, CheckCircle2, Eye, EyeOff } from "lucide-react";
-import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import BackButton from "@/components/BackButton";
 import { toast } from "sonner";
@@ -31,7 +30,6 @@ export default function RegisterAdminPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<AppError | null>(null);
 
-  // NEW: track submit to show validation state
   const [submitted, setSubmitted] = useState(false);
   const pwdInputRef = useRef<HTMLInputElement>(null);
 
@@ -59,9 +57,7 @@ export default function RegisterAdminPage() {
     setSubmitted(true);
     setError(null);
 
-    // Client-side password validation gate
     if (!allPwdOk) {
-      // visually indicate + focus
       pwdInputRef.current?.focus();
       return;
     }
@@ -86,9 +82,6 @@ export default function RegisterAdminPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      {/* Responsive layout:
-          - Mobile: image hero on top, form below
-          - md+: image fills left column, form on right with divider */}
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
         <AuthSideImage />
 
