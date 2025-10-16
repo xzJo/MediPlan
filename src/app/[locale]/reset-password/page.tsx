@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import type { AppError } from "@/types/error";
 import { fromSupabase } from "@/lib/error-map";
 import ErrorText from "@/components/ErrorText";
+import AuthSideImage from "@/components/AuthSideImage";
 
 type FormData = {
   password: string;
@@ -150,16 +151,7 @@ export default function ResetPasswordPage() {
   return (
     <main className="min-h-screen bg-background">
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
-        <div className="relative h-56 sm:h-72 md:h-auto md:min-h-screen">
-          <Image
-            src="/images/auth-side.png"
-            alt="Stethoscope with a red heart on white background"
-            fill
-            priority
-            className="object-cover"
-            sizes="(min-width: 768px) 50vw, 100vw"
-          />
-        </div>
+        <AuthSideImage />
 
         <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
           <div className="w-full max-w-md">

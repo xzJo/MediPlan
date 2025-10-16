@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
 import LocaleToggle from "@/components/LocaleToggle";
+import AuthSideImage from "@/components/AuthSideImage";
 
 type InviteStatus = "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED";
 type StaffRole = "STAFF" | "SCHEDULER";
@@ -154,17 +155,8 @@ export default function AcceptInviteClient({ token }: Props) {
   return (
     <main className="min-h-screen bg-background">
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
-        {/* Hero */}
-        <div className="relative h-56 sm:h-72 md:h-auto md:min-h-screen">
-          <Image
-            src="/images/auth-side.png"
-            alt={t("heroAlt")}
-            fill
-            priority
-            className="object-cover"
-            sizes="(min-width: 768px) 50vw, 100vw"
-          />
-        </div>
+        {/* Left side (image) */}
+        <AuthSideImage />
 
         {/* Panel */}
         <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
