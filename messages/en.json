@@ -217,7 +217,7 @@
     },
     "reset": {
       "invalid_link": "Invalid or expired link.",
-      "reset.update_failed": "Could not update your password. Please try again."
+      "update_failed": "Could not update your password. Please try again."
     }
   },
 

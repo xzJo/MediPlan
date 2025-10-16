@@ -203,7 +203,7 @@
     },
     "reset": {
       "invalid_link": "链接无效或已过期。",
-      "reset.update_failed": "无法更新密码，请重试。"
+      "update_failed": "无法更新密码，请重试。"
     }
   },
 
