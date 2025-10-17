@@ -104,6 +104,7 @@
     "success": "A password reset email has been sent. Please check your inbox.",
     "errors": {
       "emailRequired": "Please enter your email address.",
+      "userNotFound": "This email is not registered in our system.",
       "unexpected": "Something went wrong. Please try again later."
     }
   },

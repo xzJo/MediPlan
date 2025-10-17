@@ -101,6 +101,7 @@
     "success": "密码重置邮件已发送，请检查您的邮箱。",
     "errors": {
       "emailRequired": "请输入邮箱地址。",
+      "userNotFound": "该邮箱未注册。",
       "unexpected": "出现错误，请稍后再试。"
     }
   },

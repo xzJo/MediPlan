@@ -1,4 +1,4 @@
-// app/(auth)/[locale]/reset-password/page.tsx
+// app/[locale]/reset-password/page.tsx
 "use client";
 
 import { useState, useEffect, useMemo } from "react";
@@ -20,7 +20,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { AlertCircle, Eye, EyeOff } from "lucide-react";
-import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import { toast } from "sonner";
 import type { AppError } from "@/types/error";
@@ -62,22 +61,27 @@ export default function ResetPasswordPage() {
   });
 
   useEffect(() => {
+    // to store data.subcription (listens to auth events)
     let unsub: { unsubscribe: () => void } | null = null;
 
     (async () => {
-      // 1) NEW flow: ?code=...
+      // 1) Handle the NEW password reset flow — Supabase sends ?code=... in URL query
       const url = new URL(window.location.href);
       const code = url.searchParams.get("code");
+
       if (code) {
+        // Exchange the "code" for a session
         const { error: exErr } =
           await supabase.auth.exchangeCodeForSession(code);
+
         if (exErr) {
-          setError({ code: "reset.invalid_link" }); // 🔽 translated
+          // If invalid or expired code, show an error message
+          setError({ code: "reset.invalid_link" });
           return;
         }
       }
 
-      // 2) OLD flow: tokens in the hash
+      // 2) Handle the OLD password reset flow — tokens come in the URL hash (#)
       const hash = window.location.hash?.slice(1) || "";
       if (hash) {
         const hp = new URLSearchParams(hash);
@@ -85,38 +89,53 @@ export default function ResetPasswordPage() {
         const access_token = hp.get("access_token");
         const refresh_token = hp.get("refresh_token");
 
+        // If Supabase returned an error code in the hash, link is invalid
         if (errCode) {
           setError({ code: "reset.invalid_link" });
           return;
         }
+
+        // If access and refresh tokens exist, manually set the session
         if (access_token && refresh_token) {
           const { error: sessErr } = await supabase.auth.setSession({
             access_token,
             refresh_token,
           });
+
           if (sessErr) {
+            // Setting the session failed — invalid or expired link
             setError({ code: "reset.invalid_link" });
             return;
           }
         }
       }
 
-      // 3) Wait for session to exist
-      const { data } = supabase.auth.onAuthStateChange((_e, session) => {
+      // 3) Wait for a session to exist — Supabase may take a moment to apply it
+      const { data } = supabase.auth.onAuthStateChange((_event, session) => {
+        // Once a session is active, mark the reset form as ready to show
         if (session) setSessionReady(true);
       });
+
+      // Store the unsubscribe function so we can clean up later
       unsub = data.subscription;
 
-      // final check after a short delay
+      // 4) Do one more final check after a short delay (150ms)
       setTimeout(async () => {
         const { data: s } = await supabase.auth.getSession();
-        if (s?.session) setSessionReady(true);
-        else if (!error) setError({ code: "reset.invalid_link" });
+
+        if (s?.session) {
+          // Session successfully established — user can now reset password
+          setSessionReady(true);
+        } else if (!error) {
+          // No valid session — likely invalid or expired reset link
+          setError({ code: "reset.invalid_link" });
+        }
       }, 150);
     })();
 
+    // Cleanup: unsubscribe from the onAuthStateChange listener when component unmounts
     return () => unsub?.unsubscribe();
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  }, []);
 
   const onSubmit = async (data: FormData) => {
     setLoading(true);

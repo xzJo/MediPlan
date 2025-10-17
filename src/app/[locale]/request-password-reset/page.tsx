@@ -1,4 +1,4 @@
-// app/[locale]/forgot-password/page.tsx
+// app/[locale]/request-password-reset/page.tsx
 "use client";
 
 import { useState } from "react";
@@ -8,14 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { AlertCircle } from "lucide-react";
-import Image from "next/image";
 import LocaleToggle from "@/components/LocaleToggle";
 import { toast } from "sonner";
 import { resetPasswordForEmail } from "./actions";
 import BackButton from "@/components/BackButton";
 import AuthSideImage from "@/components/AuthSideImage";
 
-export default function RequestResetPasswordPage() {
+export default function RequestPasswordResetPage() {
   const t = useTranslations("RequestResetPassword");
   const locale = useLocale();
 
@@ -27,7 +26,6 @@ export default function RequestResetPasswordPage() {
     e.preventDefault();
     setError("");
 
-    // basic guard
     if (!email.trim()) {
       setError(t("errors.emailRequired"));
       return;
@@ -40,10 +38,10 @@ export default function RequestResetPasswordPage() {
       if (result.success) {
         toast.success(t("success"));
       } else {
-        toast.error(t("unexpected"));
+        setError(t("unexpected"));
       }
     } catch {
-      toast.error(t("unexpected"));
+      setError(t("unexpected"));
     } finally {
       setLoading(false);
     }
@@ -51,9 +49,6 @@ export default function RequestResetPasswordPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      {/* Responsive layout:
-          - Mobile: top hero image, form below
-          - md+: split screen with divider */}
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
         <AuthSideImage />
 
