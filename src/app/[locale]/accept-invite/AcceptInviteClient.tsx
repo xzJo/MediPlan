@@ -2,7 +2,6 @@
 "use client";
 
 import { useEffect, useState, useTransition } from "react";
-import Image from "next/image";
 import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { toast } from "sonner";
@@ -32,7 +31,7 @@ type CompleteResponse =
   | { ok: true }
   | { ok: false; error: string; detail?: string };
 
-type Props = { token?: string }; // make optional
+type Props = { token?: string };
 
 export default function AcceptInviteClient({ token }: Props) {
   const t = useTranslations("AcceptInvite");
@@ -58,14 +57,17 @@ export default function AcceptInviteClient({ token }: Props) {
   const [isSubmitting, startTransition] = useTransition();
 
   useEffect(() => {
+    // Uses cancelled to avoid updating state if the user navigates away before the request finishes.
     let cancelled = false;
 
     (async () => {
+      // validate token
       if (!effectiveToken) {
         setErrorMsg(t("errors.missingToken"));
         setLoading(false);
         return;
       }
+      // Call the backend API to check the token’s validity
       try {
         const res = await fetch(
           `/api/auth/invite-status?token=${encodeURIComponent(effectiveToken)}`,
@@ -76,8 +78,11 @@ export default function AcceptInviteClient({ token }: Props) {
           }
         );
         const data: StatusResponse = await res.json();
+
+        // Stop here if the component has already unmounted
         if (cancelled) return;
 
+        // Handle success or error from the API
         if (data.ok) setInvite(data);
         else
           setErrorMsg(
@@ -146,11 +151,6 @@ export default function AcceptInviteClient({ token }: Props) {
   const roleLabel = invite
     ? t(`role.${invite.role}` as const).toLowerCase()
     : "";
-  const statusMsg: Record<Exclude<InviteStatus, "PENDING">, string> = {
-    ACCEPTED: t("status.accepted"),
-    EXPIRED: t("status.expired"),
-    REVOKED: t("status.revoked"),
-  };
 
   return (
     <main className="min-h-screen bg-background">

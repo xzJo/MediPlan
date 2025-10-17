@@ -1,6 +1,5 @@
-// app/unauthorized/page.tsx
+// app/[locale]/unauthorized/page.tsx
 
-import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle } from "lucide-react";
@@ -9,9 +8,6 @@ import AuthSideImage from "@/components/AuthSideImage";
 export default function UnauthorizedPage() {
   return (
     <main className="min-h-screen bg-background">
-      {/* Responsive layout:
-          - Mobile: hero image on top
-          - md+: split screen with divider */}
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
         <AuthSideImage />
 
