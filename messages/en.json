@@ -8,12 +8,14 @@
       "title": "Register as Admin",
       "description": "Create an admin account and set up MediPlan for your hospital.",
       "cta": "Register your hospital",
+      "loadingCta": "Redirecting...",
       "ctaAria": "Register your hospital as admin"
     },
     "loginCard": {
       "title": "Log in",
       "description": "Already using MediPlan? Access your account to continue.",
       "cta": "Log in to your account",
+      "loadingCta": "Redirecting...",
       "ctaAria": "Log in to your account"
     }
   },
@@ -21,18 +23,19 @@
   "RegisterAdmin": {
     "title": "Welcome to MediPlan",
     "subtitle": "Create your admin account",
-    "workEmail": "Work email",
-    "password": "Password",
+    "workEmail": "Work email*",
+    "password": "Password*",
     "passwordReqChar": "At least 8 characters long",
     "passwordReqUppercase": "At least one lowercase letter",
     "passwordReqLowercase": "At least one uppercase letter",
     "passwordReqNum": "At least one number",
-    "hospitalName": "Hospital name",
+    "hospitalName": "Hospital name*",
     "hospitalAddress": "Hospital address (optional)",
     "hospitalAddressPlaceholder": "Street, City, State",
     "registerButton": "Register Admin",
     "registeringButton": "Registering...",
-    "adminRegistered": "Admin registered! Please verify your email."
+    "adminRegistered": "Admin registered! Please verify your email.",
+    "passwordInvalid": "Please meet all password requirements."
   },
 
   "Login": {
@@ -41,7 +44,8 @@
     "workEmail": "Work email",
     "password": "Password",
     "loginButton": "Login",
-    "loggingInButton": "Logging in..."
+    "loggingInButton": "Logging in...",
+    "forgotPassword": "Forgot password?"
   },
 
   "AcceptInvite": {
@@ -89,6 +93,27 @@
       "STAFF": "Staff",
       "SCHEDULER": "Scheduler"
     }
+  },
+
+  "RequestResetPassword": {
+    "title": "Request password reset",
+    "subtitle": "Enter your email address and we'll send you a link to reset your password.",
+    "workEmail": "Work email",
+    "sendButton": "Send reset link",
+    "sendingButton": "Sending...",
+    "success": "A password reset email has been sent. Please check your inbox.",
+    "errors": {
+      "emailRequired": "Please enter your email address.",
+      "userNotFound": "This email is not registered in our system.",
+      "unexpected": "Something went wrong. Please try again later."
+    }
+  },
+
+  "Unauthorized": {
+    "title": "Access denied",
+    "message": "You are not authorised to access this page.",
+    "instruction": "Please sign in with an account that has the required permissions.",
+    "button": "Go to Login"
   },
 
   "TopNav": {
@@ -187,7 +212,28 @@
     "missingRequired": "Something important was missing. Please check and try again.",
     "noPermission": "You don’t have permission to do that.",
     "network": "Network error. Please check your connection.",
-    "unknown": "Something went wrong. Please try again."
+    "unknown": "Something went wrong. Please try again.",
+
+    "invalid_request": "Required fields are missing.",
+    "sign_up_failed": "We couldn’t create your account.",
+    "db_error": "Something went wrong while saving your data.",
+    "common": { "network": "Network error. Please try again." },
+    "auth": {
+      "invalid_credentials": "Invalid email or password.",
+      "rate_limited": "Too many attempts. Try again in {seconds} seconds.",
+      "unknown_role": "Unknown role."
+    },
+    "reset": {
+      "invalid_link": "Invalid or expired link.",
+      "update_failed": "Could not update your password. Please try again."
+    }
+  },
+
+  "Validation": {
+    "password": {
+      "min": "Password must be at least {min} characters.",
+      "mismatch": "Passwords don't match."
+    }
   },
 
   "AddStaffManually": {
@@ -399,5 +445,152 @@
   "ImportFilePage": {
     "title": "Select Column Headers",
     "subtitle": "Choose a target header for each column. Remove any unused columns."
+  },
+  "Schedule": {
+    "title": "Schedule Management",
+    "controls": "Schedule Controls",
+    "startDate": "Start Date",
+    "endDate": "End Date",
+    "paramsPreset": "Params Preset",
+    "default": "Default",
+    "strictRest": "Strict Rest",
+    "nightLight": "Night Light",
+    "runSchedule": "Run Schedule",
+    "running": "Running...",
+    "recentRuns": "Recent Runs",
+    "noRuns": "No runs found",
+    "results": "Schedule Results",
+    "selectRun": "Select a run to view results",
+    "noAssignments": "No assignments found",
+    "metrics": "Run Metrics",
+    "manualEdits": "Manual Edits",
+    "reSolve": "Re-solve",
+    "editInstructions": "Click on cells to toggle locks"
+  },
+  "ManageShifts": {
+    "title": "Manage Shifts",
+    "selectDepartment": "Select Department",
+    "noDepartment": "Please select a department to continue",
+    "tabs": {
+      "templates": "Shift Templates",
+      "demands": "Shift Demands"
+    },
+    "templates": {
+      "title": "Shift Templates",
+      "code": "Code",
+      "startTime": "Start (HH:mm)",
+      "endTime": "End (HH:mm)",
+      "isNight": "Night?",
+      "actions": "Actions",
+      "create": "Create Template",
+      "edit": "Edit",
+      "delete": "Delete",
+      "save": "Save",
+      "cancel": "Cancel",
+      "confirmDelete": "Are you sure you want to delete this template?",
+      "search": "Search by code...",
+      "noTemplates": "No templates found",
+      "loading": "Loading templates...",
+      "validation": {
+        "codeRequired": "Code is required",
+        "codeUnique": "Code must be unique",
+        "startRequired": "Start time is required",
+        "endRequired": "End time is required",
+        "timeInvalid": "Invalid time format",
+        "endAfterStart": "End time must be after start time"
+      }
+    },
+    "demands": {
+      "title": "Shift Demands",
+      "dateRange": "Date Range",
+      "templateFilter": "Filter by Template",
+      "allTemplates": "All Templates",
+      "required": "Required",
+      "addRow": "Add Row",
+      "bulkFill": "Bulk Fill",
+      "deleteRows": "Delete Rows",
+      "confirmDeleteRows": "Are you sure you want to delete selected rows?",
+      "noDemands": "No demands found",
+      "loading": "Loading demands...",
+      "saving": "Saving...",
+      "validation": {
+        "requiredInvalid": "Required must be 0-99"
+      },
+      "applyRow": "Apply",
+      "applying": "Applying…",
+      "edit": "Edit",
+      "editRow": "Edit whole row",
+      "editCells": "Edit cells",
+      "editingCells": "Editing cells…",
+      "shift": "Shift"
+    },
+    "common": {
+      "loading": "Loading...",
+      "error": "Error",
+      "success": "Success",
+      "confirm": "Confirm",
+      "yes": "Yes",
+      "no": "No",
+      "edit": "Edit",
+      "save": "Save",
+      "cancel": "Cancel",
+      "actions": "Actions"
+    }
+  },
+  "LeaveRequests": {
+    "kinds": {
+      "FULL_DAY": "Full Day",
+      "PARTIAL": "Partial"
+    },
+    "statuses": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "CANCELED": "Canceled"
+    },
+    "fields": {
+      "kind": "Type",
+      "startDate": "Start Date",
+      "endDate": "End Date",
+      "reason": "Reason",
+      "status": "Status"
+    },
+    "actions": {
+      "submit": "Submit",
+      "approve": "Approve",
+      "reject": "Reject",
+      "cancel": "Cancel"
+    }
+  },
+
+  "Settings": {
+    "title": "Settings",
+    "resetPassword": "Reset password"
+  },
+
+  "ResetPassword": {
+    "title": "Reset password",
+    "newPassword": {
+      "label": "New password"
+    },
+    "confirmPassword": {
+      "label": "Confirm password"
+    },
+    "submit": "Update password",
+    "updating": "Updating...",
+    "success": "Password updated successfully. You have been signed out.",
+    "invalidSession": "Invalid or expired link.",
+    "checkingLink": "Checking link..."
+  },
+
+  "nav": {
+    "settings": "Settings"
+  },
+
+  "common": {
+    "cancel": "Cancel",
+    "save": "Save",
+    "errorRequired": "This field is required",
+    "errorMinLength": "Must be at least {min} characters"
   }
 }

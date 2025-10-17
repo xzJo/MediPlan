@@ -15,7 +15,15 @@ export async function middleware(request: NextRequest) {
   const { pathname, origin, search } = request.nextUrl;
 
   // Locale-aware public routes
-  const publicPaths = ["/", "/login", "/register-admin", "/accept-invite"];
+  const publicPaths = [
+    "/",
+    "/login",
+    "/register-admin",
+    "/accept-invite",
+    "/request-password-reset",
+    "/reset-password",
+    "/forgot-password",
+  ];
 
   const isLocaleRoot = routing.locales.some(
     (locale) => pathname === `/${locale}`

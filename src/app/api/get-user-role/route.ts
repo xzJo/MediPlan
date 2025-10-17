@@ -12,12 +12,26 @@ export async function POST(req: Request) {
     });
 
     if (!profile) {
-      return NextResponse.json({ error: "Profile not found" }, { status: 404 });
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "profile_not_found",
+          detail: "No profile exists for the given userId.",
+        },
+        { status: 404 }
+      );
     }
 
-    return NextResponse.json({ role: profile.role });
+    return NextResponse.json({ ok: true, role: profile.role }, { status: 200 });
   } catch (err) {
     console.error(err);
-    return NextResponse.json({ error: "Server error" }, { status: 500 });
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "server_error",
+        detail: "Unexpected error while fetching user role.",
+      },
+      { status: 500 }
+    );
   }
 }

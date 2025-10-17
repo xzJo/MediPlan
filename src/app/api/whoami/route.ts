@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { prisma } from "@/server/prisma";
 
 export async function GET() {
   const raw = await cookies();
@@ -27,9 +28,20 @@ export async function GET() {
     data: { user },
     error,
   } = await supabase.auth.getUser();
+
+  let hospitalId = null;
+  if (user) {
+    const profile = await prisma.profile.findUnique({
+      where: { id: user.id },
+      select: { hospitalId: true },
+    });
+    hospitalId = profile?.hospitalId ?? null;
+  }
+
   const cookieNames = store.getAll?.()?.map((c) => c.name) ?? [];
   return NextResponse.json({
     user,
+    hospitalId,
     error: error?.message ?? null,
     cookieNames,
   });

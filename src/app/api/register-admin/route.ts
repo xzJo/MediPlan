@@ -4,7 +4,6 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
 import { prisma } from "@/lib/prisma";
-// Prisma enums are generated to your configured output (../src/generated/prisma)
 import { AppRole } from "@/generated/prisma";
 
 type RegisterAdminBody = {
@@ -14,7 +13,6 @@ type RegisterAdminBody = {
   hospitalAddress?: string | null;
 };
 
-// Minimal structural typing for the cookie store to keep TS happy across Next versions
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;
@@ -69,6 +67,9 @@ export async function POST(req: Request) {
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
     email,
     password,
+    options: {
+      emailRedirectTo: `${process.env.NEXT_PUBLIC_APP_URL}/login`,
+    },
   });
 
   if (signUpError || !signUpData?.user) {

@@ -9,30 +9,33 @@
       "title": "注册为管理员",
       "description": "创建管理员账号，为您的医院开通并配置美迪班。",
       "cta": "为医院注册",
+      "loadingCta": "正在跳转中…",
       "ctaAria": "以管理员身份为医院注册"
     },
     "loginCard": {
       "title": "登录",
       "description": "已经在使用美迪班？登录以继续使用。",
       "cta": "登录您的账户",
+      "loadingCta": "正在跳转中…",
       "ctaAria": "登录您的账户"
     }
   },
   "RegisterAdmin": {
     "title": "欢迎使用美迪班",
     "subtitle": "创建您的管理员账户",
-    "workEmail": "工作邮箱",
-    "password": "密码",
+    "workEmail": "工作邮箱*",
+    "password": "密码*",
     "passwordReqChar": "至少 8 个字符",
     "passwordReqUppercase": "至少包含一个小写字母",
     "passwordReqLowercase": "至少包含一个大写字母",
     "passwordReqNum": "至少包含一个数字",
-    "hospitalName": "医院名称",
+    "hospitalName": "医院名称*",
     "hospitalAddress": "医院地址（可选）",
     "hospitalAddressPlaceholder": "街道，城市，州/省",
     "registerButton": "注册管理员",
     "registeringButton": "正在注册...",
-    "adminRegistered": "管理员已注册！请验证您的邮箱。"
+    "adminRegistered": "管理员已注册！请验证您的邮箱。",
+    "passwordInvalid": "请先满足所有密码要求。"
   },
   "Login": {
     "title": "欢迎回来",
@@ -40,7 +43,8 @@
     "workEmail": "工作邮箱",
     "password": "密码",
     "loginButton": "登录",
-    "loggingInButton": "正在登录..."
+    "loggingInButton": "正在登录...",
+    "forgotPassword": "忘记密码？"
   },
   "AcceptInvite": {
     "heroAlt": "白色背景上的听诊器与红色爱心",
@@ -87,6 +91,25 @@
       "STAFF": "员工",
       "SCHEDULER": "排班员"
     }
+  },
+  "RequestResetPassword": {
+    "title": "申请重置密码",
+    "subtitle": "请输入您的邮箱地址，我们会发送重置密码的链接给您。",
+    "workEmail": "工作邮箱",
+    "sendButton": "发送重置链接",
+    "sendingButton": "正在发送…",
+    "success": "密码重置邮件已发送，请检查您的邮箱。",
+    "errors": {
+      "emailRequired": "请输入邮箱地址。",
+      "userNotFound": "该邮箱未注册。",
+      "unexpected": "出现错误，请稍后再试。"
+    }
+  },
+  "Unauthorized": {
+    "title": "拒绝访问",
+    "message": "您没有权限访问此页面。",
+    "instruction": "请使用具有相应权限的账户登录。",
+    "button": "前往登录"
   },
   "TopNav": {
     "admin": "管理员",
@@ -174,8 +197,30 @@
     "missingRequired": "缺少必要信息，请检查后重试。",
     "noPermission": "您没有执行此操作的权限。",
     "network": "网络错误，请检查您的连接。",
-    "unknown": "发生未知错误，请重试。"
+    "unknown": "发生未知错误，请重试。",
+
+    "invalid_request": "必填信息缺失。",
+    "sign_up_failed": "无法创建您的账户。",
+    "db_error": "保存数据时出现错误。",
+    "common": { "network": "网络错误，请稍后再试。" },
+    "auth": {
+      "invalid_credentials": "邮箱或密码不正确。",
+      "rate_limited": "尝试过多，请在 {seconds} 秒后重试。",
+      "unknown_role": "用户角色未知。"
+    },
+    "reset": {
+      "invalid_link": "链接无效或已过期。",
+      "update_failed": "无法更新密码，请重试。"
+    }
   },
+
+  "Validation": {
+    "password": {
+      "min": "密码至少 {min} 个字符。",
+      "mismatch": "两次密码输入不一致。"
+    }
+  },
+
   "AddStaffManually": {
     "title": "手动添加员工",
     "actions": {
@@ -382,5 +427,155 @@
   "ImportFilePage": {
     "title": "选择列标题",
     "subtitle": "为每一列选择目标字段；可以删除不需要的列。"
+  },
+  "Schedule": {
+    "title": "排班管理",
+    "controls": "排班控制",
+    "startDate": "开始日期",
+    "endDate": "结束日期",
+    "paramsPreset": "参数预设",
+    "default": "默认",
+    "strictRest": "严格休息",
+    "nightLight": "少夜班",
+    "runSchedule": "生成排班",
+    "running": "正在生成…",
+    "recentRuns": "最近的运行",
+    "noRuns": "没有找到运行记录",
+    "results": "排班结果",
+    "selectRun": "选择一个运行以查看结果",
+    "noAssignments": "没有排班记录",
+    "metrics": "运行指标",
+    "manualEdits": "人工调整",
+    "reSolve": "重新求解",
+    "editInstructions": "点击单元格可切换锁定状态"
+  },
+  "ManageShifts": {
+    "title": "管理班次",
+    "selectDepartment": "选择科室",
+    "noDepartment": "请选择科室以继续",
+    "tabs": {
+      "templates": "班次模板",
+      "demands": "班次需求"
+    },
+    "templates": {
+      "title": "班次模板",
+      "code": "代码",
+      "startTime": "开始 (HH:mm)",
+      "endTime": "结束 (HH:mm)",
+      "isNight": "夜班?",
+      "actions": "操作",
+      "create": "创建模板",
+      "edit": "编辑",
+      "delete": "删除",
+      "save": "保存",
+      "cancel": "取消",
+      "confirmDelete": "确定要删除此模板吗？",
+      "search": "按代码搜索...",
+      "noTemplates": "未找到模板",
+      "loading": "正在加载模板...",
+      "validation": {
+        "codeRequired": "代码为必填项",
+        "codeUnique": "代码必须唯一",
+        "startRequired": "开始时间为必填项",
+        "endRequired": "结束时间为必填项",
+        "timeInvalid": "时间格式无效",
+        "endAfterStart": "结束时间必须晚于开始时间"
+      }
+    },
+    "demands": {
+      "title": "班次需求",
+      "dateRange": "日期范围",
+      "templateFilter": "按模板筛选",
+      "allTemplates": "所有模板",
+      "required": "需求",
+      "addRow": "添加行",
+      "bulkFill": "批量填充",
+      "deleteRows": "删除行",
+      "confirmDeleteRows": "确定要删除选中的行吗？",
+      "noDemands": "未找到需求",
+      "loading": "正在加载需求...",
+      "saving": "正在保存...",
+      "validation": {
+        "requiredInvalid": "需求必须为 0-99"
+      },
+      "applyRow": "应用",
+      "applying": "正在应用…",
+      "edit": "编辑",
+      "editRow": "整行编辑",
+      "editCells": "逐格编辑",
+      "editingCells": "正在逐格编辑…",
+      "shift": "班次"
+    },
+    "common": {
+      "loading": "加载中...",
+      "error": "错误",
+      "success": "成功",
+      "confirm": "确认",
+      "yes": "是",
+      "no": "否",
+      "edit": "编辑",
+      "save": "保存",
+      "cancel": "取消",
+      "actions": "操作"
+    }
+  },
+  "LeaveRequests": {
+    "kinds": {
+      "FULL_DAY": "全天",
+      "PARTIAL": "部分"
+    },
+    "statuses": {
+      "PENDING": "待处理",
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝",
+      "CANCELED": "已取消"
+    },
+    "fields": {
+      "kind": "类型",
+      "startDate": "开始日期",
+      "endDate": "结束日期",
+      "reason": "原因",
+      "status": "状态"
+    },
+    "actions": {
+      "submit": "提交",
+      "approve": "批准",
+      "reject": "拒绝",
+      "cancel": "取消"
+    }
+  },
+
+  "Settings": {
+    "title": "设置",
+    "account": "账户信息",
+    "email": "邮箱",
+    "role": "角色",
+    "resetPassword": "重置密码"
+  },
+
+  "ResetPassword": {
+    "title": "重置密码",
+    "newPassword": {
+      "label": "新密码"
+    },
+    "confirmPassword": {
+      "label": "确认密码"
+    },
+    "submit": "更新密码",
+    "updating": "更新中...",
+    "success": "密码更新成功。您已退出登录。",
+    "invalidSession": "无效或过期的链接。",
+    "checkingLink": "正在检查链接..."
+  },
+
+  "nav": {
+    "settings": "设置"
+  },
+
+  "common": {
+    "cancel": "取消",
+    "save": "保存",
+    "errorRequired": "此字段为必填项",
+    "errorMinLength": "至少需要 {min} 个字符"
   }
 }
