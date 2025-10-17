@@ -579,7 +579,8 @@
     "submit": "Update password",
     "updating": "Updating...",
     "success": "Password updated successfully. You have been signed out.",
-    "invalidSession": "Invalid or expired link."
+    "invalidSession": "Invalid or expired link.",
+    "checkingLink": "Checking link..."
   },
 
   "nav": {

@@ -564,7 +564,8 @@
     "submit": "更新密码",
     "updating": "更新中...",
     "success": "密码更新成功。您已退出登录。",
-    "invalidSession": "无效或过期的链接。"
+    "invalidSession": "无效或过期的链接。",
+    "checkingLink": "正在检查链接..."
   },
 
   "nav": {
