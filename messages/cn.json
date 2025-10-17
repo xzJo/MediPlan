@@ -105,6 +105,12 @@
       "unexpected": "出现错误，请稍后再试。"
     }
   },
+  "Unauthorized": {
+    "title": "拒绝访问",
+    "message": "您没有权限访问此页面。",
+    "instruction": "请使用具有相应权限的账户登录。",
+    "button": "前往登录"
+  },
   "TopNav": {
     "admin": "管理员",
     "scheduler": "排班员",

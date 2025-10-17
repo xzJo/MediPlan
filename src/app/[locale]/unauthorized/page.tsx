@@ -4,8 +4,12 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { AlertTriangle } from "lucide-react";
 import AuthSideImage from "@/components/AuthSideImage";
+import LocaleToggle from "@/components/LocaleToggle";
+import { useTranslations } from "next-intl";
 
 export default function UnauthorizedPage() {
+  const t = useTranslations("Unauthorized");
+
   return (
     <main className="min-h-screen bg-background">
       <div className="grid min-h-screen grid-cols-1 md:grid-cols-2">
@@ -13,12 +17,16 @@ export default function UnauthorizedPage() {
 
         <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
           <div className="w-full max-w-md">
+            <div className="flex justify-end mb-4">
+              <LocaleToggle />
+            </div>
+
             <header className="mb-6 sm:mb-8">
               <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">
-                Access denied
+                {t("title")}
               </h1>
               <p className="mt-2 text-sm text-muted-foreground">
-                You are not authorised to access this page.
+                {t("message")}
               </p>
             </header>
 
@@ -28,8 +36,7 @@ export default function UnauthorizedPage() {
                 aria-hidden="true"
               />
               <p className="text-sm text-muted-foreground">
-                Please sign in with an account that has the required
-                permissions.
+                {t("instruction")}
               </p>
             </div>
 
@@ -38,7 +45,7 @@ export default function UnauthorizedPage() {
                 asChild
                 className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90"
               >
-                <Link href="/login">Go to Login</Link>
+                <Link href="/login">{t("button")}</Link>
               </Button>
             </div>
           </div>

@@ -109,6 +109,13 @@
     }
   },
 
+  "Unauthorized": {
+    "title": "Access denied",
+    "message": "You are not authorised to access this page.",
+    "instruction": "Please sign in with an account that has the required permissions.",
+    "button": "Go to Login"
+  },
+
   "TopNav": {
     "admin": "Admin",
     "scheduler": "Scheduler",
