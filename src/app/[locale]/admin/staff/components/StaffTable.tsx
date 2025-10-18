@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Button } from "@/components/ui/button";
 import { MoreHorizontal } from "lucide-react";
+import { NONE } from "../constants";
 
 interface StaffTableProps {
   items: StaffItem[];
@@ -147,7 +148,7 @@ export function StaffTable({
                             <SelectValue placeholder={t("table.department")} />
                           </SelectTrigger>
                           <SelectContent className="w-[var(--radix-select-trigger-width)]">
-                            <SelectItem value="">
+                            <SelectItem value={NONE}>
                               {t("placeholders.none")}
                             </SelectItem>
                             {deps.map((d) => (
@@ -279,7 +280,7 @@ export function StaffTable({
                             <SelectValue placeholder={t("table.level")} />
                           </SelectTrigger>
                           <SelectContent className="w-[var(--radix-select-trigger-width)]">
-                            <SelectItem value="">
+                            <SelectItem value={NONE}>
                               {t("placeholders.none")}
                             </SelectItem>
                             {levels.map((l) => (

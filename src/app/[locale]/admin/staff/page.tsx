@@ -14,7 +14,8 @@ interface StaffListPageProps {
 }
 
 export default async function StaffListPage({ params }: StaffListPageProps) {
-  const locale: Locale = (params?.locale as Locale) || "cn";
+  const resolvedParams = await params;
+  const locale: Locale = (resolvedParams?.locale as Locale) ?? "cn";
   const t = await getTranslations("StaffList");
 
   try {

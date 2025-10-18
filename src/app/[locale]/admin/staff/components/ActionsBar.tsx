@@ -31,7 +31,7 @@ export function ActionsBar({
       <Button
         variant="secondary"
         className="w-auto sm:w-full md:w-auto"
-        onClick={beginEdit}
+        onClick={() => beginEdit()}
         disabled={!hasSelection || isEditing}
       >
         {t("actions.edit")}
