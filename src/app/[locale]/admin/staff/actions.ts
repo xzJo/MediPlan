@@ -1,4 +1,4 @@
-// app/locale/admin/staff/action.ts
+// app/locale/admin/staff/actions.ts
 "use server";
 
 import { prisma } from "@/server/prisma";

@@ -109,6 +109,21 @@
     }
   },
 
+  "ResetPassword": {
+    "title": "Reset password",
+    "newPassword": {
+      "label": "New password"
+    },
+    "confirmPassword": {
+      "label": "Confirm password"
+    },
+    "submit": "Update password",
+    "updating": "Updating...",
+    "success": "Password updated successfully. You have been signed out.",
+    "invalidSession": "Invalid or expired link.",
+    "checkingLink": "Checking link..."
+  },
+
   "Unauthorized": {
     "title": "Access denied",
     "message": "You are not authorised to access this page.",
@@ -305,6 +320,10 @@
     "saving": "Saving…",
     "departmentPlaceholder": "Department",
     "levelPlaceholder": "Level",
+    "search": "Search",
+    "allDepartments": "All Departments",
+    "allRoles": "All Roles",
+    "allLevels": "All Levels",
     "placeholders": {
       "none": "None"
     },
@@ -364,7 +383,8 @@
       "email": "Email",
       "phone": "Phone",
       "experience": "Experience",
-      "level": "Level"
+      "level": "Level",
+      "actions": "Actions"
     },
 
     "role": {
@@ -372,6 +392,7 @@
       "SCHEDULER": "Scheduler"
     }
   },
+
   "ImportMapping": {
     "fields": {
       "name": "Name",
@@ -442,10 +463,12 @@
       "existing_phone": "Phone number already exists in staff list"
     }
   },
+
   "ImportFilePage": {
     "title": "Select Column Headers",
     "subtitle": "Choose a target header for each column. Remove any unused columns."
   },
+
   "Schedule": {
     "title": "Schedule Management",
     "controls": "Schedule Controls",
@@ -467,6 +490,7 @@
     "reSolve": "Re-solve",
     "editInstructions": "Click on cells to toggle locks"
   },
+
   "ManageShifts": {
     "title": "Manage Shifts",
     "selectDepartment": "Select Department",
@@ -537,6 +561,7 @@
       "actions": "Actions"
     }
   },
+
   "LeaveRequests": {
     "kinds": {
       "FULL_DAY": "Full Day",
@@ -566,21 +591,6 @@
   "Settings": {
     "title": "Settings",
     "resetPassword": "Reset password"
-  },
-
-  "ResetPassword": {
-    "title": "Reset password",
-    "newPassword": {
-      "label": "New password"
-    },
-    "confirmPassword": {
-      "label": "Confirm password"
-    },
-    "submit": "Update password",
-    "updating": "Updating...",
-    "success": "Password updated successfully. You have been signed out.",
-    "invalidSession": "Invalid or expired link.",
-    "checkingLink": "Checking link..."
   },
 
   "nav": {

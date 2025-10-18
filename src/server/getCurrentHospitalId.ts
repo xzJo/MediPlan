@@ -16,9 +16,12 @@ function isWritable(
 }
 
 export async function getCurrentHospitalId() {
+  // Step 1: Read all cookies from the incoming request
   const raw = await cookies();
   const cookieStore = raw as unknown as CookieStoreLike;
 
+  // Step 2: Create a Supabase server client using the request's cookies
+  // This allows server-side authentication using the user's Supabase session token
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -38,11 +41,13 @@ export async function getCurrentHospitalId() {
     }
   );
 
+  // Step 3: Fetch the currently logged-in Supabase user
   const {
     data: { user },
     error,
   } = await supabase.auth.getUser();
 
+  // Step 4: If no user is found or there is an auth error, throw an error
   if (error || !user) {
     console.error(
       "[auth] notAuthenticated — Supabase could not find/verify sb-*-auth-token. " +
@@ -52,15 +57,19 @@ export async function getCurrentHospitalId() {
     throw new Error("notAuthenticated");
   }
 
+  // Step 5: Fetch the user's profile from your database (Prisma)
+  // Includes hospitalId (which hospital the user belongs to) and role
   const profile = await prisma.profile.findUnique({
     where: { id: user.id },
     select: { hospitalId: true, role: true },
   });
 
+  // Step 6: Validate the profile
   if (!profile?.hospitalId) throw new Error("hospitalNotFound");
   if (!["admin", "scheduler"].includes(profile.role))
     throw new Error("forbidden");
 
+  // Step 7: Return the hospitalId
   return profile.hospitalId;
 }
 

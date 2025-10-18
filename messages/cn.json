@@ -2,6 +2,7 @@
   "Loader": {
     "loading": "加载中..."
   },
+
   "Landing": {
     "title": "欢迎使用美迪班",
     "subtitle": "智能助力，排班无忧。",
@@ -20,6 +21,7 @@
       "ctaAria": "登录您的账户"
     }
   },
+
   "RegisterAdmin": {
     "title": "欢迎使用美迪班",
     "subtitle": "创建您的管理员账户",
@@ -37,6 +39,7 @@
     "adminRegistered": "管理员已注册！请验证您的邮箱。",
     "passwordInvalid": "请先满足所有密码要求。"
   },
+
   "Login": {
     "title": "欢迎回来",
     "subtitle": "登录到您的账户",
@@ -46,6 +49,7 @@
     "loggingInButton": "正在登录...",
     "forgotPassword": "忘记密码？"
   },
+
   "AcceptInvite": {
     "heroAlt": "白色背景上的听诊器与红色爱心",
     "titleChecking": "正在验证邀请",
@@ -92,6 +96,7 @@
       "SCHEDULER": "排班员"
     }
   },
+
   "RequestResetPassword": {
     "title": "申请重置密码",
     "subtitle": "请输入您的邮箱地址，我们会发送重置密码的链接给您。",
@@ -105,12 +110,29 @@
       "unexpected": "出现错误，请稍后再试。"
     }
   },
+
+  "ResetPassword": {
+    "title": "重置密码",
+    "newPassword": {
+      "label": "新密码"
+    },
+    "confirmPassword": {
+      "label": "确认密码"
+    },
+    "submit": "更新密码",
+    "updating": "更新中...",
+    "success": "密码更新成功。您已退出登录。",
+    "invalidSession": "无效或过期的链接。",
+    "checkingLink": "正在检查链接..."
+  },
+
   "Unauthorized": {
     "title": "拒绝访问",
     "message": "您没有权限访问此页面。",
     "instruction": "请使用具有相应权限的账户登录。",
     "button": "前往登录"
   },
+
   "TopNav": {
     "admin": "管理员",
     "scheduler": "排班员",
@@ -120,6 +142,7 @@
     "logOut": "登出",
     "manageHospital": "医院管理"
   },
+
   "ManageHospital": {
     "title": "管理医院",
     "options": {
@@ -137,6 +160,7 @@
       }
     }
   },
+
   "DepartmentsPage": {
     "title": "科室管理",
     "loading": "加载中…",
@@ -161,6 +185,7 @@
       "delete": "删除 {name}"
     }
   },
+
   "LevelsPage": {
     "title": "管理级别",
     "loading": "加载中…",
@@ -185,6 +210,7 @@
       "delete": "删除 {name}"
     }
   },
+
   "Errors": {
     "notAuthenticated": "您需要先登录。",
     "hospitalNotFound": "未找到您的医院，请联系支持人员。",
@@ -271,6 +297,7 @@
       "SCHEDULER": "排班员"
     }
   },
+
   "StaffList": {
     "title": "员工",
     "addStaff": "新增员工",
@@ -282,17 +309,21 @@
     "selectAll": "全选",
     "selectRow": "选择此行",
     "moreActions": "更多操作",
-    "selectedCount": "已选择 {count} 个",
+    "selectedCount": "{count} 个已选择",
     "loadFailed": "加载员工失败。",
     "saveFailed": "无法保存更改。",
     "saved": "更改已保存。",
     "saving": "正在保存…",
     "departmentPlaceholder": "部门",
     "levelPlaceholder": "等级",
+    "search": "搜索",
+    "allDepartments": "所有部门",
+    "allRoles": "所有角色",
+    "allLevels": "所有等级",
     "placeholders": {
       "none": "无"
     },
-    "counterSelected": "已选择 {selected} / {total}",
+    "counterSelected": "{selected} / {total} 已选择",
 
     "confirmDeleteOne": "确定删除此员工？此操作无法撤销。",
     "confirmDeleteN": "确定删除已选择的 {count} 名员工？此操作无法撤销。",
@@ -339,6 +370,7 @@
       "cancel": "取消",
       "invite": "发送邀请"
     },
+
     "table": {
       "name": "姓名",
       "department": "部门",
@@ -347,13 +379,16 @@
       "email": "邮箱",
       "phone": "电话",
       "experience": "工作年限",
-      "level": "等级"
+      "level": "等级",
+      "actions": "操作"
     },
+
     "role": {
       "STAFF": "员工",
       "SCHEDULER": "排班员"
     }
   },
+
   "ImportMapping": {
     "fields": {
       "name": "姓名",
@@ -424,10 +459,12 @@
       "existing_phone": "电话已存在于员工列表"
     }
   },
+
   "ImportFilePage": {
     "title": "选择列标题",
     "subtitle": "为每一列选择目标字段；可以删除不需要的列。"
   },
+
   "Schedule": {
     "title": "排班管理",
     "controls": "排班控制",
@@ -449,6 +486,7 @@
     "reSolve": "重新求解",
     "editInstructions": "点击单元格可切换锁定状态"
   },
+
   "ManageShifts": {
     "title": "管理班次",
     "selectDepartment": "选择科室",
@@ -519,6 +557,7 @@
       "actions": "操作"
     }
   },
+
   "LeaveRequests": {
     "kinds": {
       "FULL_DAY": "全天",
@@ -551,21 +590,6 @@
     "email": "邮箱",
     "role": "角色",
     "resetPassword": "重置密码"
-  },
-
-  "ResetPassword": {
-    "title": "重置密码",
-    "newPassword": {
-      "label": "新密码"
-    },
-    "confirmPassword": {
-      "label": "确认密码"
-    },
-    "submit": "更新密码",
-    "updating": "更新中...",
-    "success": "密码更新成功。您已退出登录。",
-    "invalidSession": "无效或过期的链接。",
-    "checkingLink": "正在检查链接..."
   },
 
   "nav": {
