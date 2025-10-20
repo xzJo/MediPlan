@@ -462,6 +462,10 @@
       "existing_email": "Email already exists in staff list",
       "existing_staffId": "Staff ID already exists in staff list",
       "existing_phone": "Phone number already exists in staff list"
+    },
+    "errors": {
+      "loadFailed": "Failed to load file",
+      "downloadFailed": "Failed to download uploaded file"
     }
   },
 

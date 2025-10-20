@@ -458,6 +458,10 @@
       "existing_email": "邮箱已存在于员工列表",
       "existing_staffId": "工号已存在于员工列表",
       "existing_phone": "电话已存在于员工列表"
+    },
+    "errors": {
+      "loadFailed": "文件加载失败",
+      "downloadFailed": "下载已上传文件失败"
     }
   },
 

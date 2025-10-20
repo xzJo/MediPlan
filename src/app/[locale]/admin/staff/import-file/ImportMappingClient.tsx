@@ -106,7 +106,7 @@ export default function ImportMappingClient({
       try {
         setLoading(true);
         const res = await fetch(signedUrl);
-        if (!res.ok) throw new Error("Failed to download uploaded file");
+        if (!res.ok) throw new Error(t("errors.downloadFailed"));
         const buf = await res.arrayBuffer();
 
         let matrix: string[][];
@@ -146,7 +146,7 @@ export default function ImportMappingClient({
         setRows(matrix);
         setColumns(cols);
       } catch (e: unknown) {
-        toast.error(e instanceof Error ? e.message : "Failed to load file");
+        toast.error(e instanceof Error ? e.message : t("errors.loadFailed"));
       } finally {
         if (alive) setLoading(false);
       }
@@ -154,7 +154,7 @@ export default function ImportMappingClient({
     return () => {
       alive = false;
     };
-  }, [signedUrl, fileExt]);
+  }, [signedUrl, fileExt, t]);
 
   // Column & row removal
   const dropColumn = (colIndex: number) => {
