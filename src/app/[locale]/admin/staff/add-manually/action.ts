@@ -13,7 +13,6 @@ function isPrismaError(e: unknown): e is {
   message?: string;
 } {
   if (typeof e !== "object" || e === null) return false;
-  // it's safe to test for these keys on unknown object
   const obj = e as Record<string, unknown>;
   return (
     typeof obj.code === "string" ||

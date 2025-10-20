@@ -41,7 +41,6 @@ const NONE = "__none__";
 export default function AddManuallyClient({
   initialDeps,
   initialLevels,
-  locale,
 }: {
   initialDeps: Option[];
   initialLevels: Option[];
