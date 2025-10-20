@@ -263,7 +263,8 @@
       "saved": "Saved {count} staff",
       "saveFailed": "Save failed",
       "validationFailed": "Validation failed",
-      "uniqueViolation": "Email or Staff ID already exists in this hospital. Please fix duplicates and try again."
+      "uniqueViolation": "Email or Staff ID already exists in this hospital. Please fix duplicates and try again.",
+      "dbError": "An unexpected database error occurred. Please try again later or contact support if the issue persists."
     },
     "validation": {
       "nameRequired": "Name is required",

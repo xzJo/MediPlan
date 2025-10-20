@@ -259,7 +259,8 @@
       "saved": "已保存 {count} 名员工",
       "saveFailed": "保存失败",
       "validationFailed": "校验失败",
-      "uniqueViolation": "该医院中已存在相同邮箱或工号，请修正后重试。"
+      "uniqueViolation": "该医院中已存在相同邮箱或工号，请修正后重试。",
+      "dbError": "发生了意外的数据库错误。请稍后重试，或在问题持续时联系技术支持。"
     },
     "validation": {
       "nameRequired": "姓名为必填项",
