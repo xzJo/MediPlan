@@ -214,7 +214,7 @@ export default function DepartmentsClient() {
 
       {!!error && (
         <p className="text-sm text-destructive" role="alert">
-          {e(`Errors.${error}`)}
+          {e(error)}
         </p>
       )}
 

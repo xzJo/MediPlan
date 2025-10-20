@@ -31,7 +31,7 @@ type ErrorKey =
   | "addFailed"
   | "deleteFailed"
   | "renameFailed"
-  | "duplicateDepartment"
+  | "duplicateLevel"
   | "missingRequired"
   | "noPermission"
   | "network"
@@ -40,7 +40,7 @@ type ErrorKey =
 const mapError = (msg?: string): ErrorKey => {
   if (!msg) return "unknown";
   if (msg.includes("duplicate key") || /unique/i.test(msg))
-    return "duplicateDepartment";
+    return "duplicateLevel";
   if (msg.includes("permission")) return "noPermission";
   if (msg.includes("null value")) return "missingRequired";
   if (msg.includes("network")) return "network";
@@ -209,7 +209,7 @@ export default function LevelsClient() {
 
       {!!error && (
         <p className="text-sm text-destructive" role="alert">
-          {e(`Errors.${error}`)}
+          {e(error)}
         </p>
       )}
 
