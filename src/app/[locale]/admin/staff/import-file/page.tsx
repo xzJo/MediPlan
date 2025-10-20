@@ -31,7 +31,6 @@ export default async function ImportFilePage({
   _params,
   searchParams,
 }: {
-  // On your Next version, these are Promises:
   _params: Promise<{ locale: string }>;
   searchParams: Promise<{ uploadId?: string }>;
 }) {
@@ -43,8 +42,7 @@ export default async function ImportFilePage({
   const path = Buffer.from(uploadId, "base64url").toString("utf8");
   const fileExt = extFromPath(path);
 
-  // Request-scoped (RLS) client using this request's cookies
-  const cookieStore = await cookies(); // ✅ await in your setup
+  const cookieStore = await cookies();
   const rls = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
@@ -59,7 +57,7 @@ export default async function ImportFilePage({
     }
   );
 
-  // Hospital (optional if RLS already restricts rows)
+  // Hospital
   const { data: profile } = await rls
     .from("profiles")
     .select("hospitalId")
@@ -90,7 +88,6 @@ export default async function ImportFilePage({
     .map((l) => ({ id: String(l.id), name: l.name ?? "" }))
     .filter((l) => l.name !== "");
 
-  // Service-role client for Storage signed URL
   const admin = createClient(
     process.env.SUPABASE_URL!,
     process.env.SUPABASE_SERVICE_ROLE_KEY!

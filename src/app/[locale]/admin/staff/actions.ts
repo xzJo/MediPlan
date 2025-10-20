@@ -84,6 +84,12 @@ export async function fetchDepartmentsAndLevels(): Promise<{
   return { departments, levels };
 }
 
+/** ===== Viewer perms ===== */
+export async function fetchViewerPerms() {
+  const { role } = await getViewerContext();
+  return { canInvite: role === "admin" } as const;
+}
+
 /** ===== Bulk update schema & action ===== */
 const UpdateRowSchema = z.object({
   id: z.string().uuid(),
@@ -185,12 +191,6 @@ export async function deleteStaffBulk(ids: unknown) {
 
 function mapStaffRoleToInvite(role: "STAFF" | "SCHEDULER"): JobRole {
   return role === "SCHEDULER" ? "SCHEDULER" : "STAFF";
-}
-
-/** ===== Viewer perms ===== */
-export async function fetchViewerPerms() {
-  const { role } = await getViewerContext();
-  return { canInvite: role === "admin" } as const;
 }
 
 export async function inviteStaffBulk(staffIds: string[]) {

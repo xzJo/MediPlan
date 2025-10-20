@@ -22,28 +22,20 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { useTranslations } from "next-intl";
-
-// ---------- Types ----------
-type Option = { id: string; name: string };
-
-const ALLOWED_ROLES = ["STAFF", "SCHEDULER"] as const;
-type AllowedRole = (typeof ALLOWED_ROLES)[number];
-
-const TARGET_FIELDS = [
-  "name",
-  "department",
-  "departmentId",
-  "role",
-  "staffId",
-  "email",
-  "phone",
-  "experience",
-  "level",
-  "levelId",
-  "__skip__",
-] as const;
-
-type TargetField = (typeof TARGET_FIELDS)[number];
+import {
+  Option,
+  ALLOWED_ROLES,
+  AllowedRole,
+  TARGET_FIELDS,
+  TargetField,
+  Column,
+  ResolvePayload,
+  safeString,
+  norm,
+  indexByNorm,
+  colLabel,
+  reasonTextWith,
+} from "./action";
 
 type Props = {
   signedUrl: string;
@@ -52,57 +44,10 @@ type Props = {
   levels: Option[];
 };
 
-type Column = {
-  index: number; // 0-based file column index
-  sample: string[]; // preview values
-};
-
-type ResolvePayload = {
-  department?: Record<
-    string,
-    { type: "existing"; id: string } | { type: "new"; name: string }
-  >;
-  level?: Record<
-    string,
-    { type: "existing"; id: string } | { type: "new"; name: string }
-  >;
-  role?: Record<string, AllowedRole>;
-};
-
-// ---------- Helpers ----------
-const safeString = (v: unknown): string => {
-  if (v == null) return "";
-  if (typeof v === "string") return v;
-  try {
-    return String(v);
-  } catch {
-    return "";
-  }
-};
-
 const renderCell = (v: unknown) => {
   if (v == null || v === "") return "—";
   const s = safeString(v);
   return <span className="break-all line-clamp-3">{s}</span>;
-};
-
-const norm = (s: string) => s.trim().replace(/\s+/g, " ").toLowerCase();
-
-const indexByNorm = (opts: Option[]) => {
-  const map = new Map<string, Option>();
-  opts.forEach((o) => map.set(norm(o.name), o));
-  return map;
-};
-
-const colLabel = (i: number) => {
-  // Excel-like: A, B, ..., Z, AA, AB...
-  let n = i;
-  let s = "";
-  while (n >= 0) {
-    s = String.fromCharCode((n % 26) + 65) + s;
-    n = Math.floor(n / 26) - 1;
-  }
-  return `Column ${s}`;
 };
 
 // ---------- Component ----------
@@ -113,6 +58,11 @@ export default function ImportMappingClient({
   levels,
 }: Props) {
   const t = useTranslations("ImportMapping");
+  const translateAdapter = (key: string, ...args: unknown[]) => {
+    const fn = t as unknown as (k: string, ...a: unknown[]) => unknown;
+    return String(fn(key, ...args));
+  };
+  const rt = reasonTextWith(translateAdapter);
 
   const [loading, setLoading] = useState(true);
   const [rows, setRows] = useState<string[][]>([]);
@@ -232,32 +182,6 @@ export default function ImportMappingClient({
       return next;
     });
   };
-
-  // ---------- Reason translations (Option A) ----------
-  type ReasonKey =
-    | "missing_required"
-    | "duplicate_in_file_email"
-    | "duplicate_in_file_staffId"
-    | "duplicate_in_file_phone"
-    | "existing_email"
-    | "existing_staffId"
-    | "existing_phone";
-
-  const KNOWN_REASONS: Record<ReasonKey, true> = {
-    missing_required: true,
-    duplicate_in_file_email: true,
-    duplicate_in_file_staffId: true,
-    duplicate_in_file_phone: true,
-    existing_email: true,
-    existing_staffId: true,
-    existing_phone: true,
-  };
-
-  function reasonText(reasons: string[]) {
-    return reasons
-      .map((r) => (r in KNOWN_REASONS ? t(`reasons.${r as ReasonKey}`) : r))
-      .join("; ");
-  }
 
   // Server commit
   async function commitToServer(resolve?: ResolvePayload) {
@@ -817,7 +741,7 @@ export default function ImportMappingClient({
                         <td className="py-2 px-3 break-all">
                           {s.phone || "—"}
                         </td>
-                        <td className="py-2 px-3">{reasonText(s.reasons)}</td>
+                        <td className="py-2 px-3">{rt(s.reasons)}</td>
                       </tr>
                     ))}
                   </tbody>
