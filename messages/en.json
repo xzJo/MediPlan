@@ -391,6 +391,12 @@
     "role": {
       "STAFF": "Staff",
       "SCHEDULER": "Scheduler"
+    },
+
+    "tab": {
+      "joined": "Joined",
+      "invited": "Invited",
+      "notInvited": "Not invited"
     }
   },
 

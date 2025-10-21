@@ -387,6 +387,12 @@
     "role": {
       "STAFF": "员工",
       "SCHEDULER": "排班员"
+    },
+
+    "tab": {
+      "joined": "已加入",
+      "invited": "已邀请",
+      "notInvited": "未邀请"
     }
   },
 

@@ -16,7 +16,11 @@ export type StaffItem = {
   departmentName: string | null;
   levelId: string | null;
   levelName: string | null;
+  latestInviteStatus?: "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED" | null;
 };
+
+/** Tab value */
+export type TabValue = "JOINED" | "INVITED" | "NOT_INVITED";
 
 /** Option for selects (departments, levels, etc.) */
 export type Option = {

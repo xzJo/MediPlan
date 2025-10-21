@@ -45,6 +45,11 @@ export async function fetchStaffList(): Promise<StaffItem[]> {
       levelId: true,
       department: { select: { name: true } },
       level: { select: { name: true } },
+      invites: {
+        orderBy: { expiresAt: "desc" },
+        take: 1,
+        select: { status: true },
+      },
     },
   });
 
@@ -60,6 +65,7 @@ export async function fetchStaffList(): Promise<StaffItem[]> {
     departmentName: r.department?.name ?? null,
     levelId: r.levelId,
     levelName: r.level?.name ?? null,
+    latestInviteStatus: r.invites[0]?.status ?? null,
   }));
 }
 

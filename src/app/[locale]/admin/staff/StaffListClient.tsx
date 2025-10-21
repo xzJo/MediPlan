@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useTransition } from "react";
 import { useTranslations } from "next-intl";
-import { StaffItem, Option, EditRow } from "./types";
+import { StaffItem, Option, EditRow, TabValue } from "./types";
 import { updateStaffBulk, deleteStaffBulk, inviteStaffBulk } from "./actions";
 import { FiltersBar } from "./components/FiltersBar";
 import { ActionsBar } from "./components/ActionsBar";
@@ -17,6 +17,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
 
@@ -68,6 +69,9 @@ export function StaffListClient({
   );
   const [levelFilter, setLevelFilter] = useState<string | null>(null);
 
+  // Tabs
+  const [tab, setTab] = useState<TabValue>("JOINED");
+
   /** ====== FILTERED LIST ====== */
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
@@ -91,6 +95,16 @@ export function StaffListClient({
             .includes(q)
         );
 
+    // Tab filter
+    arr = arr.filter((it) => {
+      const s = it.latestInviteStatus;
+      if (tab === "JOINED") return s === "ACCEPTED";
+      if (tab === "INVITED") return s === "PENDING";
+      if (tab === "NOT_INVITED")
+        return !s || s === "EXPIRED" || s === "REVOKED";
+      return true;
+    });
+
     // Department filter
     if (deptFilter) arr = arr.filter((it) => it.departmentId === deptFilter);
     // Role filter
@@ -99,7 +113,7 @@ export function StaffListClient({
     if (levelFilter) arr = arr.filter((it) => it.levelId === levelFilter);
 
     return arr;
-  }, [items, query, deptFilter, roleFilter, levelFilter]);
+  }, [items, query, deptFilter, roleFilter, levelFilter, tab]);
 
   // Check if all visible items are selected
   const allSelected =
@@ -262,6 +276,20 @@ export function StaffListClient({
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
+
+      {/* Tabs */}
+      <Tabs
+        value={tab}
+        onValueChange={(v: string) => setTab(v as TabValue)}
+        className="mb-4"
+      >
+        <TabsList>
+          <TabsTrigger value="JOINED">{t("tab.joined")}</TabsTrigger>
+          <TabsTrigger value="INVITED">{t("tab.invited")}</TabsTrigger>
+          <TabsTrigger value="NOT_INVITED">{t("tab.notInvited")}</TabsTrigger>
+        </TabsList>
+      </Tabs>
+
       <div className="mb-4 flex flex-row sm:flex-col md:flex-row md:items-center md:justify-between gap-3">
         {/* Filters bar */}
         <FiltersBar
