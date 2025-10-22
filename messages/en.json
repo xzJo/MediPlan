@@ -601,7 +601,12 @@
 
   "Settings": {
     "title": "Settings",
-    "resetPassword": "Reset password"
+    "general": "General",
+    "security": "Security",
+    "language": "Language",
+    "resetPassword": "Reset password",
+    "logout": "Logout",
+    "sectionsLabel": "Settings sections"
   },
 
   "nav": {
