@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/select";
 import { toast } from "sonner";
 import { Trash2 } from "lucide-react";
+import BackButton from "@/components/BackButton";
 
 type Option = { id: string; name: string };
 
@@ -95,6 +96,7 @@ export default function AddManuallyClient({
 
   return (
     <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
+      <BackButton />
       <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <h1 className="text-xl font-semibold">{t("title")}</h1>
         <div className="flex gap-2">
