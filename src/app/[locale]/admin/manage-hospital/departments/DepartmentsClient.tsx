@@ -23,6 +23,7 @@ import {
   DeptRow,
 } from "./action";
 import { supabase } from "@/lib/supabaseClient";
+import BackButton from "@/components/BackButton";
 
 type ErrorKey =
   | "notAuthenticated"
@@ -222,6 +223,7 @@ export default function DepartmentsClient() {
 
   return (
     <div className="px-4 sm:px-8 md:px-16 lg:px-32 xl:px-40 space-y-8">
+      <BackButton />
       <div className="flex items-center justify-between gap-3">
         <h1 className="text-3xl font-bold">{t("title")}</h1>
         <Button onClick={() => setIsAddOpen(true)}>{t("actions.add")}</Button>
