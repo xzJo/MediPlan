@@ -1,26 +1,22 @@
-// app/(app)/[locale]/settings/page.tsx
-"use client";
-
-import { useTranslations, useLocale } from "next-intl";
-import Link from "next/link";
+// app/[locale]/settings/page.tsx
+import type { Metadata } from "next";
+import SettingsClient from "./SettingsClient";
 import { TopNav } from "@/components/TopNav";
 
-export default function SettingsPage() {
-  const locale = useLocale();
-  const t = useTranslations("Settings");
+export const metadata: Metadata = {
+  title: "Settings",
+};
 
+interface Props {
+  params: { locale: string };
+}
+
+export default async function SettingsPage({ params: { locale } }: Props) {
   return (
     <>
       <TopNav />
-      <div className="p-6 ">
-        <p className="text-sm text-muted-foreground">
-          <Link
-            href={`/${locale}/request-password-reset`}
-            className="text-primary hover:underline"
-          >
-            {t("resetPassword")}
-          </Link>
-        </p>
+      <div className="container mx-auto p-6">
+        <SettingsClient locale={locale} />
       </div>
     </>
   );

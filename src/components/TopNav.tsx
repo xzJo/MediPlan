@@ -28,6 +28,31 @@ interface UserProfile {
   role: "admin" | "staff" | "scheduler";
 }
 
+function TopNavSkeleton() {
+  return (
+    <nav className="bg-white border-b px-4 sm:px-6 py-3 animate-pulse">
+      <div className="flex items-center justify-between">
+        {/* Left: Links Skeleton */}
+        <div className="flex items-center">
+          <div className="hidden md:flex gap-6">
+            <div className="h-4 w-20 bg-gray-200 rounded"></div>
+            <div className="h-4 w-24 bg-gray-200 rounded"></div>
+            <div className="h-4 w-16 bg-gray-200 rounded"></div>
+          </div>
+          {/* Mobile Menu Toggle Skeleton */}
+          <div className="md:hidden h-5 w-5 bg-gray-200 rounded"></div>
+        </div>
+
+        {/* Right: Role + Avatar Skeleton */}
+        <div className="flex items-center gap-3">
+          <div className="h-4 w-16 bg-gray-200 rounded"></div>
+          <div className="h-8 w-8 bg-gray-200 rounded-full"></div>
+        </div>
+      </div>
+    </nav>
+  );
+}
+
 export function TopNav() {
   const t = useTranslations("TopNav");
 
@@ -76,7 +101,7 @@ export function TopNav() {
   };
 
   if (!profile) {
-    return null;
+    return <TopNavSkeleton />;
   }
 
   const links = roleLinks[profile.role] || [];

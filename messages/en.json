@@ -109,6 +109,21 @@
     }
   },
 
+  "ResetPassword": {
+    "title": "Reset password",
+    "newPassword": {
+      "label": "New password"
+    },
+    "confirmPassword": {
+      "label": "Confirm password"
+    },
+    "submit": "Update password",
+    "updating": "Updating...",
+    "success": "Password updated successfully. You have been signed out.",
+    "invalidSession": "Invalid or expired link.",
+    "checkingLink": "Checking link..."
+  },
+
   "Unauthorized": {
     "title": "Access denied",
     "message": "You are not authorised to access this page.",
@@ -248,7 +263,8 @@
       "saved": "Saved {count} staff",
       "saveFailed": "Save failed",
       "validationFailed": "Validation failed",
-      "uniqueViolation": "Email or Staff ID already exists in this hospital. Please fix duplicates and try again."
+      "uniqueViolation": "Email or Staff ID already exists in this hospital. Please fix duplicates and try again.",
+      "dbError": "An unexpected database error occurred. Please try again later or contact support if the issue persists."
     },
     "validation": {
       "nameRequired": "Name is required",
@@ -305,6 +321,10 @@
     "saving": "Saving…",
     "departmentPlaceholder": "Department",
     "levelPlaceholder": "Level",
+    "search": "Search",
+    "allDepartments": "All Departments",
+    "allRoles": "All Roles",
+    "allLevels": "All Levels",
     "placeholders": {
       "none": "None"
     },
@@ -364,14 +384,22 @@
       "email": "Email",
       "phone": "Phone",
       "experience": "Experience",
-      "level": "Level"
+      "level": "Level",
+      "actions": "Actions"
     },
 
     "role": {
       "STAFF": "Staff",
       "SCHEDULER": "Scheduler"
+    },
+
+    "tab": {
+      "joined": "Joined",
+      "invited": "Invited",
+      "notInvited": "Not invited"
     }
   },
+
   "ImportMapping": {
     "fields": {
       "name": "Name",
@@ -440,12 +468,18 @@
       "existing_email": "Email already exists in staff list",
       "existing_staffId": "Staff ID already exists in staff list",
       "existing_phone": "Phone number already exists in staff list"
+    },
+    "errors": {
+      "loadFailed": "Failed to load file",
+      "downloadFailed": "Failed to download uploaded file"
     }
   },
+
   "ImportFilePage": {
     "title": "Select Column Headers",
     "subtitle": "Choose a target header for each column. Remove any unused columns."
   },
+
   "Schedule": {
     "title": "Schedule Management",
     "controls": "Schedule Controls",
@@ -467,6 +501,7 @@
     "reSolve": "Re-solve",
     "editInstructions": "Click on cells to toggle locks"
   },
+
   "ManageShifts": {
     "title": "Manage Shifts",
     "selectDepartment": "Select Department",
@@ -537,6 +572,7 @@
       "actions": "Actions"
     }
   },
+
   "LeaveRequests": {
     "kinds": {
       "FULL_DAY": "Full Day",
@@ -565,22 +601,12 @@
 
   "Settings": {
     "title": "Settings",
-    "resetPassword": "Reset password"
-  },
-
-  "ResetPassword": {
-    "title": "Reset password",
-    "newPassword": {
-      "label": "New password"
-    },
-    "confirmPassword": {
-      "label": "Confirm password"
-    },
-    "submit": "Update password",
-    "updating": "Updating...",
-    "success": "Password updated successfully. You have been signed out.",
-    "invalidSession": "Invalid or expired link.",
-    "checkingLink": "Checking link..."
+    "general": "General",
+    "security": "Security",
+    "language": "Language",
+    "resetPassword": "Reset password",
+    "logout": "Logout",
+    "sectionsLabel": "Settings sections"
   },
 
   "nav": {

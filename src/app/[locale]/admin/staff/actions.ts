@@ -1,4 +1,4 @@
-// app/locale/admin/staff/action.ts
+// app/locale/admin/staff/actions.ts
 "use server";
 
 import { prisma } from "@/server/prisma";
@@ -45,6 +45,11 @@ export async function fetchStaffList(): Promise<StaffItem[]> {
       levelId: true,
       department: { select: { name: true } },
       level: { select: { name: true } },
+      invites: {
+        orderBy: { expiresAt: "desc" },
+        take: 1,
+        select: { status: true },
+      },
     },
   });
 
@@ -60,6 +65,7 @@ export async function fetchStaffList(): Promise<StaffItem[]> {
     departmentName: r.department?.name ?? null,
     levelId: r.levelId,
     levelName: r.level?.name ?? null,
+    latestInviteStatus: r.invites[0]?.status ?? null,
   }));
 }
 
@@ -82,6 +88,12 @@ export async function fetchDepartmentsAndLevels(): Promise<{
     }),
   ]);
   return { departments, levels };
+}
+
+/** ===== Viewer perms ===== */
+export async function fetchViewerPerms() {
+  const { role } = await getViewerContext();
+  return { canInvite: role === "admin" } as const;
 }
 
 /** ===== Bulk update schema & action ===== */
@@ -185,12 +197,6 @@ export async function deleteStaffBulk(ids: unknown) {
 
 function mapStaffRoleToInvite(role: "STAFF" | "SCHEDULER"): JobRole {
   return role === "SCHEDULER" ? "SCHEDULER" : "STAFF";
-}
-
-/** ===== Viewer perms ===== */
-export async function fetchViewerPerms() {
-  const { role } = await getViewerContext();
-  return { canInvite: role === "admin" } as const;
 }
 
 export async function inviteStaffBulk(staffIds: string[]) {
