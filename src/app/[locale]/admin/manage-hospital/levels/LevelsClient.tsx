@@ -200,6 +200,21 @@ export default function LevelsClient() {
     setBusy(false);
   };
 
+  // handle Enter key for add and rename inputs
+  const onAddKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!addDisabled) handleAdd();
+    }
+  };
+
+  const onRenameKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      if (!busy && renameValue.trim()) handleRename();
+    }
+  };
+
   return (
     <div className="px-4 sm:px-8 md:px-16 lg:px-32 xl:px-40 space-y-8">
       <div className="flex items-center justify-between gap-3">
@@ -265,6 +280,7 @@ export default function LevelsClient() {
           <Input
             value={newLevel}
             onChange={(e) => setNewLevel(capitalizeFirstLetter(e.target.value))}
+            onKeyDown={onAddKeyDown}
             placeholder={t("placeholders.levelName")}
             autoFocus
           />
@@ -316,6 +332,7 @@ export default function LevelsClient() {
           <Input
             value={renameValue}
             onChange={(e) => setRenameValue(e.target.value)}
+            onKeyDown={onRenameKeyDown}
             placeholder={t("placeholders.newName")}
             autoFocus
           />
