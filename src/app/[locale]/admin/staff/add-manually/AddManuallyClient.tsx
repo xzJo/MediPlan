@@ -10,6 +10,7 @@ import {
   type StaffRowInput,
 } from "../_shared/schema";
 import { createStaffBulk } from "./action";
+import { useRouter } from "next/navigation";
 
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -47,6 +48,7 @@ export default function AddManuallyClient({
   locale: string;
 }) {
   const t = useTranslations("AddStaffManually");
+  const router = useRouter();
   const [deps] = useState<Option[]>(initialDeps || []);
   const [levels] = useState<Option[]>(initialLevels || []);
   const [rows, setRows] = useState<StaffRowInput[]>([{ ...EMPTY_ROW }]);
@@ -84,6 +86,7 @@ export default function AddManuallyClient({
       if (res.ok) {
         toast.success(t("toasts.saved", { count: res.count }));
         setRows([{ ...EMPTY_ROW }]);
+        router.push("/admin/staff");
       } else {
         toast.error(t(res.messageKey) ?? t("toasts.saveFailed"));
       }
