@@ -43,9 +43,17 @@ export function Loader({
 
   if (fullscreen) {
     return (
-      <main className="grid min-h-screen place-items-center bg-background text-foreground">
-        <div role="status" aria-live="polite" aria-busy="true">
-          {content}
+      <main className="grid min-h-screen items-center justify-center bg-background text-foreground">
+        <div
+          role="status"
+          aria-live="polite"
+          aria-busy="true"
+          className="flex flex-col items-center text-center"
+        >
+          {spinner}
+          <p className="mt-4 text-sm text-muted-foreground">
+            {t("redirecting")}
+          </p>
         </div>
       </main>
     );
