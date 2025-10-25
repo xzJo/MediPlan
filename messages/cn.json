@@ -1,6 +1,7 @@
 {
   "Loader": {
-    "loading": "加载中..."
+    "loading": "加载中...",
+    "redirecting": "请稍等片刻，我们马上带您前往。"
   },
 
   "Landing": {

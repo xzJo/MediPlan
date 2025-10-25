@@ -1,5 +1,8 @@
 {
-  "Loader": { "loading": "Loading..." },
+  "Loader": {
+    "loading": "Loading",
+    "redirecting": "Just a moment. We will take you there soon."
+  },
 
   "Landing": {
     "title": "Welcome to MediPlan",
