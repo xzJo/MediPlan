@@ -1,3 +1,4 @@
+// app/api/schedule/runs/[runId]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
@@ -90,13 +91,27 @@ async function validateSchedulerForDepartment(
   return false;
 }
 
+/**
+ * NOTE: params is declared as non-optional Promise<{ runId: string }>
+ * (this matches Next's generated types which expect Promise<any>).
+ */
 export async function GET(
   req: NextRequest,
-  { params }: { params: { runId: string } }
+  {
+    params,
+  }: {
+    params: Promise<{ runId: string }>; // <-- non-optional Promise form
+  }
 ) {
   try {
+    // Await the params. 'await' accepts both a Promise or a plain object at runtime.
+    const resolvedParams = await params;
+    const runId = (resolvedParams?.runId ?? "") as string;
+    if (!runId) {
+      return NextResponse.json({ error: "Missing runId" }, { status: 400 });
+    }
+
     const userContext = await getUserContext();
-    const { runId } = params;
 
     // Get the run with department info
     const run = await prisma.scheduleRun.findUnique({
@@ -152,6 +167,12 @@ export async function GET(
     const err = error as Error;
     if (err.message === "notAuthenticated") {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+    if (err.message === "hospitalNotFound") {
+      return NextResponse.json(
+        { error: "Hospital not found" },
+        { status: 404 }
+      );
     }
     return NextResponse.json(
       { error: "Internal server error" },

@@ -26,7 +26,7 @@ function isWritable(
   return typeof store.set === "function";
 }
 
-const getSupabaseServer = async (): Promise<SupabaseClient> => {
+const getSupabaseServer = async () => {
   const store = (await cookies()) as unknown as CookieStoreLike;
 
   return createServerClient(

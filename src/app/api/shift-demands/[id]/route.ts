@@ -1,3 +1,4 @@
+// app/api/shift-demands/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
@@ -120,11 +121,22 @@ const UpdateDemandSchema = z.object({
   required: z.coerce.number().int().min(0).max(99),
 });
 
+/**
+ * NOTE: params is declared as non-optional Promise<{ id: string }>
+ * (matches Next's generated types which expect Promise<any>).
+ * We `await params` at runtime and guard that id exists.
+ */
 export async function PUT(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const resolved = await params;
+    const id = (resolved?.id ?? "") as string;
+    if (!id) {
+      return NextResponse.json({ error: "Missing id" }, { status: 400 });
+    }
+
     const userContext = await getUserContext();
     if (userContext.role !== AppRole.scheduler) {
       return NextResponse.json(
@@ -133,7 +145,6 @@ export async function PUT(
       );
     }
 
-    const { id } = params;
     const body = await req.json();
     const parse = UpdateDemandSchema.safeParse(body);
     if (!parse.success) {
@@ -167,6 +178,18 @@ export async function PUT(
       include: { template: { select: { code: true } } },
     });
 
+    // Optionally log (before/after). You can fill `before` if needed.
+    logOperation(
+      "PUT",
+      userContext.userId,
+      userContext.hospitalId,
+      demand.departmentId,
+      "shift_demand",
+      id,
+      demand,
+      updated
+    );
+
     return NextResponse.json({ demand: updated });
   } catch (error: unknown) {
     const err = error as Error;
@@ -187,9 +210,15 @@ export async function PUT(
 
 export async function PATCH(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const resolved = await params;
+    const id = (resolved?.id ?? "") as string;
+    if (!id) {
+      return NextResponse.json({ error: "Missing id" }, { status: 400 });
+    }
+
     const userContext = await getUserContext();
 
     // Only schedulers can update demands
@@ -200,7 +229,6 @@ export async function PATCH(
       );
     }
 
-    const { id } = params;
     const body = await req.json();
     const validationResult = ShiftDemandUpdateSchema.safeParse(body);
 
@@ -288,9 +316,15 @@ export async function PATCH(
 
 export async function DELETE(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const resolved = await params;
+    const id = (resolved?.id ?? "") as string;
+    if (!id) {
+      return NextResponse.json({ error: "Missing id" }, { status: 400 });
+    }
+
     const userContext = await getUserContext();
 
     // Only schedulers can delete demands
@@ -300,8 +334,6 @@ export async function DELETE(
         { status: 403 }
       );
     }
-
-    const { id } = params;
 
     // Get existing demand
     const existingDemand = await prisma.shiftDemand.findUnique({

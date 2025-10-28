@@ -6,11 +6,15 @@ export const metadata: Metadata = {
   title: "Accept invite",
 };
 
+type SearchParamsObj = { token?: string } | undefined;
+
 type PageProps = {
-  searchParams?: { token?: string };
+  searchParams?: Promise<SearchParamsObj>;
 };
 
-export default function Page({ searchParams }: PageProps) {
-  const token = searchParams?.token ?? "";
+export default async function Page({ searchParams }: PageProps) {
+  const resolved = (await Promise.resolve(searchParams)) as SearchParamsObj;
+  const token = resolved?.token ?? "";
+
   return <AcceptInviteClient token={token} />;
 }

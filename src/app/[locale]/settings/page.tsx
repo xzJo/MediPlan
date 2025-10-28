@@ -8,10 +8,14 @@ export const metadata: Metadata = {
 };
 
 interface Props {
-  params: { locale: string };
+  params?: Promise<{ locale: string }>;
 }
 
-export default async function SettingsPage({ params: { locale } }: Props) {
+export default async function SettingsPage({ params }: Props) {
+  const resolvedParams = await (params ??
+    Promise.resolve({} as { locale?: string }));
+  const locale = (resolvedParams?.locale as string) ?? "cn";
+
   return (
     <>
       <TopNav />
