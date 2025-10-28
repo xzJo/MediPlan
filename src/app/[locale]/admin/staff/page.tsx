@@ -10,11 +10,12 @@ import { StaffItem, Option } from "./types";
 import { getTranslations } from "next-intl/server";
 
 interface StaffListPageProps {
-  params: { locale: string };
+  params?: Promise<{ locale: string }>;
 }
 
 export default async function StaffListPage({ params }: StaffListPageProps) {
-  const resolvedParams = await params;
+  const resolvedParams = await (params ??
+    Promise.resolve({} as { locale?: string }));
   const locale: Locale = (resolvedParams?.locale as Locale) ?? "cn";
   const t = await getTranslations("StaffList");
 

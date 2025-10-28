@@ -1,4 +1,4 @@
-// app/[locale]/admin/staff/add-manually/page.tsx (Server component)
+// app/[locale]/admin/staff/add-manually/page.tsx
 
 import React from "react";
 import AddManuallyClient from "./AddManuallyClient";
@@ -6,7 +6,7 @@ import { fetchDepartmentsAndLevels } from "./action";
 import { Locale } from "next-intl";
 
 interface StaffAddPageProps {
-  params: { locale?: string } | Promise<{ locale?: string }>;
+  params?: Promise<{ locale?: string }>;
 }
 
 export default async function Page(props: StaffAddPageProps) {

@@ -1,9 +1,11 @@
+// app/api/shift-demands/bulk-upsert/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { ShiftDemandBulkUpsertSchema } from "../schema";
 import { AppRole, JobRole } from "@/generated/prisma";
+import type { ShiftDemand, Prisma } from "@/generated/prisma"; // <- use your generated client
 
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
@@ -115,6 +117,25 @@ function logOperation(
   );
 }
 
+type UpsertOp = {
+  type: "upsert";
+  data: {
+    hospitalId: string;
+    departmentId: string;
+    date: Date;
+    templateId: string;
+    required: number;
+  };
+};
+
+type UpdateManyOp = {
+  type: "updateMany";
+  where: Prisma.ShiftDemandWhereInput; // <- precise Prisma where input
+  data: Prisma.ShiftDemandUpdateManyMutationInput;
+};
+
+type Operation = UpsertOp | UpdateManyOp;
+
 export async function POST(req: NextRequest) {
   try {
     const userContext = await getUserContext();
@@ -180,8 +201,8 @@ export async function POST(req: NextRequest) {
     const templateMap = new Map(templates.map((t) => [t.code, t.id]));
 
     // Process items
-    const results = [];
-    const operations = [];
+    const results: Array<ShiftDemand & { template: { code: string } }> = [];
+    const operations: Operation[] = [];
 
     if (mode === "merge") {
       // Merge mode: upsert non-zeros, leave existing unchanged

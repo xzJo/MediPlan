@@ -27,16 +27,14 @@ function extFromPath(path: string) {
 }
 
 export default async function ImportFilePage({
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  _params,
   searchParams,
 }: {
-  _params: Promise<{ locale: string }>;
-  searchParams: Promise<{ uploadId?: string }>;
+  searchParams?: Promise<{ uploadId?: string }>;
 }) {
   const t = await getTranslations("ImportFilePage");
 
-  const { uploadId } = await searchParams;
+  const sp = await (searchParams ?? Promise.resolve({}));
+  const uploadId = (sp as { uploadId?: string }).uploadId ?? "";
   if (!uploadId) return notFound();
 
   const path = Buffer.from(uploadId, "base64url").toString("utf8");
