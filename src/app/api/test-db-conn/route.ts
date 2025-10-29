@@ -1,5 +1,4 @@
 import net from "net";
-
 export async function GET() {
   const url = process.env.DATABASE_URL ?? "";
   const hostMatch = url.match(/@([^:/]+)(?::(\d+))?/);
