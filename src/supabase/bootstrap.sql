@@ -14,30 +14,9 @@ alter default privileges in schema public
 alter default privileges in schema public
   grant usage, select on sequences to anon, authenticated;
 
--- 3) Ensure expected defaults exist (UUID, timestamps)
--- HOSPITALS
-alter table if exists public.hospitals
-  alter column id set default gen_random_uuid(),
-  alter column "createdAt" set default now();
-
--- PROFILES
-alter table if exists public.profiles
-  alter column "createdAt" set default now();
-
--- DEPARTMENTS
-alter table if exists public.departments
-  alter column id set default gen_random_uuid(),
-  alter column "createdAt" set default now();
-
--- LEVELS
-alter table if exists public.levels
-  alter column id set default gen_random_uuid(),
-  alter column "createdAt" set default now();
-
--- STAFF
-alter table if exists public.staff
-  alter column id set default gen_random_uuid(),
-  alter column "createdAt" set default now();
+-- *** REMOVED SECTION 3: SCHEMA DEFAULTS ***
+-- *** Prisma will manage column defaults like gen_random_uuid() and now() ***
+-- *** To avoid the drift. ***
 
 -- 4) TURN ON RLS (locks down access)
 alter table if exists public.profiles    enable row level security;
@@ -202,7 +181,6 @@ $$;
 
 alter table shift_templates  enable row level security;
 alter table shift_demands    enable row level security;
-alter table schedule_runs    enable row level security;
 alter table assignments      enable row level security;
 alter table unavailabilities enable row level security;
 
@@ -311,19 +289,6 @@ using (
       and p.role in ('admin','scheduler')
   )
 );
-
-create policy "scheduler insert schedule_runs in own dept"
-on schedule_runs for insert
-with check ( is_scheduler_in_dept(schedule_runs."departmentId") );
-
-create policy "scheduler update schedule_runs in own dept"
-on schedule_runs for update
-using     ( is_scheduler_in_dept(schedule_runs."departmentId") )
-with check( is_scheduler_in_dept(schedule_runs."departmentId") );
-
-create policy "scheduler delete schedule_runs in own dept"
-on schedule_runs for delete
-using ( is_scheduler_in_dept(schedule_runs."departmentId") );
 
 create policy "read assignments same hospital"
 on assignments for select
