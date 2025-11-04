@@ -4,14 +4,13 @@ import { z } from "zod";
 export const ConstraintPrioritySchema = z.enum(["HARD", "SOFT"]);
 export type ConstraintPriority = z.infer<typeof ConstraintPrioritySchema>;
 
-const DayOfWeekSchema = z.array(z.string()).nullable(); // e.g., ["MON", "FRI"]
 export const ScopeSchema = z.object({
-  hospitalId: z.uuid(),
+  hospitalId: z.uuid().nullable(),
   departmentId: z.uuid().nullable(),
   levelId: z.uuid().nullable(),
   staffIds: z.array(z.uuid()).nullable(),
-  shiftTemplateIds: z.array(z.string()).nullable(), // shift templates often use CUIDs or short IDs
-  dayOfWeek: DayOfWeekSchema,
+  shiftTemplateIds: z.array(z.string()).nullable(),
+  dayOfWeek: z.array(z.string()).nullable(), // e.g., ["MON", "FRI"]
   startDate: z
     .string()
     .regex(/^\d{4}-\d{2}-\d{2}$/)

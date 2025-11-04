@@ -1,8 +1,8 @@
 // services/langchain/src/parser/parser.ts
 import pRetry from "p-retry";
-import { makeDeepSeekClient } from "../client/langchainClient";
-import { PARSE_PROMPT } from "./deepseek_prompt";
-import { DynamicConstraintSchema, type DynamicConstraint } from "./schema";
+import { makeDeepSeekClient } from "../client/langchainClient.ts";
+import { PARSE_PROMPT } from "./prompt_template.ts";
+import { DynamicConstraintSchema, type DynamicConstraint } from "./schema.ts";
 import { HumanMessage } from "@langchain/core/messages";
 
 /**
@@ -26,7 +26,6 @@ function extractFirstJsonObject(text: string): string {
     } else if (ch === "\\") {
       escape = true;
     } else if (ch === '"' || ch === "'") {
-      // toggle inString only for " and ' (note: naive but sufficient for JSON)
       inString = !inString;
     } else if (!inString) {
       if (ch === "{") depth++;
@@ -149,23 +148,5 @@ export async function parseConstraint(
     throw err;
   }
 }
-
-/**
- * Example usage:
- *
- * import { parseConstraint } from "./parser";
- *
- * const userText = "No nurse should work more than 5 consecutive days in ICU between 2025-11-01 and 2025-11-30.";
- * const scheduleId = "clu3..."; // your schedule id
- *
- * parseConstraint(userText, scheduleId)
- *   .then(({ parsed, raw }) => {
- *     // persist parsed to DB (prisma.dynamicConstraint.create ...)
- *     // show parsed in UI for user to confirm
- *   })
- *   .catch(err => {
- *     // set constraint.status = ERROR in DB and surface raw for human review
- *   });
- */
 
 export type ParseResult = { parsed: DynamicConstraint; raw: string };
