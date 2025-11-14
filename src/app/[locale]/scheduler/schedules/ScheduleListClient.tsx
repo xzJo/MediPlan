@@ -77,15 +77,48 @@ export default function ScheduleListClient({
     return { start, end };
   }
 
-  // Create schedule
+  // a small runtime extractor that is type-safe
+  // safe extractor — no `any`, operates on `unknown`
+  // safe extractor — no `any`, operates on `unknown`
+  // safe extractor — no `any`, operates on `unknown`
+  // safe extractor — no `any`, no unused types
+  function extractIdFromCreateResponse(obj: unknown): string | undefined {
+    if (obj === null || typeof obj !== "object") return undefined;
+    const o = obj as Record<string, unknown>;
+
+    // { id: "..." }
+    if ("id" in o && typeof o["id"] === "string") return o["id"] as string;
+
+    // { data: { id: "..." } }
+    if ("data" in o && o.data !== null && typeof o.data === "object") {
+      const data = o.data as Record<string, unknown>;
+      if ("id" in data && typeof data["id"] === "string")
+        return data["id"] as string;
+    }
+
+    // { schedule: { id: "..." } }
+    if (
+      "schedule" in o &&
+      o.schedule !== null &&
+      typeof o.schedule === "object"
+    ) {
+      const schedule = o.schedule as Record<string, unknown>;
+      if ("id" in schedule && typeof schedule["id"] === "string")
+        return schedule["id"] as string;
+    }
+
+    return undefined;
+  }
+
   async function onCreateSchedule() {
     setCreating(true);
     try {
       const whoami = await apiGet<{
-        hospitalId: string;
-        departmentId: string;
-        user: { id: string };
+        hospitalId?: string;
+        departmentId?: string;
+        user?: { id?: string };
       }>("/api/whoami");
+
       if (!whoami?.hospitalId || !whoami?.departmentId) {
         alert("Hospital or department not found");
         setCreating(false);
@@ -102,17 +135,30 @@ export default function ScheduleListClient({
         createdBy: whoami.user?.id,
       };
 
-      const created = await apiPost<Schedule>("/api/schedules", payload);
+      // keep unknown and narrow it safely
+      const createdRaw = (await apiPost<unknown>(
+        "/api/schedules",
+        payload
+      )) as unknown;
+
+      console.log("create schedule response (raw):", createdRaw);
+
+      const id = extractIdFromCreateResponse(createdRaw);
+
+      if (!id) {
+        alert(
+          "Created schedule did not include an id. Check server response (see console)."
+        );
+        setCreating(false);
+        return;
+      }
+
       qc.invalidateQueries({ queryKey: ["schedules"] });
 
-      const prefix =
-        typeof window !== "undefined"
-          ? window.location.pathname.split("/")[1]
-          : "";
-      router.push(`/${prefix}/scheduler/schedules/${created.id}/draft`);
+      router.push(`/scheduler/schedules/${id}/draft`);
     } catch (err) {
       console.error(err);
-      alert("Failed to create schedule");
+      alert("Failed to create schedule — check the console for details.");
     } finally {
       setCreating(false);
     }

@@ -22,7 +22,6 @@ export default function AIConsole({ scheduleId }: { scheduleId: string }) {
       });
       qc.invalidateQueries({ queryKey: ["schedule", scheduleId, "jobs"] });
     } catch (err: unknown) {
-      // eslint-disable-next-line no-console
       console.error(err);
       alert("Failed to submit constraint");
     } finally {

@@ -23,6 +23,7 @@ type CalendarViewProps = {
 export default function CalendarView({
   scheduleId,
   assignments,
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   templates = [],
   locked = false,
 }: CalendarViewProps) {
@@ -82,7 +83,6 @@ export default function CalendarView({
       // emit event to let hooks refresh (useSchedule will pick up job / polling)
       window.dispatchEvent(new CustomEvent("mediplan.assignment.updated"));
     } catch (err: unknown) {
-      // eslint-disable-next-line no-console
       console.error("Failed to move assignment", err);
       alert("Failed to move assignment");
     } finally {

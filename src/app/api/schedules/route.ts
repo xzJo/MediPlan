@@ -26,3 +26,20 @@ export async function POST(req: NextRequest) {
 
   return NextResponse.json({ success: true, data: schedule });
 }
+
+export async function GET() {
+  try {
+    // Fetch all schedules from the database
+    const schedules = await prisma.schedule.findMany();
+
+    // Return the schedules in a JSON response
+    return NextResponse.json(schedules);
+  } catch (error) {
+    // Handle any database or server errors
+    console.error("Error fetching schedules:", error);
+    return NextResponse.json(
+      { success: false, error: "Failed to fetch schedules" },
+      { status: 500 }
+    );
+  }
+}

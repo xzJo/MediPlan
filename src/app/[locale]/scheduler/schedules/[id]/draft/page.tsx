@@ -8,7 +8,7 @@ import AIConsole from "./components/AIConsole";
 import ConstraintList from "./components/ConstraintList";
 import { GenerateBar } from "./components/GenerateBar";
 import VersionList from "./components/VersionList";
-import { Schedule, Assignment } from "@/types/schedule";
+import { Assignment } from "@/types/schedule";
 
 const DraftSchedulePage: React.FC = () => {
   const params = useParams();

@@ -24,7 +24,6 @@ export default function ConstraintList({
       });
       qc.invalidateQueries({ queryKey: ["schedule", scheduleId, "jobs"] });
     } catch (err: unknown) {
-      // eslint-disable-next-line no-console
       console.error(err);
       alert("Failed to request verify");
     }
@@ -37,7 +36,6 @@ export default function ConstraintList({
       });
       qc.invalidateQueries({ queryKey: ["schedule", scheduleId, "jobs"] });
     } catch (err: unknown) {
-      // eslint-disable-next-line no-console
       console.error(err);
       alert("Failed to request apply");
     }
@@ -51,7 +49,7 @@ export default function ConstraintList({
 
   return (
     <div className="space-y-3">
-      {constraints.map((c) => (
+      {/* {constraints.map((c) => (
         <div key={c.id} className="p-3 border rounded">
           <div className="flex justify-between items-start gap-2">
             <div>
@@ -100,7 +98,7 @@ export default function ConstraintList({
             )}
           </div>
         </div>
-      ))}
+      ))} */}
     </div>
   );
 }

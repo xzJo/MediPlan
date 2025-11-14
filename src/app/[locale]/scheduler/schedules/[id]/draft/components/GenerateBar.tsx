@@ -14,7 +14,6 @@ export function GenerateBar({ scheduleId }: { scheduleId: string }) {
       await apiPost(`/api/schedules/${scheduleId}/generate-baseline`, {});
       qc.invalidateQueries({ queryKey: ["schedule", scheduleId, "jobs"] });
     } catch (err: unknown) {
-      // eslint-disable-next-line no-console
       console.error(err);
       alert("Failed to enqueue generate baseline");
     } finally {
@@ -30,7 +29,6 @@ export function GenerateBar({ scheduleId }: { scheduleId: string }) {
       });
       qc.invalidateQueries({ queryKey: ["schedule", scheduleId, "jobs"] });
     } catch (err: unknown) {
-      // eslint-disable-next-line no-console
       console.error(err);
       alert("Failed to enqueue verify all");
     } finally {
