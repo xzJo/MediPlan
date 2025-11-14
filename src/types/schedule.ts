@@ -1,0 +1,107 @@
+// /mediplan/mediplan/src/types/schedule.ts
+export type JobStatus =
+  | "QUEUED"
+  | "RUNNING"
+  | "SUCCESS"
+  | "FAILED"
+  | "CANCELLED";
+export type ConstraintStatus =
+  | "INTERPRETING"
+  | "PENDING"
+  | "VERIFIED"
+  | "APPLIED"
+  | "ERROR";
+
+export interface Job {
+  id: string;
+  scheduleId?: string | null;
+  type: string;
+  status: JobStatus;
+  payload?: Record<string, unknown>;
+  resultPath?: string | null;
+  error?: string | null;
+  createdAt: string;
+  startedAt?: string | null;
+  finishedAt?: string | null;
+}
+
+export interface ConstraintVerification {
+  id: string;
+  dynamicConstraintId: string;
+  scheduleVersionId?: string | null;
+  feasible: boolean;
+  reason?: string | null;
+  details?: Record<string, unknown>;
+  checkedAt: string;
+}
+
+export interface DynamicConstraint {
+  id: string;
+  scheduleId: string;
+  constraintKey?: string | null;
+  type?: string | null;
+  jsonPayload?: Record<string, unknown> | null;
+  priority?: "HARD" | "SOFT";
+  status: ConstraintStatus;
+  parsedAt?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  verifications?: ConstraintVerification[] | null;
+}
+
+export interface Assignment {
+  id: string;
+  hospitalId: string;
+  staffId: string;
+  staffName?: string | null;
+  date: string; // ISO date string (day)
+  templateId: string;
+  templateCode?: string | null;
+  departmentId: string;
+  scheduleVersionId?: string | null;
+  locked?: boolean;
+  note?: string | null;
+  code?: string | null;
+  startMinute?: number;
+  endMinute?: number;
+}
+
+export interface ScheduleVersion {
+  id: string;
+  scheduleId: string;
+  name?: string | null;
+  createdBy?: string | null;
+  createdAt: string;
+  snapshotPath?: string | null;
+  isPublished: boolean;
+  objectiveValue?: number | null;
+  solverLogs?: string | null;
+  assignments?: Assignment[] | null;
+  constraintResults?: ConstraintVerification[] | null;
+}
+
+export interface Schedule {
+  id: string;
+  hospitalId: string;
+  departmentId: string;
+  name?: string | null;
+  startDate: string;
+  endDate: string;
+  status: string;
+  locked: boolean;
+  createdBy?: string | null;
+  createdAt: string;
+  updatedAt: string;
+  // optional relations provided by the API
+  constraints?: DynamicConstraint[] | null;
+  jobs?: Job[] | null;
+  versions?: ScheduleVersion[] | null;
+  shiftTemplates?: Array<{
+    id: string;
+    code?: string | null;
+    startMinute?: number;
+    endMinute?: number;
+  }> | null;
+  assignments?: Assignment[];
+}
