@@ -5,6 +5,7 @@ export type JobStatus =
   | "SUCCESS"
   | "FAILED"
   | "CANCELLED";
+
 export type ConstraintStatus =
   | "INTERPRETING"
   | "PENDING"
