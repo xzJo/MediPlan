@@ -76,11 +76,31 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
   const handleSave = async () => {
     try {
       setIsLoading(true);
-      await onSave?.({
+      setError(null);
+
+      // POST raw text to the NLP parsing route which will create a DynamicConstraint
+      const res = await fetch(`/api/schedules/${scheduleId}/constraints/nlp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, priority }),
+      });
+
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(payload?.error || "Failed to create constraint");
+      }
+
+      const payload = await res.json();
+
+      // Notify parent (if provided) with useful info returned from server
+      onSave?.({
         constraintKey: text,
         priority,
         updatedAt: new Date().toISOString(),
-      });
+        id: payload?.constraintId,
+        status: payload?.status,
+      } as Partial<DynamicConstraint>);
+
       setIsEdit(false);
     } catch (err) {
       setError((err as Error)?.message || "Failed to save");

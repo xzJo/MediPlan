@@ -26,7 +26,7 @@ export const ParamsSchema = z.record(z.string(), z.any()).optional();
 export type Params = z.infer<typeof ParamsSchema>;
 
 export const DynamicConstraintSchema = z.object({
-  scheduleId: z.uuid(),
+  scheduleId: z.string(),
   constraintKey: z.string().min(1),
   priority: ConstraintPrioritySchema,
   description: z.string().min(1),

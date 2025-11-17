@@ -1,7 +1,7 @@
 // services/langchain/src/client/langchainClient.ts
 import { ChatOpenAI } from "@langchain/openai";
 
-export const makeDeepSeekClient = () => {
+export const makeOpenAIClient = () => {
   const client = new ChatOpenAI({
     apiKey: process.env.OPENAI_API_KEY!,
     configuration: {

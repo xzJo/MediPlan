@@ -4,10 +4,12 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: { id: string } }
 ) {
+  const { params } = context;
+  const scheduleId = params.id;
   const schedule = await prisma.schedule.findUnique({
-    where: { id: params.id },
+    where: { id: scheduleId },
     include: {
       constraints: true,
       versions: true,

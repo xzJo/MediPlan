@@ -1,6 +1,6 @@
 // services/langchain/src/parser/parser.ts
 import pRetry from "p-retry";
-import { makeDeepSeekClient } from "../client/langchainClient.ts";
+import { makeOpenAIClient } from "../client/langchainClient.ts";
 import { PARSE_PROMPT } from "./prompt_template.ts";
 import { DynamicConstraintSchema, type DynamicConstraint } from "./schema.ts";
 import { HumanMessage } from "@langchain/core/messages";
@@ -68,7 +68,7 @@ export async function parseConstraint(
   opts?: { maxRetries?: number }
 ): Promise<{ parsed: DynamicConstraint; raw: string }> {
   const maxRetries = opts?.maxRetries ?? 1;
-  const client = makeDeepSeekClient();
+  const client = makeOpenAIClient();
 
   // Build the final prompt: include the schema instructions + scheduleId + user input.
   const prompt = [
@@ -84,6 +84,8 @@ export async function parseConstraint(
   const callOnce = async () => {
     // Use HumanMessage for LangChain chat API
     const response = await client.invoke([new HumanMessage(prompt)]);
+
+    console.log(response);
     // response may be an object; coerce to string
     const raw =
       typeof response === "string"
@@ -97,9 +99,11 @@ export async function parseConstraint(
     let parsedObj: unknown;
     try {
       parsedObj = JSON.parse(jsonText);
+      console.log("parsedObj");
+      console.log(parsedObj);
     } catch (err) {
       throw new ConstraintParseError(
-        "Validation error: parsed JSON does not match DynamicConstraintSchema",
+        "Validation error: parsed JSON does not match initial JSON parsing",
         raw,
         err
       );
@@ -109,6 +113,8 @@ export async function parseConstraint(
     let parsedValidated: DynamicConstraint;
     try {
       parsedValidated = DynamicConstraintSchema.parse(parsedObj);
+      console.log("parsedValidated1");
+      console.log(parsedValidated);
     } catch (err) {
       throw new ConstraintParseError(
         "Validation error: parsed JSON does not match DynamicConstraintSchema",
@@ -125,6 +131,10 @@ export async function parseConstraint(
       // If model didn't set scheduleId, enforce it to avoid mismatches.
       parsedValidated = { ...parsedValidated, scheduleId };
     }
+    console.log("parsedValidated2");
+    console.log(parsedValidated);
+    console.log("raw");
+    console.log(raw);
 
     return { parsed: parsedValidated, raw };
   };

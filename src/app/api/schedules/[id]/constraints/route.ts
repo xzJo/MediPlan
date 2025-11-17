@@ -4,12 +4,14 @@ import { prisma } from "@/lib/prisma";
 
 export async function GET(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const params = await context.params;
+  const scheduleId = params.id;
   const constraints = await prisma.dynamicConstraint.findMany({
-    where: { scheduleId: params.id },
+    where: { scheduleId },
     include: { verifications: true },
   });
 
-  return NextResponse.json({ success: true, data: constraints });
+  return NextResponse.json(constraints);
 }

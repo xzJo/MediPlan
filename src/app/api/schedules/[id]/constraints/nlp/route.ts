@@ -2,28 +2,50 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma"; // adjust import to your Prisma client
 import { parseConstraint } from "@langchain/parser/parser";
-import { authorizeUser } from "@/lib/authorize";
+import { getServerSupabaseClient } from "@/utils/supabase/server";
 
 export async function POST(
   req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: Promise<{ id: string }> }
 ) {
+  const params = await context.params;
   const scheduleId = params.id;
 
   try {
-    // 1. Authorization check
-    const user = await authorizeUser(req);
-    if (!user)
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    // 1. Authorization check via internal API call
+    const supabase = await getServerSupabaseClient();
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
 
-    const allowedRoles = ["scheduler"];
-    if (!allowedRoles.includes(user.role ?? "")) {
+    const user = session?.user;
+    if (!user) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const createdBy = user?.id || null;
+    const userId = user.id;
+
+    const roleRes = await fetch(`${req.nextUrl.origin}/api/get-user-role`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ userId }),
+    });
+
+    if (!roleRes.ok) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    const { ok, role } = await roleRes.json();
+    if (!ok || role !== "scheduler") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // 2. Parse request body
     const body = await req.json();
-    const { text: inputText } = body;
+    const { text: inputText, priority: inputPriority } = body;
+    const priority: "HARD" | "SOFT" =
+      inputPriority === "HARD" ? "HARD" : "SOFT";
     if (!inputText) {
       return NextResponse.json(
         { error: "Missing text field" },
@@ -40,8 +62,8 @@ export async function POST(
         type: null,
         status: "INTERPRETING",
         jsonPayload: {},
-        priority: "SOFT",
-        createdBy: user.id ?? null,
+        priority: priority,
+        createdBy,
       },
     });
 
@@ -75,7 +97,7 @@ export async function POST(
         data: {
           status: "ERROR",
           jsonPayload: {
-            raw: parseErr.raw ?? null,
+            raw: parseErr.raw ?? "AI output unavailable", // attach the AI output manually
             error: parseErr.message,
           },
         },
