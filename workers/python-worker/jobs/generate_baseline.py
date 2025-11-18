@@ -7,7 +7,6 @@ from loguru import logger
 
 def generate_baseline_job(job_meta: dict):
     schedule_id = job_meta.get("scheduleId")
-    created_by = job_meta.get("createdBy", "worker")
     # fetch schedule and related data
     payload = db.get_schedule_with_related(schedule_id)
     staff_rows = payload["staff"]
@@ -28,7 +27,7 @@ def generate_baseline_job(job_meta: dict):
     assignments, feasible, logs = greedy_assign(staff_list, shift_demands, constraints)
 
     # write schedule version
-    sv_id = db.create_schedule_version(schedule_id, created_by, assignments, objective=None, logs=str(logs))
+    sv_id = db.create_schedule_version(schedule_id,  assignments, objective=None, logs=str(logs))
 
     # insert verification if not feasible
     if not feasible:

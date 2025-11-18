@@ -6,12 +6,17 @@ import logging
 from loguru import logger
 from lib import redisq, db
 from dotenv import load_dotenv
+from pathlib import Path
+
+env_path = Path(__file__).parent / ".env"
+load_dotenv(dotenv_path=env_path)
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+logger.info("Loaded .env from %s; DATABASE_URL present=%s", env_path, bool(os.getenv("DATABASE_URL")))
 
 from jobs.generate_baseline import generate_baseline_job
 from jobs.verify_constraints import verify_constraints_job
 from jobs.apply_constraints import apply_constraints_job
-
-load_dotenv()
 
 # read env
 REDIS_QUEUE = os.getenv("REDIS_QUEUE", "schedule_jobs")
@@ -23,10 +28,13 @@ logger.info("Worker starting, queue=%s", REDIS_QUEUE)
 def dispatch(job_meta: dict):
     job_type = job_meta.get("type")
     if job_type == "GENERATE_BASELINE":
+        logger.info("job_type=GENERATE_BASELINE")
         return generate_baseline_job(job_meta)
     elif job_type == "VERIFY_CONSTRAINTS":
+        logger.info("job_type=VERIFY_CONSTRAINTS")
         return verify_constraints_job(job_meta)
     elif job_type == "APPLY_CONSTRAINTS":
+        logger.info("job_type=APPLY_CONSTRAINTS")
         return apply_constraints_job(job_meta)
     else:
         raise ValueError(f"unknown job type: {job_type}")
@@ -44,7 +52,7 @@ def main():
                 continue
 
             job_meta = payload
-            job_id = job_meta.get("id")
+            job_id = job_meta.get("jobId")
             logger.info("Picked job id=%s type=%s", job_id, job_meta.get("type"))
 
             # --- Job Processing Start ---
@@ -57,14 +65,10 @@ def main():
 
                 # If the dispatch succeeds, mark the job's status as 'success' in the database
                 db.mark_job_success(job_id, result_payload=result)
-                logger.success("Job %s success", job_id)
-            # This catches exceptions that happen *during* the job execution
+                logger.info("Job %s success", job_id)
             except Exception as e:
                 logger.exception("Job handler failed: %s", e)
                 # Mark the job's status as 'failed' in the database, including the error message
-                db.mark_job_failed(job_id, str(e))
-            
-            # --- Job Processing End ---
                 db.mark_job_failed(job_id, str(e))
         except Exception as outer:
             logger.exception("Worker main loop error: %s", outer)

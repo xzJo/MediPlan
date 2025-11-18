@@ -1,7 +1,7 @@
 // src/app/[locale]/scheduler/schedules/[id]/draft/page.tsx
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useState, useRef } from "react";
 import { useParams } from "next/navigation";
 import { useSchedule } from "@/hooks/useSchedule";
 import {
@@ -48,6 +48,12 @@ export default function DraftSchedulePage() {
   const [selectedVersion, setSelectedVersion] =
     useState<ScheduleVersion | null>(null);
   const [isInterpreting, setIsInterpreting] = useState(false);
+
+  // Generate baseline UI state
+  const [generating, setGenerating] = useState(false);
+  const [jobId, setJobId] = useState<string | null>(null);
+  const [jobError, setJobError] = useState<string | null>(null);
+  const pollRef = useRef<number | null>(null);
 
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
@@ -236,6 +242,121 @@ export default function DraftSchedulePage() {
     setSelectedVersion(v);
   }
 
+  /** Generate Baseline: call API and poll schedule for updates */
+  async function handleGenerateBaseline() {
+    if (!scheduleId) return;
+    setGenerating(true);
+    setJobError(null);
+    setJobId(null);
+
+    try {
+      const res = await fetch(
+        `/api/schedules/${scheduleId}/generate-baseline`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ scheduleId }),
+        }
+      );
+
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        const errMsg = body?.error ?? `Failed to enqueue (HTTP ${res.status})`;
+        setJobError(errMsg);
+        setGenerating(false);
+        return;
+      }
+
+      const returnedJobId = body.jobId ?? null;
+      setJobId(returnedJobId);
+      // Start polling schedule until assignments or versions change
+      const startTime = Date.now();
+      const timeoutMs = 120_000; // 2 minutes
+      const pollInterval = 2000; // 2s
+
+      // capture current state to detect changes
+      const initialAssignmentCount = assignments.length;
+      const initialVersionCount = versions.length;
+
+      // clear prior poll if any
+      if (pollRef.current) {
+        window.clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+
+      pollRef.current = window.setInterval(async () => {
+        try {
+          // refetch schedule and versions via your hooks if refetch exists
+          await scheduleQuery.refetch?.();
+          await versionsQuery.refetch?.();
+
+          const latestAssignments =
+            (
+              scheduleQuery.data as unknown as {
+                assignments?: Assignment[];
+              } | null
+            )?.assignments ?? [];
+          const latestVersions =
+            (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
+
+          // condition 1: assignments appeared/increased
+          if (latestAssignments.length > initialAssignmentCount) {
+            // done
+            if (pollRef.current) {
+              window.clearInterval(pollRef.current);
+              pollRef.current = null;
+            }
+            setGenerating(false);
+            // optionally refresh constraints / other queries
+            await constraintsQuery.refetch?.();
+            return;
+          }
+
+          // condition 2: new version created
+          if (latestVersions.length > initialVersionCount) {
+            if (pollRef.current) {
+              window.clearInterval(pollRef.current);
+              pollRef.current = null;
+            }
+            setGenerating(false);
+            await scheduleQuery.refetch?.();
+            await constraintsQuery.refetch?.();
+            return;
+          }
+
+          // timeout
+          if (Date.now() - startTime > timeoutMs) {
+            if (pollRef.current) {
+              window.clearInterval(pollRef.current);
+              pollRef.current = null;
+            }
+            setJobError(
+              "Generate baseline timed out. It may still be running in background."
+            );
+            setGenerating(false);
+            return;
+          }
+        } catch (pollErr) {
+          // keep polling unless timeout; log locally
+          console.error("poll error", pollErr);
+        }
+      }, pollInterval);
+    } catch (err) {
+      setJobError(err instanceof Error ? err.message : String(err));
+      setGenerating(false);
+    }
+  }
+
+  // cleanup polling on unmount
+  useEffect(() => {
+    return () => {
+      if (pollRef.current) {
+        window.clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
+    };
+  }, []);
+
   return (
     <div className="p-4 space-y-6">
       {/* Top Panel */}
@@ -311,9 +432,20 @@ export default function DraftSchedulePage() {
         {/* Right Panel: Assignments */}
         <div className="w-3/5 space-y-4">
           <div className="flex gap-2">
-            <Button>Generate Baseline</Button>
+            <Button onClick={handleGenerateBaseline} disabled={generating}>
+              {generating
+                ? jobId
+                  ? `Queued (${jobId})`
+                  : "Generating..."
+                : "Generate Baseline"}
+            </Button>
             <Button variant="outline">Generate Full</Button>
           </div>
+
+          {jobError && (
+            <div className="text-sm text-red-600 mt-2">{jobError}</div>
+          )}
+
           <div className="border rounded p-4 max-h-[600px] overflow-y-auto bg-card text-card-foreground shadow-sm">
             {assignments.length === 0 ? (
               <div className="text-center text-muted-foreground py-8">

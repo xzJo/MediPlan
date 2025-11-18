@@ -2,7 +2,7 @@
 import os
 import json
 import redis
-from typing import Optional
+from typing import Optional, Dict, Any
 
 REDIS_URL = os.getenv("REDIS_URL", "redis://localhost:6379/0")
 
@@ -13,10 +13,14 @@ def enqueue_job(r, queue_name: str, job_meta: dict):
     payload = json.dumps(job_meta)
     r.lpush(queue_name, payload)
 
-def pop_job_blocking(r, queue_name: str, timeout: int = 5) -> Optional[dict]:
-    # BRPOP returns tuple (queue, payload) or None
+def pop_job_blocking(r: redis.Redis, queue_name: str, timeout: int = 5) -> Optional[Dict[str, Any]]:
     item = r.brpop(queue_name, timeout=timeout)
     if not item:
         return None
     _, payload = item
-    return json.loads(payload)
+    try:
+        return json.loads(payload)
+    except json.JSONDecodeError:
+        # malformed payload — log and continue
+        print(f"[redisq] invalid JSON payload popped from {queue_name}: {payload}")
+        return None
