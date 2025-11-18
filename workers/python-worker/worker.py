@@ -54,6 +54,7 @@ def main():
             job_meta = payload
             job_id = job_meta.get("jobId")
             logger.info("Picked job id=%s type=%s", job_id, job_meta.get("type"))
+            logger.info(job_meta)
 
             # --- Job Processing Start ---
             # Mark the job's status as 'running' in the database

@@ -3,6 +3,7 @@ import os
 import json
 import psycopg2
 import psycopg2.extras
+from psycopg2.extras import execute_values
 from datetime import datetime
 from loguru import logger
 from urllib.parse import urlparse, parse_qs, urlencode, urlunparse
@@ -46,31 +47,66 @@ def fetch_job(job_id: str):
             return cur.fetchone()
 
 def mark_job_running(job_id: str):
+    """Call this when worker starts processing a job."""
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                'UPDATE jobs SET status = %s, "startedAt" = now() WHERE id = %s',
+                '''
+                UPDATE jobs
+                SET status = %s, "startedAt" = now()
+                WHERE id = %s
+                RETURNING id, status, "startedAt"
+                ''',
                 ("RUNNING", job_id)
             )
+            row = cur.fetchone()
             conn.commit()
+            return row
 
-def mark_job_success(job_id: str, result_payload: dict = None):
+def mark_job_success(job_id: str, result_payload: dict | None = None):
+    """Mark job success and optionally write a JSON payload into resultPath (string)."""
     with get_conn() as conn:
         with conn.cursor() as cur:
+            try:
+                result_text = json.dumps(result_payload) if result_payload is not None else None
+            except Exception as e:
+                logger.exception("Failed to json.dumps result_payload; storing as string fallback")
+                result_text = str(result_payload)
+
             cur.execute(
-                'UPDATE jobs SET status = %s, "finishedAt" = now(), "resultPath" = %s WHERE id = %s',
-                ("SUCCESS", json.dumps(result_payload) if result_payload is not None else None, job_id)
+                '''
+                UPDATE jobs
+                SET status = %s,
+                    "finishedAt" = now(),
+                    "resultPath" = %s,
+                    "error" = NULL
+                WHERE id = %s
+                RETURNING id, status, "finishedAt", "resultPath", error
+                ''',
+                ("SUCCESS", result_text, job_id)
             )
+            row = cur.fetchone()
             conn.commit()
+            return row
 
 def mark_job_failed(job_id: str, error_msg: str):
+    """Mark job failed and record error message."""
     with get_conn() as conn:
         with conn.cursor() as cur:
             cur.execute(
-                'UPDATE jobs SET status = %s, "finishedAt" = now(), "error" = %s WHERE id = %s',
+                '''
+                UPDATE jobs
+                SET status = %s,
+                    "finishedAt" = now(),
+                    "error" = %s
+                WHERE id = %s
+                RETURNING id, status, "finishedAt", error
+                ''',
                 ("FAILED", error_msg, job_id)
             )
+            row = cur.fetchone()
             conn.commit()
+            return row
 
 # ----- Schedule helpers (minimal) -----
 def get_schedule_with_related(schedule_id: str):
@@ -79,6 +115,7 @@ def get_schedule_with_related(schedule_id: str):
     - staff list
     - shift_demands
     - dynamic_constraints
+    - unavailabilities (for schedule date range)
     """
     with get_conn() as conn:
         with conn.cursor() as cur:
@@ -86,7 +123,7 @@ def get_schedule_with_related(schedule_id: str):
             cur.execute('SELECT * FROM schedules WHERE id = %s', (schedule_id,))
             schedule = cur.fetchone()
 
-            # staff: quoted identifier "hospitalId"
+            # staff for hospital
             cur.execute('SELECT * FROM staff WHERE "hospitalId" = %s', (schedule['hospitalId'],))
             staff = cur.fetchall()
 
@@ -104,34 +141,46 @@ def get_schedule_with_related(schedule_id: str):
             cur.execute('SELECT * FROM dynamic_constraints WHERE "scheduleId" = %s', (schedule_id,))
             constraints = cur.fetchall()
 
+            # unavailabilities for staff in the schedule date range
+            cur.execute("""
+                SELECT u.*
+                FROM unavailabilities u
+                WHERE u."hospitalId" = %s
+                  AND u."date" BETWEEN %s AND %s
+                  AND u."staffId" IN (
+                    SELECT id FROM staff WHERE "hospitalId" = %s
+                  )
+                ORDER BY u."staffId", u."date"
+            """, (schedule['hospitalId'], schedule['startDate'], schedule['endDate'], schedule['hospitalId']))
+            unavailabilities = cur.fetchall()
+
             return {
                 "schedule": schedule,
                 "staff": staff,
                 "shift_demands": shift_demands,
-                "constraints": constraints
+                "constraints": constraints,
+                "unavailabilities": unavailabilities,
             }
+
 
 def create_schedule_version(schedule_id: str, assignments: list, objective: float = None, logs: str = None):
     """
     Create a schedule_versions row and insert assignments pointing to it.
-    This function explicitly generates an `id` to avoid relying on a DB default.
+    This version generates assignment IDs client-side (uuid4 hex) and inserts them explicitly,
+    avoiding any dependency on DB-side defaults.
     """
     with get_conn() as conn:
         with conn.cursor() as cur:
-            sv_id = uuid.uuid4().hex  # generate a unique string id (defensive)
+
+            # 1) create schedule_version
+            sv_id = uuid.uuid4().hex
             logs_json = json.dumps(logs) if logs is not None else None
 
             cur.execute(
                 """
                 INSERT INTO schedule_versions (
-                  id,
-                  "scheduleId",
-                  "name",
-                  "createdBy",
-                  "createdAt",
-                  "objectiveValue",
-                  "solverLogs",
-                  "isPublished"
+                  id, "scheduleId", "name", "createdBy",
+                  "createdAt", "objectiveValue", "solverLogs", "isPublished"
                 )
                 VALUES (%s, %s, %s, %s, now(), %s, %s, %s)
                 RETURNING id
@@ -140,36 +189,50 @@ def create_schedule_version(schedule_id: str, assignments: list, objective: floa
                     sv_id,
                     schedule_id,
                     f"auto-{datetime.utcnow().isoformat()}",
-                    None,                # createdBy (keep None if unknown)
+                    None,
                     objective,
                     logs_json,
-                    False                # isPublished default
+                    False
                 )
             )
-            sv = cur.fetchone()
-            if not sv:
+            sv_row = cur.fetchone()
+            if not sv_row:
                 raise RuntimeError("Failed to create schedule_version")
-            # Note: sv_id should equal sv['id']
-            # Bulk insert assignments (if any)
-            if assignments:
-                values_sql = ",".join(
-                    cur.mogrify('(%s,%s,%s,%s,%s,%s,%s)', (
-                        a.get('id') or None,
-                        a['hospitalId'],
-                        a['staffId'],
-                        a['date'],
-                        a['templateId'],
-                        a['departmentId'],
-                        sv_id
-                    )).decode('utf-8') for a in assignments
-                )
-                cur.execute(
-                    'INSERT INTO assignments ("id","hospitalId","staffId","date","templateId","departmentId","scheduleVersionId") VALUES ' + values_sql
+
+            # 2) prepare assignments with generated ids
+            rows = []
+            for a in assignments:
+                # basic validation
+                if not all(k in a and a[k] is not None for k in ('hospitalId','staffId','date','templateId','departmentId')):
+                    # skip any invalid row — log and continue
+                    logger.warning("Skipping invalid assignment (missing required fields): %s", a)
+                    continue
+
+                assignment_id = uuid.uuid4().hex
+                rows.append((
+                    assignment_id,          # id
+                    a['hospitalId'],
+                    a['staffId'],
+                    a['date'],
+                    a['templateId'],
+                    a['departmentId'],
+                    False,                  # locked
+                    None,                   # note
+                    sv_id                   # scheduleVersionId
+                ))
+
+            if rows:
+                execute_values(cur,
+                    """
+                    INSERT INTO assignments
+                    (id, "hospitalId","staffId","date","templateId","departmentId","locked","note","scheduleVersionId")
+                    VALUES %s
+                    """,
+                    rows
                 )
 
-            conn.commit()
-            return sv_id
-
+        conn.commit()
+        return sv_id
 
 def insert_constraint_verification(dynamic_constraint_id: str, schedule_version_id: str, feasible: bool, reason: str = None, details: dict = None):
     with get_conn() as conn:

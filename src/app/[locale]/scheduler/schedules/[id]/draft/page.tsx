@@ -1,7 +1,7 @@
 // src/app/[locale]/scheduler/schedules/[id]/draft/page.tsx
 "use client";
 
-import React, { useEffect, useState, useRef } from "react";
+import React, { useEffect, useState, useRef, useMemo } from "react";
 import { useParams } from "next/navigation";
 import { useSchedule } from "@/hooks/useSchedule";
 import {
@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import CalendarView from "./components/CalendarView";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -72,18 +73,95 @@ export default function DraftSchedulePage() {
   }, [constraintsQuery.data]);
 
   /** Keep selectedVersion in sync */
-  const versions = (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
+  const versions = useMemo(
+    () => (versionsQuery.data as ScheduleVersion[] | undefined) ?? [],
+    [versionsQuery.data]
+  );
   useEffect(() => {
     if (versions.length > 0) setSelectedVersion((v) => v ?? versions[0]);
   }, [versions]);
 
-  const scheduleData = scheduleQuery.data as unknown as {
-    startDate?: string;
-    endDate?: string;
-  } | null;
-  const assignments =
-    (scheduleQuery.data as unknown as { assignments?: Assignment[] } | null)
-      ?.assignments ?? [];
+  const scheduleData =
+    (scheduleQuery.data as unknown as {
+      startDate?: string;
+      endDate?: string;
+      // optional: server can return staff list and templates
+      staff?: { id: string; name?: string }[];
+      shiftTemplates?: {
+        id: string;
+        code?: string;
+        startMinute?: number;
+        endMinute?: number;
+      }[];
+      assignments?: Assignment[];
+    }) ?? {};
+
+  // raw assignments from the API (may be undefined)
+  const rawAssignments = useMemo(
+    () => scheduleData?.assignments ?? [],
+    [scheduleData?.assignments]
+  );
+
+  // Build maps for templates and staff names (if backend returned them)
+  const templatesFromServer = useMemo(
+    () => scheduleData.shiftTemplates ?? [],
+    [scheduleData.shiftTemplates]
+  );
+
+  const templatesMap = useMemo(() => {
+    const m = new Map<
+      string,
+      { code?: string; startMinute?: number; endMinute?: number }
+    >();
+    for (const t of templatesFromServer) {
+      m.set(t.id, {
+        code: t.code,
+        startMinute: t.startMinute,
+        endMinute: t.endMinute,
+      });
+    }
+    return m;
+  }, [templatesFromServer]);
+
+  const staffMap = useMemo(() => {
+    const m = new Map<string, string>();
+    const staffArr = scheduleData.staff ?? [];
+    for (const s of staffArr) {
+      m.set(s.id, s.name ?? s.id);
+    }
+    return m;
+  }, [scheduleData.staff]);
+
+  // Normalize assignments for CalendarView
+  const normalizedAssignments = useMemo(() => {
+    return (rawAssignments ?? []).map((a) => {
+      // normalize to 'YYYY-MM-DD' robustly
+      const raw = a.date;
+      const maybeDate = new Date(String(raw));
+      let dateStr: string;
+      if (!isNaN(maybeDate.getTime())) {
+        dateStr = maybeDate.toISOString().split("T")[0];
+      } else {
+        dateStr = String(raw).split("T")[0].split(" ")[0];
+      }
+
+      const templateInfo = templatesMap.get(a.templateId) ?? {
+        code: undefined,
+      };
+      const staffName =
+        staffMap.get(a.staffId) ?? (a.staffName as string) ?? a.staffId;
+
+      return {
+        id: a.id,
+        staffId: a.staffId,
+        date: dateStr,
+        templateId: a.templateId,
+        templateCode: templateInfo.code ?? (a.templateCode as string) ?? null,
+        staffName,
+        locked: !!a.locked,
+      } as Assignment;
+    });
+  }, [rawAssignments, templatesMap, staffMap]);
 
   /** Add new temporary constraint */
   function handleAddConstraint() {
@@ -243,6 +321,7 @@ export default function DraftSchedulePage() {
   }
 
   /** Generate Baseline: call API and poll schedule for updates */
+  /** Generate Baseline: call API and poll job status (/api/jobs/:jobId) */
   async function handleGenerateBaseline() {
     if (!scheduleId) return;
     setGenerating(true);
@@ -269,13 +348,14 @@ export default function DraftSchedulePage() {
 
       const returnedJobId = body.jobId ?? null;
       setJobId(returnedJobId);
-      // Start polling schedule until assignments or versions change
+
+      // Start polling job status
       const startTime = Date.now();
       const timeoutMs = 120_000; // 2 minutes
       const pollInterval = 2000; // 2s
 
-      // capture current state to detect changes
-      const initialAssignmentCount = assignments.length;
+      // capture current state to detect increases if needed (fallback)
+      const initialAssignmentCount = (rawAssignments ?? []).length;
       const initialVersionCount = versions.length;
 
       // clear prior poll if any
@@ -286,45 +366,110 @@ export default function DraftSchedulePage() {
 
       pollRef.current = window.setInterval(async () => {
         try {
-          // refetch schedule and versions via your hooks if refetch exists
-          await scheduleQuery.refetch?.();
-          await versionsQuery.refetch?.();
+          // 1) If we have a job id, poll job status endpoint
+          if (returnedJobId) {
+            try {
+              const jobRes = await fetch(`/api/jobs/${returnedJobId}`);
+              if (jobRes.ok) {
+                const jobJson = await jobRes.json();
+                const status: string | undefined = jobJson?.status;
 
-          const latestAssignments =
-            (
-              scheduleQuery.data as unknown as {
-                assignments?: Assignment[];
-              } | null
-            )?.assignments ?? [];
-          const latestVersions =
-            (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
+                if (status === "SUCCESS") {
+                  // Stop polling
+                  if (pollRef.current) {
+                    window.clearInterval(pollRef.current);
+                    pollRef.current = null;
+                  }
+                  setGenerating(false);
 
-          // condition 1: assignments appeared/increased
-          if (latestAssignments.length > initialAssignmentCount) {
-            // done
-            if (pollRef.current) {
-              window.clearInterval(pollRef.current);
-              pollRef.current = null;
+                  // Read scheduleVersionId from job result (worker should have written it)
+                  const svId: string | null =
+                    jobJson?.result?.scheduleVersionId ??
+                    jobJson?.resultPath ??
+                    null;
+
+                  // Refetch the main queries so UI picks up new version/assignments.
+                  // The assignments endpoint is used as a fallback if hooks do not include assignments.
+                  await scheduleQuery.refetch?.();
+                  await versionsQuery.refetch?.();
+                  await constraintsQuery.refetch?.();
+
+                  // Optional: if you have an assignments endpoint and want immediate fresh data:
+                  // await fetch(`/api/schedules/${scheduleId}/assignments`);
+
+                  // Done
+                  return;
+                }
+
+                if (status === "FAILED") {
+                  if (pollRef.current) {
+                    window.clearInterval(pollRef.current);
+                    pollRef.current = null;
+                  }
+                  setGenerating(false);
+                  const errMsg = jobJson?.error ?? "Job failed";
+                  setJobError(errMsg);
+                  return;
+                }
+
+                // status is QUEUED or RUNNING -> continue polling
+              } else {
+                // non-200 from job endpoint: ignore for now, continue to fallback check
+                console.warn(
+                  "job status endpoint returned non-OK",
+                  jobRes.status
+                );
+              }
+            } catch (jobPollErr) {
+              // ignore transient job endpoint errors — fallback to assignments check below
+              console.warn("job poll error", jobPollErr);
             }
-            setGenerating(false);
-            // optionally refresh constraints / other queries
-            await constraintsQuery.refetch?.();
-            return;
           }
 
-          // condition 2: new version created
-          if (latestVersions.length > initialVersionCount) {
-            if (pollRef.current) {
-              window.clearInterval(pollRef.current);
-              pollRef.current = null;
+          // 2) Fallback: check assignments directly to catch cases where job result isn't yet parsed
+          try {
+            const aRes = await fetch(
+              `/api/schedules/${scheduleId}/assignments`
+            );
+            if (aRes.ok) {
+              const aJson = await aRes.json();
+              const latestAssignments = Array.isArray(aJson.assignments)
+                ? aJson.assignments
+                : [];
+              if (latestAssignments.length > initialAssignmentCount) {
+                if (pollRef.current) {
+                  window.clearInterval(pollRef.current);
+                  pollRef.current = null;
+                }
+                setGenerating(false);
+                await scheduleQuery.refetch?.();
+                await versionsQuery.refetch?.();
+                await constraintsQuery.refetch?.();
+                return;
+              }
             }
-            setGenerating(false);
-            await scheduleQuery.refetch?.();
-            await constraintsQuery.refetch?.();
-            return;
+          } catch (fallbackErr) {
+            // ignore fallback errors
+            console.warn("assignments fallback check failed", fallbackErr);
           }
 
-          // timeout
+          // 3) Additional fallback: detect new versions if assignments endpoint isn't available
+          {
+            const latestVersions =
+              (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
+            if (latestVersions.length > initialVersionCount) {
+              if (pollRef.current) {
+                window.clearInterval(pollRef.current);
+                pollRef.current = null;
+              }
+              setGenerating(false);
+              await scheduleQuery.refetch?.();
+              await constraintsQuery.refetch?.();
+              return;
+            }
+          }
+
+          // 4) Timeout handling
           if (Date.now() - startTime > timeoutMs) {
             if (pollRef.current) {
               window.clearInterval(pollRef.current);
@@ -337,7 +482,6 @@ export default function DraftSchedulePage() {
             return;
           }
         } catch (pollErr) {
-          // keep polling unless timeout; log locally
           console.error("poll error", pollErr);
         }
       }, pollInterval);
@@ -429,7 +573,7 @@ export default function DraftSchedulePage() {
           </div>
         </div>
 
-        {/* Right Panel: Assignments */}
+        {/* Right Panel: Assignments (CALENDAR) */}
         <div className="w-3/5 space-y-4">
           <div className="flex gap-2">
             <Button onClick={handleGenerateBaseline} disabled={generating}>
@@ -447,21 +591,13 @@ export default function DraftSchedulePage() {
           )}
 
           <div className="border rounded p-4 max-h-[600px] overflow-y-auto bg-card text-card-foreground shadow-sm">
-            {assignments.length === 0 ? (
-              <div className="text-center text-muted-foreground py-8">
-                No assignments yet
-              </div>
-            ) : (
-              assignments.map((a) => (
-                <div
-                  key={a.id}
-                  className="p-2 border-b last:border-b-0 text-sm"
-                >
-                  <span className="font-medium">{a.code ?? "No Code"}</span>:{" "}
-                  {a.startMinute} - {a.endMinute} min
-                </div>
-              ))
-            )}
+            {/* Use CalendarView and pass normalized assignments */}
+            <CalendarView
+              scheduleId={scheduleId!}
+              assignments={normalizedAssignments}
+              templates={templatesFromServer}
+              locked={false}
+            />
           </div>
         </div>
       </div>
