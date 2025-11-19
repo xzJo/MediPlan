@@ -536,8 +536,9 @@ export default function DraftSchedulePage() {
             </SelectTrigger>
             <SelectContent>
               {versions.map((v, idx) => (
+                // Label so latest (index 0) becomes the highest number: Version {versions.length - idx}
                 <SelectItem key={v.id} value={v.id}>
-                  Version {idx + 1}
+                  {`Version ${versions.length - idx}`}
                 </SelectItem>
               ))}
             </SelectContent>
