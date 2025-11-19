@@ -123,8 +123,17 @@ def get_schedule_with_related(schedule_id: str):
             cur.execute('SELECT * FROM schedules WHERE id = %s', (schedule_id,))
             schedule = cur.fetchone()
 
-            # staff for hospital
-            cur.execute('SELECT * FROM staff WHERE "hospitalId" = %s', (schedule['hospitalId'],))
+            # staff for hospital and department
+            cur.execute(
+                '''
+                SELECT *
+                FROM staff
+                WHERE "hospitalId" = %s
+                  AND "departmentId" = %s
+                  AND role = 'STAFF'
+                ''',
+                (schedule['hospitalId'], schedule['departmentId'])
+            )
             staff = cur.fetchall()
 
             # shift_demands for schedule date range and department

@@ -14,6 +14,7 @@ class StaffObj:
         """
         self.id = row['id']
         self.hospitalId = row.get('hospitalId')
+        self.departmentId = row.get('departmentId')
         self.name = row.get('name')
         self.email = row.get('email')
         # keep raw unavailabilities as list of dicts/rows
@@ -76,7 +77,9 @@ def generate_baseline_job(job_meta: dict):
     schedule_id = job_meta.get("scheduleId")
     # fetch schedule and related data
     payload = db.get_schedule_with_related(schedule_id)
-    logger.info(payload)
+    logger.info("Baseline generation inputs: schedule_id=%s, staff_count=%d, shift_demands_count=%d, unavailabilities_count=%d",
+                schedule_id, len(payload["staff"]), len(payload["shift_demands"]), len(payload.get("unavailabilities", [])))
+    logger.info("Schedule date range: start=%s, end=%s", payload["schedule"]["startDate"], payload["schedule"]["endDate"])
     staff_rows = payload["staff"]
     shift_demands = payload["shift_demands"]
     constraints = payload["constraints"]
@@ -94,7 +97,7 @@ def generate_baseline_job(job_meta: dict):
         s_unavails = unavail_by_staff.get(s['id'], [])
         staff_list.append(StaffObj(s, s_unavails))
 
-    assignments, feasible, logs = greedy_assign(staff_list, shift_demands, constraints)
+    assignments, feasible, logs = greedy_assign(staff_list, shift_demands, constraints, payload["schedule"])
 
     # write schedule version
     sv_id = db.create_schedule_version(schedule_id,  assignments, objective=None, logs=str(logs))

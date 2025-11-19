@@ -98,9 +98,15 @@ export default function DraftSchedulePage() {
 
   // raw assignments from the API (may be undefined)
   const rawAssignments = useMemo(
-    () => scheduleData?.assignments ?? [],
-    [scheduleData?.assignments]
+    () => selectedVersion?.assignments ?? [],
+    [selectedVersion?.assignments]
   );
+
+  // Debug logs
+  console.log("DraftPage debug - scheduleData:", scheduleData);
+  console.log("DraftPage debug - rawAssignments:", rawAssignments);
+  console.log("DraftPage debug - versions:", versions);
+  console.log("DraftPage debug - selectedVersion:", selectedVersion);
 
   // Build maps for templates and staff names (if backend returned them)
   const templatesFromServer = useMemo(
@@ -134,7 +140,7 @@ export default function DraftSchedulePage() {
 
   // Normalize assignments for CalendarView
   const normalizedAssignments = useMemo(() => {
-    return (rawAssignments ?? []).map((a) => {
+    const normalized = (rawAssignments ?? []).map((a) => {
       // normalize to 'YYYY-MM-DD' robustly
       const raw = a.date;
       const maybeDate = new Date(String(raw));
@@ -145,22 +151,23 @@ export default function DraftSchedulePage() {
         dateStr = String(raw).split("T")[0].split(" ")[0];
       }
 
-      const templateInfo = templatesMap.get(a.templateId) ?? {
-        code: undefined,
-      };
-      const staffName =
-        staffMap.get(a.staffId) ?? (a.staffName as string) ?? a.staffId;
+      // Use data from assignment if available (from selectedVersion), otherwise fall back to maps
+      const templateCode =
+        a.templateCode ?? templatesMap.get(a.templateId)?.code ?? null;
+      const staffName = a.staffName ?? staffMap.get(a.staffId) ?? a.staffId;
 
       return {
         id: a.id,
         staffId: a.staffId,
         date: dateStr,
         templateId: a.templateId,
-        templateCode: templateInfo.code ?? (a.templateCode as string) ?? null,
+        templateCode,
         staffName,
         locked: !!a.locked,
       } as Assignment;
     });
+    console.log("DraftPage debug - normalizedAssignments:", normalized);
+    return normalized;
   }, [rawAssignments, templatesMap, staffMap]);
 
   /** Add new temporary constraint */
@@ -431,11 +438,23 @@ export default function DraftSchedulePage() {
             const aRes = await fetch(
               `/api/schedules/${scheduleId}/assignments`
             );
+            console.log(
+              "Polling debug - assignments fetch response:",
+              aRes.status,
+              aRes.ok
+            );
             if (aRes.ok) {
               const aJson = await aRes.json();
+              console.log("Polling debug - assignments JSON:", aJson);
               const latestAssignments = Array.isArray(aJson.assignments)
                 ? aJson.assignments
                 : [];
+              console.log(
+                "Polling debug - latestAssignments count:",
+                latestAssignments.length,
+                "initial:",
+                initialAssignmentCount
+              );
               if (latestAssignments.length > initialAssignmentCount) {
                 if (pollRef.current) {
                   window.clearInterval(pollRef.current);

@@ -66,6 +66,16 @@ export function useSchedule(scheduleId: string) {
     refetchOnWindowFocus: false,
   });
 
+  // Debug logs
+  console.log("useSchedule debug - scheduleId:", scheduleId);
+  console.log("useSchedule debug - scheduleQuery.data:", scheduleQuery.data);
+  console.log(
+    "useSchedule debug - constraintsQuery.data:",
+    constraintsQuery.data
+  );
+  console.log("useSchedule debug - versionsQuery.data:", versionsQuery.data);
+  console.log("useSchedule debug - jobsQuery.data:", jobsQuery.data);
+
   const latestVersion = useMemo<ScheduleVersion | null>(() => {
     const vs = versionsQuery.data;
     if (!vs || vs.length === 0) return null;

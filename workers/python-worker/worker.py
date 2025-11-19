@@ -63,6 +63,8 @@ def main():
             try:
                 # Dispatch to handler
                 result = dispatch(job_meta)
+                logger.info("Job %s result: scheduleVersionId=%s, feasible=%s, logs_count=%d",
+                            job_id, result.get('scheduleVersionId'), result.get('feasible'), len(result.get('logs', {}).get('logs', [])))
 
                 # If the dispatch succeeds, mark the job's status as 'success' in the database
                 db.mark_job_success(job_id, result_payload=result)
