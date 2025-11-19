@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -29,6 +29,12 @@ export const ConstraintStatusEnum = {
 
 export type ConstraintStatus =
   (typeof ConstraintStatusEnum)[keyof typeof ConstraintStatusEnum];
+
+// Json payload shape we expect from the NLP service. Keep flexible but typed.
+type ConstraintJsonPayload = {
+  description?: string;
+  [key: string]: unknown;
+};
 
 // --- Props ---
 export interface ConstraintCardProps {
@@ -65,12 +71,31 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
 }) => {
   const { constraintsQuery } = useSchedule(scheduleId);
   const [isEdit, setIsEdit] = useState(editing);
-  const [text, setText] = useState(constraint.constraintKey || "");
+
+  // show jsonPayload.description if available, otherwise fallback to constraintKey
+  const initialText =
+    (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+      ?.description ||
+    constraint?.constraintKey ||
+    "";
+
+  const [text, setText] = useState(initialText);
   const [priority, setPriority] = useState<ConstraintPriority>(
     constraint.priority || "SOFT"
   );
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // keep local text in sync when constraint prop changes (e.g., after refetch)
+  useEffect(() => {
+    const newText =
+      (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+        ?.description ||
+      constraint?.constraintKey ||
+      "";
+    setText(newText);
+    setPriority(constraint.priority || "SOFT");
+  }, [constraint]);
 
   // Handle saving the constraint
   const handleSave = async () => {
@@ -92,14 +117,25 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
 
       const payload = await res.json();
 
+      // Normalize jsonPayload from server into our typed shape
+      const returnedJsonPayload: ConstraintJsonPayload =
+        (payload?.jsonPayload as ConstraintJsonPayload) || {
+          description: text,
+        };
+
       // Notify parent (if provided) with useful info returned from server
+      // include jsonPayload.description so parent can update UI consistently
       onSave?.({
         constraintKey: text,
         priority,
         updatedAt: new Date().toISOString(),
         id: payload?.constraintId,
         status: payload?.status,
+        jsonPayload: returnedJsonPayload,
       } as Partial<DynamicConstraint>);
+
+      // locally set to saved description (defensive in case parent does not immediately refetch)
+      setText(returnedJsonPayload.description || text);
 
       setIsEdit(false);
     } catch (err) {
@@ -114,6 +150,14 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
       prev === "HARD" ? "SOFT" : "HARD"
     );
   };
+
+  // What we actually render when not editing
+  const displayText =
+    (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+      ?.description ||
+    text ||
+    constraint?.constraintKey ||
+    "";
 
   return (
     <div className="border rounded-md p-4 mb-4 bg-white shadow-sm">
@@ -156,7 +200,7 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
             placeholder="Enter constraint description..."
           />
         ) : (
-          <p className="text-gray-800 whitespace-pre-wrap">{text}</p>
+          <p className="text-gray-800 whitespace-pre-wrap">{displayText}</p>
         )}
       </div>
 
@@ -180,9 +224,9 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
         ) : (
           <>
             <Badge className="uppercase">{priority}</Badge>
-            {/* <Badge {...statusVariant(constraint.status)}>
+            <Badge {...statusVariant(constraint.status as ConstraintStatus)}>
               {constraint.status}
-            </Badge> */}
+            </Badge>
           </>
         )}
       </div>

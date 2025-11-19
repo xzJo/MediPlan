@@ -545,9 +545,9 @@ export default function DraftSchedulePage() {
           </Select>
         </div>
         <div>
-          <span className="mr-2 text-sm text-muted-foreground">
+          {/* <span className="mr-2 text-sm text-muted-foreground">
             {scheduleData?.startDate ?? ""} - {scheduleData?.endDate ?? ""}
-          </span>
+          </span> */}
           <Button variant="outline" className="mr-2">
             Save Version
           </Button>
