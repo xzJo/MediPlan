@@ -37,17 +37,34 @@ export default function CalendarView({
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [assignments]);
 
+  function nextMondayRange(periodDays = 14) {
+    const now = new Date();
+    const day = now.getDay(); // 0..6 (0 = Sunday)
+    // days until next Monday: if today is Monday (1) then 0, else compute
+    const daysUntilMonday = day === 1 ? 0 : (8 - day) % 7;
+    const start = new Date(now);
+    start.setDate(now.getDate() + daysUntilMonday);
+    start.setHours(0, 0, 0, 0);
+    const end = new Date(start);
+    end.setDate(start.getDate() + (periodDays - 1));
+    end.setHours(23, 59, 59, 999);
+    return { start, end };
+  }
+
   const dates = useMemo(() => {
+    // If no assignments exist, show next Monday + 6 more days (1 week starting next Monday)
     if (!assignments.length) {
-      const today = new Date();
+      const { start } = nextMondayRange(7);
       const arr = Array.from({ length: 7 }).map((_, i) => {
-        const d = new Date(today);
-        d.setDate(today.getDate() + i);
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
         d.setHours(0, 0, 0, 0);
         return d;
       });
       return arr;
     }
+
+    // Otherwise compute 7-day window starting from min assignment date (existing behavior)
     const ds = assignments.map((a) => new Date(a.date));
     const min = new Date(Math.min(...ds.map((d) => d.getTime())));
     min.setHours(0, 0, 0, 0);
@@ -55,13 +72,19 @@ export default function CalendarView({
     for (let i = 0; i < 7; i++) {
       const d = new Date(min);
       d.setDate(min.getDate() + i);
+      d.setHours(0, 0, 0, 0);
       arr.push(d);
     }
     return arr;
   }, [assignments]);
 
   function isoDay(d: Date) {
-    return new Date(d.getFullYear(), d.getMonth(), d.getDate()).toISOString();
+    // normalize to YYYY-MM-DDT00:00:00.000Z-like string using local date components
+    // keep it stable for keys
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${dd}`; // simple YYYY-MM-DD key (no timezone suffix)
   }
 
   async function handleDrop(targetDateIso: string, targetStaffId: string) {

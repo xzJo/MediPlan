@@ -125,7 +125,7 @@ export default function ScheduleListClient({
         return;
       }
 
-      const { start, end } = nextMondayRange(14);
+      const { start, end } = nextMondayRange(7);
       const payload = {
         name: "New schedule (untitled)",
         hospitalId: whoami.hospitalId,
