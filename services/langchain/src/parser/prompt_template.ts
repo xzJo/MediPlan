@@ -29,10 +29,12 @@ Schema:
     "departmentName": string | null,   // Department name from text (e.g., "ICU", "Emergency"), if mentioned.
     "humanNames": string[] | null,     // Staff names from text (e.g., ["Dr C", "Dr D"]). Use this for human names.
     "levelNames": string[] | null,     // Level/grade names (e.g., ["Junior", "Senior"]), if mentioned.
-    "shiftCodes": string[] | null,     // Shift codes or names from text (e.g., ["DAY", "NIGHT", "Evening"]), if mentioned.
+    // IMPORTANT: shiftCodes are shift *types*, NOT days of week
+    "shiftCodes": string[] | null,     // Shift codes or names from text that refer to shift TYPES, e.g. ["DAY", "NIGHT", "MORNING"].
+                                       // NEVER put day-of-week values ("MON","TUE",...) here.
 
     // Temporal scope
-    "dayOfWeek": string[] | null,      // Days of the week. Prefer ["MON","TUE","WED","THU","FRI","SAT","SUN"].
+    "dayOfWeek": string[] | null,      // Days of the week only. Use ["MON","TUE","WED","THU","FRI","SAT","SUN"].
                                        // If user says "weekdays", use ["MON","TUE","WED","THU","FRI"].
                                        // If no specific days mentioned, use null.
 

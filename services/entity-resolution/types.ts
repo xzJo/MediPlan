@@ -63,105 +63,54 @@ export interface ShiftTemplate {
   updatedAt: Date;
 }
 
-export const DynamicConstraintSchema = z.object({
-  scope: z.object({
-    staffIds: z.array(z.string()).optional().nullable(),
-    departmentId: z.string().optional().nullable(),
-    levelIds: z.array(z.string()).optional().nullable(),
-    shiftTemplateIds: z.array(z.string()).optional().nullable(),
-  }),
-  params: z.object({
-    staffPairs: z.array(z.array(z.string())).optional(),
-  }),
-  constraintKey: z.string(),
+const DayOfWeekSchema = z.enum([
+  "MON",
+  "TUE",
+  "WED",
+  "THU",
+  "FRI",
+  "SAT",
+  "SUN",
+]);
+
+const ScopeSchema = z.object({
+  hospitalId: z.string(), // or .optional().nullable() if you really allow missing
+  departmentId: z.string().nullable().optional(),
+  levelId: z.string().nullable().optional(), // you had levelId in the example JSON
+  levelIds: z.array(z.string()).nullable().optional(),
+  staffIds: z.array(z.string()).nullable().optional(),
+  shiftTemplateIds: z.array(z.string()).nullable().optional(),
+
+  // Extra fields used by the optimiser:
+  dayOfWeek: z.array(DayOfWeekSchema).nullable().optional(),
+  startDate: z.string().nullable().optional(), // or z.coerce.date() if you want Date
+  endDate: z.string().nullable().optional(),
 });
 
-// // Mock data
-// const mockStaffData: Staff[] = [
-//   {
-//     id: "mock-staff-1",
-//     hospitalId: "mock-hospital",
-//     departmentId: "mock-dept",
-//     role: "STAFF",
-//     staffId: "001",
-//     name: "Mock Staff",
-//     email: "mock@staff.com",
-//     phone: "123-456-7890",
-//     experience: 2,
-//     levelId: "mock-level",
-//     createdAt: new Date(),
-//   },
-// ];
+const ParamsSchema = z.object({
+  // Known params used by some constraints:
+  staffPairs: z.array(z.array(z.string())).optional(),
+  avoidTogether: z.boolean().optional(),
+  // add more specific params as needed for other constraint types
+});
 
-// const mockDepartmentData: Department[] = [
-//   {
-//     id: "mock-dept",
-//     hospitalId: "mock-hospital",
-//     name: "Mock Department",
-//     createdAt: new Date(),
-//   },
-// ];
+export const DynamicConstraintSchema = z
+  .object({
+    // --- core fields used by optimisation ---
+    constraintKey: z.string(),
 
-// const mockLevelData: Level[] = [
-//   {
-//     id: "mock-level",
-//     hospitalId: "mock-hospital",
-//     name: "Mock Level",
-//     createdAt: new Date(),
-//   },
-// ];
+    // Metadata for the algorithm:
+    priority: z.enum(["HARD", "SOFT"]).optional(),
+    description: z.string().nullable().optional(),
+    notes: z.string().nullable().optional(),
 
-// const mockShiftTemplateData: ShiftTemplate[] = [
-//   {
-//     id: "mock-shift",
-//     hospitalId: "mock-hospital",
-//     departmentId: "mock-dept",
-//     code: "DAY",
-//     startMinute: 480,
-//     endMinute: 1020,
-//     isNight: false,
-//     createdAt: new Date(),
-//     updatedAt: new Date(),
-//   },
-// ];
+    scope: ScopeSchema,
 
-// type FindUniqueArgs = { where: { id: string } };
+    params: ParamsSchema.optional(),
 
-// export const mockPrisma = {
-//   staff: {
-//     findMany: (args?: unknown): Promise<Staff[]> =>
-//       Promise.resolve(mockStaffData),
-//     findUnique: (args: FindUniqueArgs): Promise<Staff | null> => {
-//       const id = args.where.id;
-//       return Promise.resolve(mockStaffData.find((s) => s.id === id) || null);
-//     },
-//   },
-//   department: {
-//     findMany: (args?: unknown): Promise<Department[]> =>
-//       Promise.resolve(mockDepartmentData),
-//     findUnique: (args: FindUniqueArgs): Promise<Department | null> => {
-//       const id = args.where.id;
-//       return Promise.resolve(
-//         mockDepartmentData.find((d) => d.id === id) || null
-//       );
-//     },
-//   },
-//   level: {
-//     findMany: (args?: unknown): Promise<Level[]> =>
-//       Promise.resolve(mockLevelData),
-//     findUnique: (args: FindUniqueArgs): Promise<Level | null> => {
-//       const id = args.where.id;
-//       return Promise.resolve(mockLevelData.find((l) => l.id === id) || null);
-//     },
-//   },
-//   shiftTemplate: {
-//     findMany: (args?: unknown): Promise<ShiftTemplate[]> =>
-//       Promise.resolve(mockShiftTemplateData),
-//     findUnique: (args: FindUniqueArgs): Promise<ShiftTemplate | null> => {
-//       const id = args.where.id;
-//       return Promise.resolve(
-//         mockShiftTemplateData.find((st) => st.id === id) || null
-//       );
-//     },
-//   },
-// };
+    // If you want scheduleId inside jsonPayload as well:
+    scheduleId: z.string().optional(),
+  })
+  .strict(); // no unknown top-level keys
+
+export type DynamicConstraint = z.infer<typeof DynamicConstraintSchema>;
