@@ -2,7 +2,7 @@
 import pRetry from "p-retry";
 import { makeOpenAIClient } from "../client/langchainClient.ts";
 import { PARSE_PROMPT } from "./prompt_template.ts";
-import { DynamicConstraintSchema, type DynamicConstraint } from "./schema.ts";
+import { ParsedConstraintSchema, type ParsedConstraint } from "./schema.ts";
 import { HumanMessage } from "@langchain/core/messages";
 
 /**
@@ -58,15 +58,17 @@ class ConstraintParseError extends Error {
  * @param scheduleId - the schedule id to force into the parsed JSON (ensures scope)
  * @param opts - optional tuning (maxRetries)
  *
- * Returns: { parsed: DynamicConstraint, raw: string }
+ * Returns: { parsed: ParsedConstraint, raw: string }
  *
  * Throws when parse/validation fails.
  */
 export async function parseConstraint(
   inputText: string,
   scheduleId: string,
+  hospitalId: string,
+  departmentId: string,
   opts?: { maxRetries?: number }
-): Promise<{ parsed: DynamicConstraint; raw: string }> {
+): Promise<{ parsed: ParsedConstraint; raw: string }> {
   const maxRetries = opts?.maxRetries ?? 1;
   const client = makeOpenAIClient();
 
@@ -75,6 +77,8 @@ export async function parseConstraint(
     PARSE_PROMPT,
     `\n# Meta`,
     `ScheduleId: "${scheduleId}"`,
+    `HospitalId: "${hospitalId}"`,
+    `DepartmentId: "${departmentId}"`,
     `\n# User Input\n"""`,
     inputText,
     `"""\n\nReturn only the JSON object.`,
@@ -84,7 +88,7 @@ export async function parseConstraint(
   const callOnce = async () => {
     // Use HumanMessage for LangChain chat API
     const response = await client.invoke([new HumanMessage(prompt)]);
-
+    console.log("Response from langchain client");
     console.log(response);
     // response may be an object; coerce to string
     const raw =
@@ -99,7 +103,7 @@ export async function parseConstraint(
     let parsedObj: unknown;
     try {
       parsedObj = JSON.parse(jsonText);
-      console.log("parsedObj");
+      console.log("JSON parsed object");
       console.log(parsedObj);
     } catch (err) {
       throw new ConstraintParseError(
@@ -110,19 +114,20 @@ export async function parseConstraint(
     }
 
     // Validate with zod
-    let parsedValidated: DynamicConstraint;
+    let parsedValidated: ParsedConstraint;
     try {
-      parsedValidated = DynamicConstraintSchema.parse(parsedObj);
-      console.log("parsedValidated1");
+      parsedValidated = ParsedConstraintSchema.parse(parsedObj);
+      console.log("Parsed JSON that matches ParsedConstraintSchema");
       console.log(parsedValidated);
     } catch (err) {
       throw new ConstraintParseError(
-        "Validation error: parsed JSON does not match DynamicConstraintSchema",
+        "Validation error: parsed JSON does not match ParsedConstraintSchema",
         raw,
         err
       );
     }
 
+    // ENFORCE REQUIRD METADATA
     // Ensure scheduleId matches (or set it)
     if (
       !parsedValidated.scheduleId ||
@@ -131,6 +136,33 @@ export async function parseConstraint(
       // If model didn't set scheduleId, enforce it to avoid mismatches.
       parsedValidated = { ...parsedValidated, scheduleId };
     }
+
+    // Ensure hospitalId and departmentId are in the scope
+    if (!parsedValidated.scope) {
+      parsedValidated.scope = {
+        hospitalId: hospitalId,
+        departmentId: departmentId,
+        levelId: null,
+        staffIds: null,
+        shiftTemplateIds: null,
+        dayOfWeek: null,
+        startDate: null,
+        endDate: null,
+      };
+    }
+    if (
+      !parsedValidated.scope.hospitalId ||
+      parsedValidated.scope.hospitalId !== hospitalId
+    ) {
+      parsedValidated.scope.hospitalId = hospitalId;
+    }
+    if (
+      !parsedValidated.scope.departmentId ||
+      parsedValidated.scope.departmentId !== departmentId
+    ) {
+      parsedValidated.scope.departmentId = departmentId;
+    }
+
     console.log("parsedValidated2");
     console.log(parsedValidated);
     console.log("raw");
@@ -159,4 +191,4 @@ export async function parseConstraint(
   }
 }
 
-export type ParseResult = { parsed: DynamicConstraint; raw: string };
+export type ParseResult = { parsed: ParsedConstraint; raw: string };

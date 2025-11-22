@@ -1,37 +1,40 @@
 // services/langchain/src/parser/schema.ts
 import { z } from "zod";
 
-export const ConstraintPrioritySchema = z.enum(["HARD", "SOFT"]);
-export type ConstraintPriority = z.infer<typeof ConstraintPrioritySchema>;
+export const ParsedScopeSchema = z
+  .object({
+    // canonical IDs if the model ever outputs them:
+    hospitalId: z.string().uuid().nullable().optional(),
+    departmentId: z.string().uuid().nullable().optional(),
+    levelId: z.string().uuid().nullable().optional(),
 
-export const ScopeSchema = z.object({
-  hospitalId: z.uuid().nullable(),
-  departmentId: z.uuid().nullable(),
-  levelId: z.uuid().nullable(),
-  staffIds: z.array(z.uuid()).nullable(),
-  shiftTemplateIds: z.array(z.string()).nullable(),
-  dayOfWeek: z.array(z.string()).nullable(), // e.g., ["MON", "FRI"]
-  startDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .nullable(), // ISO 8601 Date (YYYY-MM-DD)
-  endDate: z
-    .string()
-    .regex(/^\d{4}-\d{2}-\d{2}$/)
-    .nullable(), // ISO 8601 Date (YYYY-MM-DD)
-});
-export type Scope = z.infer<typeof ScopeSchema>;
+    // human-friendly fields
+    departmentName: z.string().nullable().optional(),
+    humanNames: z.array(z.string()).nullable().optional(),
+    staffIds: z.array(z.string()).nullable().optional(), // allow *any* string here
+    levelNames: z.array(z.string()).nullable().optional(),
+    levelIds: z.array(z.string()).nullable().optional(),
 
-export const ParamsSchema = z.record(z.string(), z.any()).optional();
-export type Params = z.infer<typeof ParamsSchema>;
+    shiftCodes: z.array(z.string()).nullable().optional(),
+    shiftTemplateIds: z.array(z.string()).nullable().optional(),
 
-export const DynamicConstraintSchema = z.object({
-  scheduleId: z.string(),
-  constraintKey: z.string().min(1),
-  priority: ConstraintPrioritySchema,
-  description: z.string().min(1),
-  notes: z.string().nullable(),
-  scope: ScopeSchema,
-  params: ParamsSchema,
-});
-export type DynamicConstraint = z.infer<typeof DynamicConstraintSchema>;
+    // days and dates — allow strings, resolution layer will normalize
+    dayOfWeek: z.array(z.string()).nullable().optional(), // could be "MON" or "Monday"
+    startDate: z.string().nullable().optional(), // may or may not be strict ISO
+    endDate: z.string().nullable().optional(),
+  })
+  .catchall(z.unknown()); // allow unexpected keys from LLM
+export type ParsedScope = z.infer<typeof ParsedScopeSchema>;
+
+export const ParsedConstraintSchema = z
+  .object({
+    scheduleId: z.string().optional(), // we will override with true id
+    constraintKey: z.string().min(1),
+    priority: z.enum(["HARD", "SOFT"]).optional(), // we can default later
+    description: z.string().min(1),
+    notes: z.string().nullable().optional(),
+    scope: ParsedScopeSchema,
+    params: z.record(z.string(), z.unknown()).optional(),
+  })
+  .catchall(z.unknown());
+export type ParsedConstraint = z.infer<typeof ParsedConstraintSchema>;

@@ -21,7 +21,8 @@
     ],
     "paths": {
       "@/*": ["./src/*"],
-      "@langchain/*": ["./services/langchain/src/*"]
+      "@langchain/*": ["./services/langchain/src/*"],
+      "@services/*": ["./services/*"]
     }
   },
   "include": [
@@ -29,7 +30,7 @@
     "**/*.ts",
     "**/*.tsx",
     ".next/types/**/*.ts",
-    "services/langchain/src/parser/tests/testParse.ts"
+    "services/**/*.ts"
   ],
   "exclude": ["node_modules"]
 }

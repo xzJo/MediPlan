@@ -1,8 +1,10 @@
 // apps/mediplan/app/api/schedules/[id]/constraints/nlp/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma"; // adjust import to your Prisma client
 import { parseConstraint } from "@langchain/parser/parser";
 import { getServerSupabaseClient } from "@/utils/supabase/server";
+import { saveResolvedConstraint } from "../../../../../../../services/constraints/saveConstraint";
+
+import { prisma } from "@/lib/prisma";
 
 export async function POST(
   req: NextRequest,
@@ -53,58 +55,64 @@ export async function POST(
       );
     }
 
-    // 3. Create Dynamic Constraint
-    const now = new Date();
-    const constraint = await prisma.dynamicConstraint.create({
-      data: {
-        scheduleId,
-        constraintKey: `TEMP_${now.getTime()}`, // unique temporary key
-        type: null,
-        status: "INTERPRETING",
-        jsonPayload: {},
-        priority: priority,
-        createdBy,
-      },
+    // 3. Get schedule details
+    const schedule = await prisma.schedule.findUnique({
+      where: { id: scheduleId },
+      select: { hospitalId: true, departmentId: true },
     });
+
+    if (!schedule) {
+      return NextResponse.json(
+        { error: "Schedule not found" },
+        { status: 404 }
+      );
+    }
 
     // 4. Call parser (direct client call)
     try {
-      const { parsed } = await parseConstraint(inputText, scheduleId, {
-        maxRetries: 2,
-      });
+      const { parsed } = await parseConstraint(
+        inputText,
+        scheduleId,
+        schedule.hospitalId,
+        schedule.departmentId,
+        {
+          maxRetries: 2,
+        }
+      );
 
-      // 5. Update DB with parsed JSON
-      const updated = await prisma.dynamicConstraint.update({
-        where: { id: constraint.id },
-        data: {
-          constraintKey: parsed.constraintKey,
-          status: "PENDING",
-          jsonPayload: parsed,
-          parsedAt: new Date(),
-        },
+      // 5. Save resolved constraint through entity-resolution pipeline
+      const result = await saveResolvedConstraint({
+        scheduleId,
+        parsedObj: parsed,
+        priority,
+        createdBy,
       });
 
       // 6. Return result
       return NextResponse.json(
-        { constraintId: updated.id, status: updated.status },
+        { constraintId: result.constraintId, status: result.status },
         { status: 201 }
       );
     } catch (err: unknown) {
       const parseErr = err as Error & { raw?: unknown };
 
-      await prisma.dynamicConstraint.update({
-        where: { id: constraint.id },
+      const constraint = await prisma.dynamicConstraint.create({
         data: {
+          scheduleId,
+          constraintKey: `PARSE_ERROR_${Date.now()}`,
+          priority,
           status: "ERROR",
           jsonPayload: {
-            raw: parseErr.raw ?? "AI output unavailable", // attach the AI output manually
             error: parseErr.message,
+            raw: parseErr.raw ?? "AI output unavailable",
           },
+          parsedAt: new Date(),
+          createdBy,
         },
       });
 
       return NextResponse.json(
-        { constraintId: constraint.id, status: "ERROR" },
+        { constraintId: constraint.id, status: constraint.status },
         { status: 201 }
       );
     }
