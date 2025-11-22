@@ -1,9 +1,6 @@
-import {
-  ResolverFn,
-  ResolutionErrorPayload,
-  mockPrisma,
-  Level,
-} from "../types";
+// services/entity-resolution/resolvers/level.ts
+import { prisma } from "@/lib/prisma";
+import { ResolverFn, ResolutionErrorPayload, Level } from "../types";
 import { cache, isUUID, calculateSimilarity, logResolution } from "./index";
 
 export const resolveLevel: ResolverFn = async (
@@ -12,16 +9,17 @@ export const resolveLevel: ResolverFn = async (
 ): Promise<{ id: string; label: string; score?: number }> => {
   const cacheKey = `level:${input}:${scope.hospitalId}`;
 
-  const cached = cache.get(cacheKey);
+  const cached = cache.get(cacheKey) as
+    | { id: string; label: string; score?: number }
+    | undefined;
   if (cached) return cached;
 
-  // Stage 1: If input is a valid UUID, verify existence
+  const { hospitalId } = scope;
+
+  // ---------- Stage 1: input is a UUID ----------
   if (isUUID(input)) {
-    const levels = await mockPrisma.level.findMany();
-    const level = levels.find(
-      (l) => l.id === input && l.hospitalId === scope.hospitalId
-    );
-    if (level) {
+    const level = await prisma.level.findUnique({ where: { id: input } });
+    if (level && level.hospitalId === hospitalId) {
       const result = { id: level.id, label: level.name };
       cache.set(cacheKey, result);
       logResolution("level", input, result);
@@ -29,11 +27,14 @@ export const resolveLevel: ResolverFn = async (
     }
   }
 
-  // Stage 2: Exact match
-  const allLevels = await mockPrisma.level.findMany();
-  const exactMatches = allLevels.filter(
-    (l) => l.hospitalId === scope.hospitalId && l.name === input
-  );
+  // ---------- Stage 2: Exact match ----------
+  const exactMatches: Level[] = await prisma.level.findMany({
+    where: {
+      hospitalId,
+      name: input,
+    },
+  });
+
   if (exactMatches.length === 1) {
     const level = exactMatches[0];
     const result = { id: level.id, label: level.name };
@@ -42,12 +43,17 @@ export const resolveLevel: ResolverFn = async (
     return result;
   }
 
-  // Stage 3: Insensitive match
-  const insensitiveMatches = allLevels.filter(
-    (l) =>
-      l.hospitalId === scope.hospitalId &&
-      l.name.toLowerCase() === input.toLowerCase()
-  );
+  // ---------- Stage 3: Case-insensitive exact match ----------
+  const insensitiveMatches: Level[] = await prisma.level.findMany({
+    where: {
+      hospitalId,
+      name: {
+        equals: input,
+        mode: "insensitive",
+      },
+    },
+  });
+
   if (insensitiveMatches.length === 1) {
     const level = insensitiveMatches[0];
     const result = { id: level.id, label: level.name };
@@ -56,34 +62,40 @@ export const resolveLevel: ResolverFn = async (
     return result;
   }
 
-  // Stage 4: Fuzzy match
-  const hospitalLevels = allLevels.filter(
-    (l) => l.hospitalId === scope.hospitalId
-  );
+  // ---------- Stage 4: Fuzzy match over all levels in hospital ----------
+  const hospitalLevels: Level[] = await prisma.level.findMany({
+    where: { hospitalId },
+  });
 
   let bestMatch: { level: Level; score: number } | null = null;
   const candidates: Array<{ id: string; label: string; score: number }> = [];
 
   for (const level of hospitalLevels) {
-    const score = calculateSimilarity(input, level.name);
+    // If Level.name might be nullable in your Prisma schema, guard it:
+    const name = level.name ?? "";
+    const score = calculateSimilarity(input, name);
+
     if (score > 0.7) {
-      candidates.push({
+      const candidate = {
         id: level.id,
-        label: level.name,
+        label: name,
         score,
-      });
+      };
+      candidates.push(candidate);
+
       if (!bestMatch || score > bestMatch.score) {
         bestMatch = { level, score };
       } else if (score === bestMatch.score) {
         // Ambiguous: multiple with same highest score
-        throw {
+        const error: ResolutionErrorPayload = {
           type: "resolution_error",
           field: "level",
           input,
           reason: "ambiguous",
           candidates,
           message: `Multiple level matches with same score ${score}`,
-        } as ResolutionErrorPayload;
+        };
+        throw error;
       }
     }
   }
@@ -91,7 +103,7 @@ export const resolveLevel: ResolverFn = async (
   if (bestMatch) {
     const result = {
       id: bestMatch.level.id,
-      label: bestMatch.level.name,
+      label: bestMatch.level.name ?? "",
       score: bestMatch.score,
     };
     cache.set(cacheKey, result);
@@ -99,12 +111,13 @@ export const resolveLevel: ResolverFn = async (
     return result;
   }
 
-  // Not found
-  throw {
+  // ---------- Not found ----------
+  const error: ResolutionErrorPayload = {
     type: "resolution_error",
     field: "level",
     input,
     reason: "not_found",
     message: "No level found matching the input",
-  } as ResolutionErrorPayload;
+  };
+  throw error;
 };

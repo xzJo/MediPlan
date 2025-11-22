@@ -1,9 +1,6 @@
-import {
-  ResolverFn,
-  ResolutionErrorPayload,
-  mockPrisma,
-  Department,
-} from "../types";
+// services/entity-resolution/resolvers/department.ts
+import { prisma } from "@/lib/prisma";
+import { ResolverFn, ResolutionErrorPayload, Department } from "../types";
 import { cache, isUUID, calculateSimilarity, logResolution } from "./index";
 
 export const resolveDepartment: ResolverFn = async (
@@ -12,15 +9,20 @@ export const resolveDepartment: ResolverFn = async (
 ): Promise<{ id: string; label: string; score?: number }> => {
   const cacheKey = `department:${input}:${scope.hospitalId}`;
 
-  const cached = cache.get(cacheKey);
+  const cached = cache.get(cacheKey) as
+    | { id: string; label: string; score?: number }
+    | undefined;
   if (cached) return cached;
 
-  // Stage 1: If input is a valid UUID, verify existence
+  const { hospitalId } = scope;
+
+  // ---------- Stage 1: input is a UUID ----------
   if (isUUID(input)) {
-    const department = await mockPrisma.department.findUnique({
+    const department = await prisma.department.findUnique({
       where: { id: input },
     });
-    if (department && department.hospitalId === scope.hospitalId) {
+
+    if (department && department.hospitalId === hospitalId) {
       const result = { id: department.id, label: department.name };
       cache.set(cacheKey, result);
       logResolution("department", input, result);
@@ -28,11 +30,14 @@ export const resolveDepartment: ResolverFn = async (
     }
   }
 
-  // Stage 2: Exact match
-  const allDepartments = await mockPrisma.department.findMany();
-  const exactMatches = allDepartments.filter(
-    (d) => d.hospitalId === scope.hospitalId && d.name === input
-  );
+  // ---------- Stage 2: Exact match ----------
+  const exactMatches: Department[] = await prisma.department.findMany({
+    where: {
+      hospitalId,
+      name: input,
+    },
+  });
+
   if (exactMatches.length === 1) {
     const department = exactMatches[0];
     const result = { id: department.id, label: department.name };
@@ -41,12 +46,17 @@ export const resolveDepartment: ResolverFn = async (
     return result;
   }
 
-  // Stage 3: Insensitive match
-  const insensitiveMatches = allDepartments.filter(
-    (d) =>
-      d.hospitalId === scope.hospitalId &&
-      d.name.toLowerCase() === input.toLowerCase()
-  );
+  // ---------- Stage 3: Case-insensitive exact match ----------
+  const insensitiveMatches: Department[] = await prisma.department.findMany({
+    where: {
+      hospitalId,
+      name: {
+        equals: input,
+        mode: "insensitive",
+      },
+    },
+  });
+
   if (insensitiveMatches.length === 1) {
     const department = insensitiveMatches[0];
     const result = { id: department.id, label: department.name };
@@ -55,34 +65,38 @@ export const resolveDepartment: ResolverFn = async (
     return result;
   }
 
-  // Stage 4: Fuzzy match
-  const hospitalDepartments = allDepartments.filter(
-    (d) => d.hospitalId === scope.hospitalId
-  );
+  // ---------- Stage 4: Fuzzy match over all departments in hospital ----------
+  const hospitalDepartments: Department[] = await prisma.department.findMany({
+    where: { hospitalId },
+  });
 
   let bestMatch: { department: Department; score: number } | null = null;
   const candidates: Array<{ id: string; label: string; score: number }> = [];
 
   for (const department of hospitalDepartments) {
-    const score = calculateSimilarity(input, department.name);
+    const name = department.name ?? "";
+    const score = calculateSimilarity(input, name);
+
     if (score > 0.7) {
-      candidates.push({
+      const candidate = {
         id: department.id,
-        label: department.name,
+        label: name,
         score,
-      });
+      };
+      candidates.push(candidate);
+
       if (!bestMatch || score > bestMatch.score) {
         bestMatch = { department, score };
       } else if (score === bestMatch.score) {
-        // Ambiguous: multiple with same highest score
-        throw {
+        const error: ResolutionErrorPayload = {
           type: "resolution_error",
           field: "department",
           input,
           reason: "ambiguous",
           candidates,
           message: `Multiple department matches with same score ${score}`,
-        } as ResolutionErrorPayload;
+        };
+        throw error;
       }
     }
   }
@@ -90,7 +104,7 @@ export const resolveDepartment: ResolverFn = async (
   if (bestMatch) {
     const result = {
       id: bestMatch.department.id,
-      label: bestMatch.department.name,
+      label: bestMatch.department.name ?? "",
       score: bestMatch.score,
     };
     cache.set(cacheKey, result);
@@ -98,12 +112,13 @@ export const resolveDepartment: ResolverFn = async (
     return result;
   }
 
-  // Not found
-  throw {
+  // ---------- Not found ----------
+  const error: ResolutionErrorPayload = {
     type: "resolution_error",
     field: "department",
     input,
     reason: "not_found",
     message: "No department found matching the input",
-  } as ResolutionErrorPayload;
+  };
+  throw error;
 };
