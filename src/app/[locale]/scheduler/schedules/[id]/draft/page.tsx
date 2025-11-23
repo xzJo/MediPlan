@@ -309,16 +309,16 @@ export default function DraftSchedulePage() {
 
   /** Delete constraint */
   function handleDeleteConstraint(id: string) {
+    // 1. Optimistic UI removal
     setConstraints((prev) => prev.filter((c) => c.id !== id));
     setEditingConstraints((prev) => prev.filter((eid) => eid !== id));
 
-    if (!id.startsWith("temp-")) {
-      fetch(`/api/schedules/${scheduleId}/constraints/${id}`, {
-        method: "DELETE",
-      })
-        .then(() => constraintsQuery.refetch?.())
-        .catch(() => {});
-    }
+    // 2. Actual backend deletion
+    fetch(`/api/schedules/${scheduleId}/constraints/${id}`, {
+      method: "DELETE",
+    })
+      .then(() => constraintsQuery.refetch?.()) // Refetch to confirm sync
+      .catch(() => {});
   }
 
   /** Version selection */
@@ -389,11 +389,11 @@ export default function DraftSchedulePage() {
                   }
                   setGenerating(false);
 
-                  // Read scheduleVersionId from job result (worker should have written it)
-                  const svId: string | null =
-                    jobJson?.result?.scheduleVersionId ??
-                    jobJson?.resultPath ??
-                    null;
+                  // // Read scheduleVersionId from job result (worker should have written it)
+                  // const svId: string | null =
+                  //   jobJson?.result?.scheduleVersionId ??
+                  //   jobJson?.resultPath ??
+                  //   null;
 
                   // Refetch the main queries so UI picks up new version/assignments.
                   // The assignments endpoint is used as a fallback if hooks do not include assignments.
