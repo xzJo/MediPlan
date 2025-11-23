@@ -24,6 +24,41 @@ interface UserContext {
   staff: { id: string; role: JobRole; departmentId: string | null } | null;
 }
 
+async function canViewDepartmentTemplates(
+  userContext: UserContext,
+  departmentId: string
+): Promise<boolean> {
+  const { role, staff } = userContext;
+
+  console.log("[ShiftTemplates][canView] Input:", {
+    role,
+    staffDepartmentId: staff?.departmentId,
+    departmentId,
+  });
+
+  if (role === AppRole.admin) {
+    console.log("[ShiftTemplates][canView] Allow: admin");
+    return true;
+  }
+
+  if (
+    role === AppRole.scheduler &&
+    staff?.role === JobRole.SCHEDULER &&
+    staff.departmentId === departmentId
+  ) {
+    console.log("[ShiftTemplates][canView] Allow: scheduler for department");
+    return true;
+  }
+
+  if (staff?.departmentId === departmentId) {
+    console.log("[ShiftTemplates][canView] Allow: staff in department");
+    return true;
+  }
+
+  console.log("[ShiftTemplates][canView] Deny");
+  return false;
+}
+
 async function getUserContext(): Promise<UserContext> {
   const raw = await cookies();
   const cookieStore = raw as unknown as CookieStoreLike;
@@ -117,20 +152,45 @@ function logOperation(
 
 export async function GET(req: NextRequest) {
   try {
+    console.log("[ShiftTemplates][GET] Incoming:", req.url);
+
     const userContext = await getUserContext();
+    console.log("[ShiftTemplates][GET] userContext:", {
+      userId: userContext.userId,
+      hospitalId: userContext.hospitalId,
+      role: userContext.role,
+      staffId: userContext.staff?.id,
+      staffRole: userContext.staff?.role,
+      staffDepartmentId: userContext.staff?.departmentId,
+    });
+
     const { searchParams } = new URL(req.url);
 
     const departmentId = searchParams.get("departmentId");
+    console.log("[ShiftTemplates][GET] departmentId param:", departmentId);
+
     if (!departmentId) {
+      console.warn("[ShiftTemplates][GET] Missing departmentId param");
       return NextResponse.json(
         { error: "departmentId is required" },
         { status: 400 }
       );
     }
 
-    // Validate access
-    const hasAccess = await validateSchedulerAccess(userContext, departmentId);
+    const hasAccess = await canViewDepartmentTemplates(
+      userContext,
+      departmentId
+    );
+    console.log("[ShiftTemplates][GET] hasAccess:", hasAccess);
+
     if (!hasAccess) {
+      console.warn(
+        "[ShiftTemplates][GET] Access denied for user to department",
+        {
+          userId: userContext.userId,
+          departmentId,
+        }
+      );
       return NextResponse.json(
         { error: "Not authorized for this department" },
         { status: 403 }
@@ -138,11 +198,10 @@ export async function GET(req: NextRequest) {
     }
 
     const q = searchParams.get("q") || "";
-    const page = parseInt(searchParams.get("page") || "1");
-    const pageSize = parseInt(searchParams.get("pageSize") || "10");
+    const page = parseInt(searchParams.get("page") || "1", 10);
+    const pageSize = parseInt(searchParams.get("pageSize") || "10", 10);
     const offset = (page - 1) * pageSize;
 
-    // Build where clause
     const where: Record<string, unknown> = {
       hospitalId: userContext.hospitalId,
       departmentId,
@@ -152,10 +211,11 @@ export async function GET(req: NextRequest) {
       where.code = { contains: q, mode: "insensitive" };
     }
 
-    // Get total count
-    const total = await prisma.shiftTemplate.count({ where });
+    console.log("[ShiftTemplates][GET] Prisma where clause:", where);
 
-    // Get templates
+    const total = await prisma.shiftTemplate.count({ where });
+    console.log("[ShiftTemplates][GET] total templates:", total);
+
     const templates = await prisma.shiftTemplate.findMany({
       where,
       include: {
@@ -164,6 +224,11 @@ export async function GET(req: NextRequest) {
       orderBy: { code: "asc" },
       skip: offset,
       take: pageSize,
+    });
+
+    console.log("[ShiftTemplates][GET] templates found:", {
+      count: templates.length,
+      codes: templates.map((t) => t.code),
     });
 
     return NextResponse.json({
@@ -176,7 +241,7 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (error: unknown) {
-    console.error(error);
+    console.error("[ShiftTemplates][GET] Error:", error);
     const err = error as Error;
     if (err.message === "notAuthenticated") {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });

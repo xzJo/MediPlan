@@ -62,7 +62,6 @@ export async function GET() {
     }
   } catch (dbErr) {
     // Log server-side; we still return what we have
-    // eslint-disable-next-line no-console
     console.error("whoami: db lookup error", dbErr);
   }
 

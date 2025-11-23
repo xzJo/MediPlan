@@ -2,7 +2,7 @@
 
 import { useEffect, useState, useCallback, useMemo } from "react";
 import { useTranslations } from "next-intl";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
   Select,
@@ -70,6 +70,26 @@ export default function LeaveTimeOffPage() {
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState<"leave" | "time-off">("leave");
+  const [hospitalId, setHospitalId] = useState<string | null>(null);
+  const [departmentId, setDepartmentId] = useState<string | null>(null);
+
+  const loadDepartmentAndHospitalId = useCallback(async () => {
+    try {
+      console.log("[LeavePage] Calling /api/whoami...");
+      const res = await fetch("/api/whoami");
+      console.log("[LeavePage] /api/whoami status:", res.status);
+      if (!res.ok) throw new Error("Failed to get user info");
+      const data = await res.json();
+      console.log("[LeavePage] /api/whoami response:", data);
+      return {
+        hospitalId: data.hospitalId as string | null,
+        departmentId: data.departmentId as string | null,
+      };
+    } catch (error) {
+      console.error(error);
+      return { hospitalId: null, departmentId: null };
+    }
+  }, []);
 
   // Form state
   const [formData, setFormData] = useState({
@@ -79,11 +99,6 @@ export default function LeaveTimeOffPage() {
     reason: "",
     templateId: "",
   });
-
-  // Optimistic updates
-  const [optimisticUpdates, setOptimisticUpdates] = useState<
-    Record<string, Partial<LeaveRequest>>
-  >({});
 
   const loadRequests = useCallback(async () => {
     try {
@@ -97,46 +112,86 @@ export default function LeaveTimeOffPage() {
     }
   }, [t]);
 
-  const loadTemplates = useCallback(async () => {
+  const loadTemplates = useCallback(async (deptId: string) => {
     try {
-      const res = await fetch("/api/shift-templates");
-      if (!res.ok) throw new Error("Failed to load templates");
-      const data = await res.json();
+      console.log("[LeavePage] Calling /api/shift-templates with:", {
+        departmentId: deptId,
+      });
+
+      const res = await fetch(`/api/shift-templates?departmentId=${deptId}`);
+      console.log("[LeavePage] /api/shift-templates status:", res.status);
+
+      const text = await res.text();
+      console.log("[LeavePage] /api/shift-templates raw body:", text);
+
+      if (!res.ok) {
+        throw new Error(
+          `Failed to load templates: status ${res.status} body: ${text}`
+        );
+      }
+
+      const data = JSON.parse(text);
+      console.log(
+        "[LeavePage] Parsed templates data:",
+        data.templates,
+        "count:",
+        data.templates?.length ?? 0
+      );
+
       setTemplates(data.templates || []);
     } catch (error) {
-      console.error(error);
+      console.error("[LeavePage] Error in loadTemplates:", error);
       toast.error("Failed to load shift templates");
     }
   }, []);
 
-  // Load initial data
   useEffect(() => {
-    const loadData = async () => {
+    let isMounted = true;
+
+    const loadAllData = async () => {
+      console.log("[LeavePage] ===== loadAllData START =====");
       setLoading(true);
-      await Promise.all([loadRequests(), loadTemplates()]);
-      setLoading(false);
+
+      // 1. Load User Context (Hospital/Department IDs)
+      const userContext = await loadDepartmentAndHospitalId();
+      console.log("[LeavePage] userContext:", userContext);
+
+      if (isMounted) {
+        setHospitalId(userContext.hospitalId);
+        setDepartmentId(userContext.departmentId);
+      }
+
+      // 2. Load Requests (doesn't need departmentId)
+      console.log("[LeavePage] Loading leave requests...");
+      await loadRequests();
+      console.log("[LeavePage] Finished loading leave requests");
+
+      // 3. Load Templates (requires departmentId)
+      if (userContext.departmentId) {
+        console.log(
+          "[LeavePage] Loading templates for departmentId:",
+          userContext.departmentId
+        );
+        await loadTemplates(userContext.departmentId);
+      } else {
+        console.warn(
+          "[LeavePage] No departmentId for user, skip loading templates"
+        );
+      }
+
+      if (isMounted) {
+        setLoading(false);
+        console.log("[LeavePage] setLoading(false)");
+      }
+      console.log("[LeavePage] ===== loadAllData END =====");
     };
-    loadData();
-  }, [loadRequests, loadTemplates]);
 
-  // Get hospital ID for realtime subscription
-  const [hospitalId, setHospitalId] = useState<string | null>(null);
+    loadAllData();
 
-  const loadHospitalId = useCallback(async () => {
-    try {
-      const res = await fetch("/api/whoami");
-      if (!res.ok) throw new Error("Failed to get user info");
-      const data = await res.json();
-      setHospitalId(data.hospitalId);
-    } catch (error) {
-      console.error(error);
-    }
-  }, []);
-
-  // Load hospital ID on mount
-  useEffect(() => {
-    loadHospitalId();
-  }, [loadHospitalId]);
+    return () => {
+      isMounted = false;
+    };
+  }, [loadDepartmentAndHospitalId, loadRequests, loadTemplates]);
 
   // Realtime subscription
   useEffect(() => {
@@ -514,7 +569,9 @@ function LeaveRequestsList({
                   </td>
                   <td className="py-3 px-4">
                     <span
-                      className={`font-medium ${getStatusColor(request.status)}`}
+                      className={`font-medium ${getStatusColor(
+                        request.status
+                      )}`}
                     >
                       {t(`statuses.${request.status}`)}
                     </span>
