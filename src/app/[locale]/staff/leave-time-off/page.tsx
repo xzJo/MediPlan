@@ -225,10 +225,40 @@ export default function LeaveTimeOffPage() {
     try {
       setSubmitting(true);
 
-      const data = {
-        ...formData,
-        kind: activeTab === "leave" ? "FULL_DAY" : "PARTIAL",
+      if (!formData.startDate) {
+        toast.error("Please select a start date");
+        return;
+      }
+
+      if (activeTab === "leave" && !formData.endDate) {
+        toast.error("Please select an end date");
+        return;
+      }
+
+      if (activeTab === "time-off" && !formData.templateId) {
+        toast.error("Please select a shift template");
+        return;
+      }
+
+      const baseData = {
+        startDate: formData.startDate,
+        reason: formData.reason || undefined,
       };
+
+      const data =
+        activeTab === "leave"
+          ? {
+              ...baseData,
+              kind: "FULL_DAY" as const,
+              endDate: formData.endDate,
+            }
+          : {
+              ...baseData,
+              kind: "PARTIAL" as const,
+              // optional endDate for partial
+              ...(formData.endDate ? { endDate: formData.endDate } : {}),
+              templateId: formData.templateId, // ✅ required for PARTIAL
+            };
 
       let validationResult;
       if (data.kind === "FULL_DAY") {
@@ -238,6 +268,10 @@ export default function LeaveTimeOffPage() {
       }
 
       if (!validationResult.success) {
+        console.error(
+          "[LeavePage] Validation error:",
+          validationResult.error.flatten()
+        );
         toast.error("Validation failed");
         return;
       }
