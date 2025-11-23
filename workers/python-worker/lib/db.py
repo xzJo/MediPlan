@@ -172,6 +172,51 @@ def get_schedule_with_related(schedule_id: str):
             }
 
 
+def get_approved_unavailabilities_for_schedule(schedule_id: str) -> list[dict]:
+    """
+    Fetch approved unavailabilities for a schedule.
+    Includes manual unavailabilities (no leaveRequestId) and those linked to APPROVED leave requests.
+    Returns list of dicts with keys: staff_id, date, template_id, leave_kind
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            # First get schedule info
+            cur.execute('SELECT "hospitalId", "departmentId", "startDate", "endDate" FROM schedules WHERE id = %s', (schedule_id,))
+            schedule = cur.fetchone()
+            if not schedule:
+                return []
+
+            # Query unavailabilities with left join to leave_requests
+            cur.execute("""
+                SELECT
+                    u."staffId" as staff_id,
+                    u."date",
+                    u."templateId" as template_id,
+                    lr."kind" as leave_kind
+                FROM unavailabilities u
+                LEFT JOIN leave_requests lr ON u."leaveRequestId" = lr.id
+                WHERE u."hospitalId" = %s
+                  AND u."date" BETWEEN %s AND %s
+                  AND u."staffId" IN (
+                    SELECT id FROM staff WHERE "hospitalId" = %s AND "departmentId" = %s AND role = 'STAFF'
+                  )
+                  AND (u."leaveRequestId" IS NULL OR lr."status" = 'APPROVED')
+                ORDER BY u."staffId", u."date"
+            """, (schedule['hospitalId'], schedule['startDate'], schedule['endDate'], schedule['hospitalId'], schedule['departmentId']))
+
+            rows = cur.fetchall()
+            # Convert to list of dicts
+            result = []
+            for row in rows:
+                result.append({
+                    "staff_id": row['staff_id'],
+                    "date": row['date'],
+                    "template_id": row['template_id'],
+                    "leave_kind": row['leave_kind']
+                })
+            return result
+
+
 def create_schedule_version(schedule_id: str, assignments: list, objective: float = None, logs: str = None):
     """
     Create a schedule_versions row and insert assignments pointing to it.

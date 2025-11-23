@@ -1,13 +1,28 @@
 # solver/greedy_sim.py
-from typing import List, Tuple
+from typing import List, Tuple, Dict, Set
 from lib.models import Staff, ShiftDemand
 from collections import defaultdict
 import logging
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, date
 
 logger = logging.getLogger(__name__)
 
-def greedy_assign(staff_list: List[Staff], shift_demands: List[ShiftDemand], constraints: list = None, schedule: dict = None):
+UnavailabilityIndex = Dict[Tuple[str, date], Dict[str, any]]
+
+def is_staff_available(staff_id: str, day: date, shift_template_id: str, unavailability_index: UnavailabilityIndex) -> bool:
+    info = unavailability_index.get((staff_id, day))
+    if info is None:
+        return True
+
+    if info["full_day"]:
+        return False
+
+    if shift_template_id in info["template_ids"]:
+        return False
+
+    return True
+
+def greedy_assign(staff_list: List[dict], shift_demands: List[dict], constraints: list = None, schedule: dict = None, unavailability_index: UnavailabilityIndex = None):
     """
     Simple greedy assignment:
      - For each demand (sorted by date), pick staff available for that date.
@@ -19,8 +34,8 @@ def greedy_assign(staff_list: List[Staff], shift_demands: List[ShiftDemand], con
     logs = []
     assigned_count = defaultdict(int)
 
-    # convert staff_list to mapping for quick access
-    staff_map = {s.id: s for s in staff_list}
+    if unavailability_index is None:
+        unavailability_index = {}
 
     # group demands by date
     demands_by_date = defaultdict(list)
@@ -67,7 +82,7 @@ def greedy_assign(staff_list: List[Staff], shift_demands: List[ShiftDemand], con
             logger.info("Processing demand: id=%s, templateId=%s, required=%d", d['id'], d['templateId'], d['required'])
 
             # collect available staff: available on date/template and in same department
-            available = [s for s in staff_list if s.is_available(current_date, d['templateId']) and s.departmentId == d['departmentId']]
+            available = [s for s in staff_list if is_staff_available(s['id'], current_date, d['templateId'], unavailability_index) and s['departmentId'] == d['departmentId']]
             logger.info("Available staff for demand %s: %d", d['id'], len(available))
 
             # sort by current assignment count (least first)
@@ -87,12 +102,12 @@ def greedy_assign(staff_list: List[Staff], shift_demands: List[ShiftDemand], con
                 s = available[i]
                 assignments.append({
                     "hospitalId": d['hospitalId'],
-                    "staffId": s.id,
+                    "staffId": s['id'],
                     "date": date_iso,          # keep this as ISO for DB insert
                     "templateId": d['templateId'],
                     "departmentId": d['departmentId'],
                 })
-                assigned_count[s.id] += 1
+                assigned_count[s['id']] += 1
                 assigned_for_demand += 1
             logger.info("Assigned %d for demand %s on %s", assigned_for_demand, d['id'], date_iso)
 
