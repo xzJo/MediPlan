@@ -6,6 +6,10 @@ import Redis from "ioredis";
 import { prisma } from "@/server/prisma";
 
 // ---- Types ----
+interface RouteParams {
+  id: string;
+}
+
 interface WorkerPayload {
   jobId: string;
   type: "VERIFY_CONSTRAINTS_BATCH";
@@ -75,9 +79,12 @@ const redis: Redis | null = REDIS_URL ? new Redis(REDIS_URL) : null;
 
 export async function POST(
   _req: NextRequest,
-  { params }: { params: { id: string } }
+  context: { params: RouteParams } | { params: Promise<RouteParams> }
 ) {
-  const scheduleId = params.id;
+  // Safely await params whether it's sync or async
+  const rawParams =
+    "then" in context.params ? await context.params : context.params;
+  const scheduleId = rawParams.id;
 
   // 1) Get current user + hospitalId
   const { user, hospitalId } = await getCurrentUserContext();
@@ -125,7 +132,6 @@ export async function POST(
     triggeredByUserId: user.id,
   };
 
-  // 5) Create job + push to Redis
   try {
     // 5a) Create job row in DB (QUEUED)
     const job = await prisma.job.create({
@@ -177,7 +183,7 @@ export async function POST(
     const queueKey = process.env.REDIS_QUEUE ?? "schedule_jobs";
     await redis.lpush(queueKey, JSON.stringify(workerPayload));
 
-    // 5e) Return success (include jobId for UI if you want)
+    // 5e) Return success
     return NextResponse.json(
       { status: "started", jobId: job.id },
       { status: 200 }
