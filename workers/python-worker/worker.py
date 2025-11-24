@@ -15,7 +15,7 @@ logger = logging.getLogger(__name__)
 logger.info("Loaded .env from %s; DATABASE_URL present=%s", env_path, bool(os.getenv("DATABASE_URL")))
 
 from jobs.generate_baseline import generate_baseline_job
-from jobs.verify_constraints import verify_constraints_job
+from jobs.verify_constraints import handle_verify_constraints_batch
 from jobs.apply_constraints import apply_constraints_job
 
 # read env
@@ -30,9 +30,9 @@ def dispatch(job_meta: dict):
     if job_type == "GENERATE_BASELINE":
         logger.info("job_type=GENERATE_BASELINE")
         return generate_baseline_job(job_meta)
-    elif job_type == "VERIFY_CONSTRAINTS":
-        logger.info("job_type=VERIFY_CONSTRAINTS")
-        return verify_constraints_job(job_meta)
+    elif job_type == "VERIFY_CONSTRAINTS_BATCH":
+        logger.info("job_type=VERIFY_CONSTRAINTS_BATCH")
+        return handle_verify_constraints_batch(job_meta.get("payload", {}))
     elif job_type == "APPLY_CONSTRAINTS":
         logger.info("job_type=APPLY_CONSTRAINTS")
         return apply_constraints_job(job_meta)

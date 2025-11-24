@@ -20,6 +20,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import CalendarView from "./components/CalendarView";
+import { toast } from "sonner";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -49,6 +50,7 @@ export default function DraftSchedulePage() {
   const [selectedVersion, setSelectedVersion] =
     useState<ScheduleVersion | null>(null);
   const [isInterpreting, setIsInterpreting] = useState(false);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   // Generate baseline UI state
   const [generating, setGenerating] = useState(false);
@@ -510,6 +512,95 @@ export default function DraftSchedulePage() {
     }
   }
 
+  /** Verify Constraints: call API and poll for updates */
+  async function handleVerifyConstraints() {
+    if (!scheduleId) return;
+    setIsVerifying(true);
+
+    try {
+      const res = await fetch(
+        `/api/schedules/${scheduleId}/constraints/verify-batch`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const errMsg =
+          body?.error ?? `Failed to start verification (HTTP ${res.status})`;
+        toast.error(errMsg);
+        setIsVerifying(false);
+        return;
+      }
+
+      // Poll backend for constraint status updates
+      const pollInterval = 2000; // 2s
+      const timeoutMs = 120_000; // 2 minutes
+      const startTime = Date.now();
+
+      const poll = async () => {
+        try {
+          // Ask React Query to refetch from the server
+          const result = await constraintsQuery.refetch?.();
+          const data = result?.data as ConstraintsQueryResult;
+
+          let latest: DynamicConstraint[] = [];
+
+          if (!data) latest = [];
+          else if (Array.isArray(data)) latest = data;
+          else if (typeof data === "object" && "constraints" in data) {
+            latest = Object.values(
+              (data as { constraints: DynamicConstraint[] }).constraints ?? []
+            );
+          }
+
+          // Check if there are still PENDING constraints
+          const hasPending = latest.some((c) => c.status === "PENDING");
+
+          if (!hasPending) {
+            const verifiedCount = latest.filter(
+              (c) => c.status === "VERIFIED"
+            ).length;
+            const notFeasibleCount = latest.filter(
+              (c) => c.status === "ERROR"
+            ).length;
+
+            setIsVerifying(false);
+            toast.success(
+              `Verification completed: ${verifiedCount} VERIFIED, ${notFeasibleCount} NOT_FEASIBLE.`
+            );
+            return;
+          }
+
+          // Timeout handling
+          if (Date.now() - startTime >= timeoutMs) {
+            setIsVerifying(false);
+            toast.error(
+              "Verification timed out. It may still be running in background."
+            );
+            return;
+          }
+
+          // Continue polling
+          setTimeout(poll, pollInterval);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          setIsVerifying(false);
+          toast.error(`Verification polling failed: ${msg}`);
+        }
+      };
+
+      // Kick off the polling loop
+      setTimeout(poll, pollInterval);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`Verification failed: ${msg}`);
+      setIsVerifying(false);
+    }
+  }
+
   // cleanup polling on unmount
   useEffect(() => {
     return () => {
@@ -564,8 +655,12 @@ export default function DraftSchedulePage() {
             <Button onClick={handleAddConstraint} disabled={isInterpreting}>
               Add Constraint
             </Button>
-            <Button variant="outline" disabled={isInterpreting}>
-              Verify
+            <Button
+              variant="outline"
+              onClick={handleVerifyConstraints}
+              disabled={isInterpreting || isVerifying}
+            >
+              {isVerifying ? "Verifying..." : "Verify"}
             </Button>
             <Button variant="outline" disabled={isInterpreting}>
               Apply

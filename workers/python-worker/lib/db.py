@@ -302,3 +302,22 @@ def insert_constraint_verification(dynamic_constraint_id: str, schedule_version_
                 json.dumps(details) if details is not None else None
             ))
             conn.commit()
+
+def update_constraints_batch(results: list[dict]):
+    """
+    Bulk update dynamic_constraints with verification results.
+    results: list of dicts with keys: id, status, jsonPayload (containing verificationMessage, verifiedAt)
+    """
+    if not results:
+        return
+
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            for r in results:
+                json_payload = r.get('jsonPayload', {})
+                cur.execute("""
+                    UPDATE dynamic_constraints
+                    SET status = %s, "jsonPayload" = "jsonPayload" || %s
+                    WHERE id = %s
+                """, (r['status'], json.dumps(json_payload), r['id']))
+            conn.commit()

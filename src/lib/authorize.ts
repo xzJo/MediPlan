@@ -11,27 +11,32 @@ export async function authorizeUser(
   req: NextRequest
 ): Promise<AuthUser | null> {
   try {
-    // Forward cookies so Supabase session cookies are sent to the auth endpoint
-    const baseUrl = process.env.NEXT_PUBLIC_BASE_URL ?? "http://localhost:3000";
-    const url = new URL("/api/get-user-role", baseUrl);
+    // Use same origin as incoming request
+    const origin = req.nextUrl.origin;
+    const url = new URL("/api/get-user-role", origin);
 
-    // forward cookie header (contains supabase session)
     const cookie = req.headers.get("cookie") ?? "";
+
     const res = await fetch(url.toString(), {
-      method: "GET",
+      method: "POST",
       headers: {
         cookie,
-        // Optionally forward an authorization header too:
-        // Authorization: req.headers.get('authorization') ?? ''
+        "Content-Type": "application/json",
       },
-      // keep same credentials policy on the server
+      // If your get-user-role expects a body, add it here
+      body: JSON.stringify({}),
     });
 
-    if (!res.ok) return null;
+    console.log("authorizeUser -> get-user-role status:", res.status);
+
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      console.warn("get-user-role error body:", text);
+      return null;
+    }
+
     const payload = await res.json();
 
-    // payload shape depends on your /get-user-role implementation.
-    // Normalize here:
     return {
       id: payload.userId ?? payload.id,
       email: payload.email,

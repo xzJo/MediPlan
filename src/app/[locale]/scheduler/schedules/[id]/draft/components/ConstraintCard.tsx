@@ -33,6 +33,8 @@ export type ConstraintStatus =
 // Json payload shape we expect from the NLP service. Keep flexible but typed.
 type ConstraintJsonPayload = {
   description?: string;
+  verificationMessage?: string;
+  verifiedAt?: string;
   [key: string]: unknown;
 };
 
@@ -56,8 +58,10 @@ const statusVariant = (status?: ConstraintStatus) => {
       return { className: "bg-green-100 text-green-800" };
     case "APPLIED":
       return { className: "bg-indigo-100 text-indigo-800" };
-    default:
+    case "ERROR":
       return { className: "bg-red-100 text-red-800" };
+    default:
+      return { className: "bg-gray-100 text-gray-800" };
   }
 };
 
@@ -227,6 +231,15 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
             <Badge {...statusVariant(constraint.status as ConstraintStatus)}>
               {constraint.status}
             </Badge>
+            {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+              ?.verificationMessage && (
+              <div className="text-sm text-gray-600 mt-1">
+                {
+                  (constraint.jsonPayload as ConstraintJsonPayload)
+                    .verificationMessage
+                }
+              </div>
+            )}
           </>
         )}
       </div>
