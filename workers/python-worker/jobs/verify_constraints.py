@@ -17,8 +17,8 @@ def handle_verify_constraints_batch(payload: dict):
     shift_demands = payload_data["shift_demands"]
     all_constraints = payload_data["constraints"]
 
-    # Load PENDING dynamic constraints
-    pending_constraints = [c for c in all_constraints if c['id'] in constraint_ids]
+    # Candidate dynamic constraints = PENDING + VERIFIED (as sent from API)
+    candidates = [c for c in all_constraints if c['id'] in constraint_ids]
 
     # Load already APPLIED dynamic constraints (non-PENDING)
     applied_constraints = [c for c in all_constraints if c['status'] == 'APPLIED']
@@ -53,7 +53,7 @@ def handle_verify_constraints_batch(payload: dict):
     penalties = {}
     objective_terms = []
 
-    for c in pending_constraints:
+    for c in candidates:
         priority = c.get('priority', 'SOFT')
         weight = 1000 if priority == 'HARD' else 100  # Example weights
 
@@ -81,7 +81,7 @@ def handle_verify_constraints_batch(payload: dict):
     if status in (cp_model.INFEASIBLE, cp_model.MODEL_INVALID):
         # Mark all as ERROR (not feasible)
         results = []
-        for c in pending_constraints:
+        for c in candidates:
             results.append({
                 'id': c['id'],
                 'status': 'ERROR',
@@ -95,7 +95,7 @@ def handle_verify_constraints_batch(payload: dict):
 
     # Feasible or optimal
     results = []
-    for c in pending_constraints:
+    for c in candidates:
         penalty_var, _ = penalties[c['id']]
         penalty_value = solver.Value(penalty_var)
         if penalty_value == 0:

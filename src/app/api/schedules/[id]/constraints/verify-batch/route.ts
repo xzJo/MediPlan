@@ -107,23 +107,27 @@ export async function POST(
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
 
-  // 3) Grab all PENDING constraints for this schedule
-  const pendingConstraints = await prisma.dynamicConstraint.findMany({
+  // 3) Grab all PENDING + VERIFIED constraints for this schedule
+  // VERIFIED CONSTRAINTS WILL BE REEVALUATED ON EACH BATCH VERIFY
+  // ONLY APPLIED CONSTRAINTS ARE UNTOUCHABLE AND NOT REEVALUATED
+  const candidateConstraints = await prisma.dynamicConstraint.findMany({
     where: {
       scheduleId,
-      status: "PENDING",
+      status: {
+        in: ["PENDING", "VERIFIED"],
+      },
     },
     select: { id: true },
   });
 
-  if (pendingConstraints.length === 0) {
+  if (candidateConstraints.length === 0) {
     return NextResponse.json(
       { status: "no_pending_constraints" },
       { status: 200 }
     );
   }
 
-  const constraintIds = pendingConstraints.map((c) => c.id);
+  const constraintIds = candidateConstraints.map((c) => c.id);
 
   // 4) Build payload to store in the job row
   const jobPayload = {
