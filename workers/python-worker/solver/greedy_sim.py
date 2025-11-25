@@ -86,7 +86,7 @@ def greedy_assign(staff_list: List[dict], shift_demands: List[dict], constraints
             logger.info("Available staff for demand %s: %d", d['id'], len(available))
 
             # sort by current assignment count (least first)
-            available.sort(key=lambda s: assigned_count[s.id])
+            available.sort(key=lambda s: assigned_count[s["id"]])
 
             if len(available) < d['required']:
                 logs.append(

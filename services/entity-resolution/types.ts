@@ -88,10 +88,26 @@ const ScopeSchema = z.object({
 });
 
 const ParamsSchema = z.object({
-  // Known params used by some constraints:
-  staffPairs: z.array(z.array(z.string())).optional(),
-  avoidTogether: z.boolean().optional(),
-  // add more specific params as needed for other constraint types
+  // Pairing / relationship params
+  staffPairs: z.array(z.array(z.string())).optional(), // used by AVOID_STAFF_PAIR / REQUIRE_STAFF_PAIR
+  avoidTogether: z.boolean().optional(), // semantic flag (mainly for AVOID_STAFF_PAIR)
+
+  // Per-day / per-week limits
+  maxPerDay: z.number().optional(), // MAX_SHIFTS_PER_DAY
+  maxConsecutiveDays: z.number().optional(), // MAX_CONSECUTIVE_DAYS
+  maxPerWeek: z.number().optional(), // MAX_SHIFTS_PER_WEEK
+  minPerWeek: z.number().optional(), // MIN_SHIFTS_PER_WEEK
+
+  // Night / weekend limits
+  maxConsecutiveNights: z.number().optional(), // MAX_CONSECUTIVE_NIGHT_SHIFTS
+  maxWeekendShifts: z.number().optional(), // MAX_WEEKEND_SHIFTS
+
+  // Skill / level coverage
+  minPerShift: z.number().optional(), // MIN_SKILL_COVERAGE
+  maxPerShift: z.number().optional(), // MAX_SKILL_COVERAGE
+
+  // Generic weight for soft constraints (preferences / balancing)
+  weight: z.number().optional(), // PREFER_*, BALANCE_*
 });
 
 export const DynamicConstraintSchema = z
