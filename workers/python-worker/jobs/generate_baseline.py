@@ -46,7 +46,7 @@ def generate_baseline_job(job_meta: dict):
     logger.info("Baseline generation inputs: schedule_id=%s, staff_count=%d, shift_demands_count=%d",
                 schedule_id, len(payload["staff"]), len(payload["shift_demands"]))
     logger.info("Schedule date range: start=%s, end=%s", payload["schedule"]["startDate"], payload["schedule"]["endDate"])
-    staff_list = payload["staff"]
+    staff_list = [dict(s) for s in payload["staff"]]
     shift_demands = payload["shift_demands"]
     constraints = payload["constraints"]
 
