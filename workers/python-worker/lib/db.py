@@ -303,6 +303,15 @@ def insert_constraint_verification(dynamic_constraint_id: str, schedule_version_
             ))
             conn.commit()
 
+def get_current_schedule_version(schedule_id: str):
+    """
+    Get the latest schedule version for a schedule.
+    """
+    with get_conn() as conn:
+        with conn.cursor() as cur:
+            cur.execute('SELECT * FROM schedule_versions WHERE "scheduleId" = %s ORDER BY "createdAt" DESC LIMIT 1', (schedule_id,))
+            return cur.fetchone()
+
 def update_constraints_batch(results: list[dict]):
     """
     Bulk update dynamic_constraints with verification results.

@@ -51,6 +51,7 @@ export default function DraftSchedulePage() {
     useState<ScheduleVersion | null>(null);
   const [isInterpreting, setIsInterpreting] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
+  const [isApplying, setIsApplying] = useState(false);
 
   // Generate baseline UI state
   const [generating, setGenerating] = useState(false);
@@ -601,6 +602,124 @@ export default function DraftSchedulePage() {
     }
   }
 
+  /** Apply Constraints: call API and poll for updates */
+  async function handleApplyConstraints() {
+    if (!scheduleId) return;
+    if (isApplying) return; // guard against double-clicks
+
+    // Filter VERIFIED constraints (candidates to apply)
+    const verifiedConstraints = constraints.filter(
+      (c) => c.status === "VERIFIED"
+    );
+
+    if (verifiedConstraints.length === 0) {
+      toast.error("No VERIFIED constraints to apply.");
+      return;
+    }
+
+    const constraintIds = verifiedConstraints.map((c) => c.id);
+
+    setIsApplying(true);
+
+    try {
+      const res = await fetch(
+        `/api/schedules/${scheduleId}/constraints/apply`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ constraintIds }),
+        }
+      );
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const errMsg =
+          body?.error ?? `Failed to start apply (HTTP ${res.status})`;
+        toast.error(errMsg);
+        setIsApplying(false);
+        return;
+      }
+
+      // Poll backend for constraint status updates (only for the ones we applied)
+      const pollInterval = 2000; // 2s
+      const timeoutMs = 120_000; // 2 minutes
+      const startTime = Date.now();
+
+      const poll = async () => {
+        try {
+          // Refetch constraints and versions
+          const result = await constraintsQuery.refetch?.();
+          await versionsQuery.refetch?.();
+
+          const data =
+            (result?.data as ConstraintsQueryResult) ??
+            (constraintsQuery.data as ConstraintsQueryResult);
+
+          let latest: DynamicConstraint[] = [];
+
+          if (!data) latest = [];
+          else if (Array.isArray(data)) latest = data;
+          else if (typeof data === "object" && "constraints" in data) {
+            latest = Object.values(
+              (data as { constraints: DynamicConstraint[] }).constraints ?? []
+            );
+          }
+
+          // Only look at the constraints we attempted to apply
+          const relevant = latest.filter((c) => constraintIds.includes(c.id));
+
+          // If for some reason we can't find them anymore, just stop polling
+          if (relevant.length === 0) {
+            setIsApplying(false);
+            toast.success("Apply completed.");
+            return;
+          }
+
+          // Check if all those constraints have left VERIFIED status
+          // (e.g. APPLIED or ERROR/whatever you decide)
+          const allNoLongerVerified = relevant.every(
+            (c) => c.status !== "VERIFIED"
+          );
+
+          if (allNoLongerVerified) {
+            const appliedCount = relevant.filter(
+              (c) => c.status === "APPLIED"
+            ).length;
+
+            setIsApplying(false);
+            toast.success(
+              `Apply completed: ${appliedCount} constraint(s) applied.`
+            );
+            return;
+          }
+
+          // Timeout handling
+          if (Date.now() - startTime >= timeoutMs) {
+            setIsApplying(false);
+            toast.error(
+              "Apply timed out. It may still be running in background."
+            );
+            return;
+          }
+
+          // Continue polling
+          setTimeout(poll, pollInterval);
+        } catch (err) {
+          const msg = err instanceof Error ? err.message : String(err);
+          setIsApplying(false);
+          toast.error(`Apply polling failed: ${msg}`);
+        }
+      };
+
+      // Kick off the polling loop
+      setTimeout(poll, pollInterval);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`Apply failed: ${msg}`);
+      setIsApplying(false);
+    }
+  }
+
   // cleanup polling on unmount
   useEffect(() => {
     return () => {
@@ -662,8 +781,12 @@ export default function DraftSchedulePage() {
             >
               {isVerifying ? "Verifying..." : "Verify"}
             </Button>
-            <Button variant="outline" disabled={isInterpreting}>
-              Apply
+            <Button
+              variant="outline"
+              onClick={handleApplyConstraints}
+              disabled={isInterpreting || isApplying}
+            >
+              {isApplying ? "Applying..." : "Apply"}
             </Button>
           </div>
 

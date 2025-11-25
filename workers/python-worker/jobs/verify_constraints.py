@@ -49,7 +49,7 @@ def handle_verify_constraints_batch(payload: dict):
     # Add already-applied dynamic constraints as hard constraints (simplified, assume they are feasible)
     # For now, skip as we don't have the constraint logic implemented
 
-    # For each PENDING dynamic constraint, add penalty variables
+    # For each candidate dynamic constraint, add penalty variables
     penalties = {}
     objective_terms = []
 
