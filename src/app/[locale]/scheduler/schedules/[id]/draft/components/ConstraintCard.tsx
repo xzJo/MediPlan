@@ -8,7 +8,11 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { MoreVertical } from "lucide-react";
-import { DynamicConstraint } from "@/types/schedule";
+import {
+  DynamicConstraint,
+  ConstraintFulfillment,
+  ConstraintFulfillmentStatus,
+} from "@/types/schedule";
 import { useSchedule } from "@/hooks/useSchedule";
 import Loader from "@/components/Loader";
 import { Button } from "@/components/ui/button";
@@ -35,6 +39,7 @@ type ConstraintJsonPayload = {
   description?: string;
   verificationMessage?: string;
   verifiedAt?: string;
+  fulfillment?: ConstraintFulfillment;
   [key: string]: unknown;
 };
 
@@ -62,6 +67,21 @@ const statusVariant = (status?: ConstraintStatus) => {
       return { className: "bg-red-100 text-red-800" };
     default:
       return { className: "bg-gray-100 text-gray-800" };
+  }
+};
+
+const fulfillmentVariant = (
+  fulfillmentStatus?: ConstraintFulfillmentStatus
+) => {
+  switch (fulfillmentStatus) {
+    case "FULFILLED":
+      return { className: "bg-green-100 text-green-800", text: "Fulfilled" };
+    case "UNFULFILLED":
+    case "PARTIALLY_FULFILLED":
+      return { className: "bg-red-100 text-red-800", text: "Unfulfilled" };
+    case "UNKNOWN":
+    default:
+      return { className: "bg-gray-100 text-gray-800", text: "Not evaluated" };
   }
 };
 
@@ -231,6 +251,23 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
             <Badge {...statusVariant(constraint.status as ConstraintStatus)}>
               {constraint.status}
             </Badge>
+            {constraint.status === "APPLIED" &&
+              (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+                ?.fulfillment && (
+                <Badge
+                  {...fulfillmentVariant(
+                    (constraint.jsonPayload as ConstraintJsonPayload)
+                      .fulfillment?.status
+                  )}
+                >
+                  {
+                    fulfillmentVariant(
+                      (constraint.jsonPayload as ConstraintJsonPayload)
+                        .fulfillment?.status
+                    ).text
+                  }
+                </Badge>
+              )}
             {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
               ?.verificationMessage && (
               <div className="text-sm text-gray-600 mt-1">

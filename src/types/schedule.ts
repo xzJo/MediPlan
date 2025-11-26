@@ -13,6 +13,18 @@ export type ConstraintStatus =
   | "APPLIED"
   | "ERROR";
 
+export type ConstraintFulfillmentStatus =
+  | "FULFILLED"
+  | "PARTIALLY_FULFILLED"
+  | "UNFULFILLED"
+  | "UNKNOWN";
+
+export interface ConstraintFulfillment {
+  status: ConstraintFulfillmentStatus;
+  details?: string;
+  checkedAt: string;
+}
+
 export interface Job {
   id: string;
   scheduleId?: string | null;
@@ -41,7 +53,9 @@ export interface DynamicConstraint {
   scheduleId: string;
   constraintKey?: string | null;
   type?: string | null;
-  jsonPayload?: Record<string, unknown> | null;
+  jsonPayload?:
+    | (Record<string, unknown> & { fulfillment?: ConstraintFulfillment })
+    | null;
   priority?: "HARD" | "SOFT";
   status: ConstraintStatus;
   parsedAt?: string | null;
