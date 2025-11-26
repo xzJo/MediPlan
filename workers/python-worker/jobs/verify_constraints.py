@@ -3,6 +3,7 @@ from lib import db
 from ortools.sat.python import cp_model
 from datetime import datetime
 from loguru import logger
+from solver.conflict_detector import detect_constraint_conflicts
 
 def handle_verify_constraints_batch(payload: dict):
     schedule_id = payload.get("scheduleId")
@@ -18,10 +19,65 @@ def handle_verify_constraints_batch(payload: dict):
     all_constraints = payload_data["constraints"]
 
     # Candidate dynamic constraints = PENDING + VERIFIED (as sent from API)
-    candidates = [c for c in all_constraints if c['id'] in constraint_ids]
+    raw_candidates = [c for c in all_constraints if c['id'] in constraint_ids]
+    
+    # EXTRACT jsonPayload and merge with top-level fields
+    candidates = []
+    for c in raw_candidates:
+        # Create a new dict with top-level fields + jsonPayload contents
+        constraint_data = {
+            'id': c['id'],
+            'scheduleId': c['scheduleId'],
+            'status': c['status'],
+            'createdAt': c.get('createdAt'),
+            'updatedAt': c.get('updatedAt'),
+        }
+        
+        # Merge in jsonPayload contents
+        if 'jsonPayload' in c and c['jsonPayload']:
+            constraint_data.update(c['jsonPayload'])
+        
+        # Also copy top-level constraintKey and priority if they exist
+        if 'constraintKey' in c:
+            constraint_data['constraintKey'] = c['constraintKey']
+        if 'priority' in c:
+            constraint_data['priority'] = c['priority']
+            
+        candidates.append(constraint_data)
+    
+    logger.info(f"DEBUG: processed candidates count = {len(candidates)}")
+    logger.info(f"DEBUG: candidates constraints = {candidates}")
 
     # Load already APPLIED dynamic constraints (non-PENDING)
     applied_constraints = [c for c in all_constraints if c['status'] == 'APPLIED']
+
+    unavailabilities = payload_data["unavailabilities"]
+    unavailability_index = {
+        (
+            u['staffId'],
+            u['date'].isoformat() if hasattr(u['date'], 'isoformat') else str(u['date']),
+            u.get('templateId')
+        )
+        for u in unavailabilities
+    }
+    logger.info(f"Unavailability index: {unavailability_index}")
+    schedule_range = {'shift_demands': shift_demands}
+
+    logger.info(
+        f"Running conflict detection for schedule_id={schedule_id}, "
+        f"constraint_count={len(candidates)}, "
+        f"unavailability_count={len(unavailability_index)}, "
+        f"staff_count={len(staff_rows)}"
+    )
+    conflicts = detect_constraint_conflicts(
+        constraints=candidates,
+        unavailability_index=unavailability_index,
+        schedule_range=schedule_range,
+        staff_rows=staff_rows,
+    )
+    if conflicts:
+        logger.error(f"Constraint conflicts detected for schedule {schedule_id}: {conflicts}")
+        return {"status": "failed", "verified": False, "conflicts": conflicts}
 
     # Build solver model
     model = cp_model.CpModel()
