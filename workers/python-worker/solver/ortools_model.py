@@ -26,7 +26,7 @@ def _get_scoped_staff_ids(scope: dict, helpers: dict) -> List[str]:
     Otherwise, apply to all staff.
     """
     staff_ids = scope.get("staffIds")
-    if staff_ids:
+    if staff_ids is not None:
         return [s for s in staff_ids if s in helpers["staff_map"]]
     return list(helpers["staff_map"].keys())
 
@@ -107,6 +107,12 @@ def solve_with_cpsat(
         if date_iso not in helpers["date_to_dow"]:
             helpers["date_to_dow"][date_iso] = _compute_dow(date_iso)
 
+    # Log key derived sets
+    logger.debug(f"Derived staff IDs: {list(helpers['staff_map'].keys())}")
+    logger.debug(f"Derived dates: {helpers['dates']}")
+    logger.debug(f"Date to templates mapping: {helpers['date_to_templates']}")
+    logger.debug(f"Date to DOW mapping: {helpers['date_to_dow']}")
+
     # coverage constraints: for each demand, sum assigned >= required
     for d in shift_demands:
         date_iso = (
@@ -140,10 +146,10 @@ def solve_with_cpsat(
         for c in constraints:
             add_constraint_to_model(model, vars_map, c, helpers, debug, soft_penalties)
 
-    # objective: minimize total assignments plus penalties
+    # objective: minimize penalties with a high weight, then total assignments
     base_cost = sum(vars_map.values())
     penalty_cost = sum(soft_penalties) if soft_penalties else 0
-    model.Minimize(base_cost + penalty_cost)
+    model.Minimize(penalty_cost * 10000 + base_cost)
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = time_limit_sec
@@ -164,9 +170,12 @@ def solve_with_cpsat(
                 "constraints_by_type": debug.get("constraints_by_type", {}),
             }
         )
+        logger.info(f"Solving completed successfully: status={solver.StatusName(status)}, objective={solver.ObjectiveValue()}")
+        logger.info(f"Constraints summary: total={len(constraints) if constraints else 0}, by_type={debug.get('constraints_by_type', {})}, soft={len(debug.get('soft_constraints', []))}, unsupported={len(debug.get('unsupported_constraints', []))}")
         return solution, True, debug
     else:
         debug.update({"status": solver.StatusName(status)})
+        logger.info(f"Solving failed: status={solver.StatusName(status)}")
         return {}, False, debug
 
 
@@ -184,9 +193,14 @@ def add_constraint_to_model(
     """
     Add a single constraint to the model based on its type and parameters.
     """
+    constraint_id = constraint.get("id")
     constraint_key = constraint.get("constraintKey")
+    scope = constraint.get("scope", {})
+    params = constraint.get("params", {})
+    logger.debug(f"Applying constraint: id={constraint_id}, constraintKey={constraint_key}, scope={scope}, params={params}")
     if not constraint_key:
-        debug.setdefault("malformed_constraints", []).append(constraint.get("id"))
+        logger.debug(f"Constraint {constraint_id} classified as malformed: missing constraintKey")
+        debug.setdefault("malformed_constraints", []).append(constraint_id)
         return
 
     if constraint_key == "AVOID_DOUBLE_SHIFTS":
@@ -224,11 +238,14 @@ def add_constraint_to_model(
     elif constraint_key == "BALANCE_TOTAL_SHIFTS":
         _add_balance_total_shifts(model, vars_map, constraint, helpers, debug, soft_penalties)
     else:
-        debug.setdefault("unsupported_constraints", []).append(constraint.get("id"))
+        logger.debug(f"Constraint {constraint_id} classified as unsupported: constraintKey '{constraint_key}' not recognized")
+        debug.setdefault("unsupported_constraints", []).append(constraint_id)
         return
 
+    logger.info(f"Adding constraint: {constraint_key} ({constraint.get('id')})")
     debug.setdefault("constraints_by_type", {}).setdefault(constraint_key, 0)
     debug["constraints_by_type"][constraint_key] += 1
+
 
 
 # --------- Concrete constraint implementations ---------
@@ -243,6 +260,7 @@ def _add_avoid_double_shifts(model, vars_map, constraint, helpers, debug, soft_p
 
     staff_ids = _get_scoped_staff_ids(scope, helpers)
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"MAX_SHIFTS_PER_DAY derived staff_ids: {staff_ids}, dates: {dates}")
 
     for staff_id in staff_ids:
         for date_iso in dates:
@@ -282,6 +300,7 @@ def _add_max_shifts_per_day(model, vars_map, constraint, helpers, debug, soft_pe
 
     staff_ids = _get_scoped_staff_ids(scope, helpers)
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"AVOID_DOUBLE_SHIFTS derived staff_ids: {staff_ids}, dates: {dates}")
 
     for staff_id in staff_ids:
         for date_iso in dates:
@@ -321,6 +340,7 @@ def _add_max_consecutive_days(model, vars_map, constraint, helpers, debug, soft_
 
     staff_ids = _get_scoped_staff_ids(scope, helpers)
     dates = helpers["dates"]  # consecutive is over the full horizon (but could also be filtered)
+    logger.info(f"MAX_CONSECUTIVE_DAYS derived staff_ids: {staff_ids}, dates: {dates}")
 
     for staff_id in staff_ids:
         for i in range(len(dates) - max_consecutive):
@@ -362,6 +382,7 @@ def _add_max_shifts_per_week(model, vars_map, constraint, helpers, debug, soft_p
 
     scope = constraint.get("scope") or {}
     staff_ids = _get_scoped_staff_ids(scope, helpers)
+    logger.info(f"MAX_SHIFTS_PER_WEEK derived staff_ids: {staff_ids}")
 
     # Build week groups
     weeks_by_date: Dict[str, Tuple[int, int]] = {}
@@ -412,6 +433,7 @@ def _add_min_shifts_per_week(model, vars_map, constraint, helpers, debug, soft_p
 
     scope = constraint.get("scope") or {}
     staff_ids = _get_scoped_staff_ids(scope, helpers)
+    logger.info(f"MIN_SHIFTS_PER_WEEK derived staff_ids: {staff_ids}")
 
     weeks_by_date: Dict[str, Tuple[int, int]] = {}
     for date_iso in helpers["dates"]:
@@ -464,6 +486,7 @@ def _add_max_consecutive_night_shifts(model, vars_map, constraint, helpers, debu
     staff_ids = _get_scoped_staff_ids(scope, helpers)
     dates = helpers["dates"]
     night_template_ids = scope.get("shiftTemplateIds") or []
+    logger.info(f"MAX_CONSECUTIVE_NIGHT_SHIFTS derived staff_ids: {staff_ids}, dates: {dates}, night_template_ids: {night_template_ids}")
 
     if not night_template_ids:
         # no explicit night templates -> nothing to enforce
@@ -508,6 +531,7 @@ def _add_max_weekend_shifts(model, vars_map, constraint, helpers, debug, soft_pe
 
     scope = constraint.get("scope") or {}
     staff_ids = _get_scoped_staff_ids(scope, helpers)
+    logger.info(f"MAX_WEEKEND_SHIFTS derived staff_ids: {staff_ids}")
 
     # If scope.dayOfWeek is given, treat that as weekend definition.
     allowed_dow = scope.get("dayOfWeek")
@@ -547,17 +571,32 @@ def _add_max_weekend_shifts(model, vars_map, constraint, helpers, debug, soft_pe
 def _add_forbid_staff_on_template(model, vars_map, constraint, helpers, debug, soft_penalties):
     """
     Forbid specific staff from specific templates.
+    If scope.staffIds is omitted, apply to all staff in the schedule.
     """
     priority = (constraint.get("priority") or "HARD").upper()
     scope = constraint.get("scope") or {}
-    staff_ids = scope.get("staffIds") or []
-    template_ids = scope.get("shiftTemplateIds") or []
+    logger.info(f"FORBID_STAFF_ON_TEMPLATE scope: {scope}")
 
-    if not staff_ids or not template_ids:
+    raw_staff_ids = scope.get("staffIds")
+    if raw_staff_ids:
+        staff_ids = [sid for sid in raw_staff_ids if sid in helpers["staff_map"]]
+        logger.info(f"FORBID_STAFF_ON_TEMPLATE staff_ids: {staff_ids}")
+    else:
+        # Default: apply to all staff in scope
+        staff_ids = _get_scoped_staff_ids(scope, helpers)
+        logger.info(f"FORBID_STAFF_ON_TEMPLATE default staff_ids: {staff_ids}")
+
+    template_ids = scope.get("shiftTemplateIds") or []
+    logger.info(f"FORBID_STAFF_ON_TEMPLATE template_ids: {template_ids}")   
+    # We still require templates; but staffIds are no longer required
+    if not template_ids:
         debug.setdefault("malformed_constraints", []).append(constraint.get("id"))
         return
 
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"FORBID_STAFF_ON_TEMPLATE derived staff_ids: {staff_ids}, template_ids: {template_ids}, dates: {dates}")
+
+    logger.info(f"Applying FORBID_STAFF_ON_TEMPLATE for staff: {staff_ids} on templates: {template_ids} on dates: {dates}")
 
     for staff_id in staff_ids:
         if staff_id not in helpers["staff_map"]:
@@ -568,11 +607,16 @@ def _add_forbid_staff_on_template(model, vars_map, constraint, helpers, debug, s
                 if key not in vars_map:
                     continue
                 v = vars_map[key]
+                logger.info(f"  - Constraint FORBID_STAFF_ON_TEMPLATE for {staff_id} on {date_iso} for shift {tid}")
                 if priority == "HARD":
                     model.Add(v == 0)
                 else:
                     weight = constraint.get("weight", 1)
-                    penalty = model.NewIntVar(0, 1, f"penalty_{constraint['id']}_{staff_id}_{date_iso}_{tid}")
+                    penalty = model.NewIntVar(
+                        0,
+                        1,
+                        f"penalty_{constraint['id']}_{staff_id}_{date_iso}_{tid}",
+                    )
                     # v <= penalty -> if v=1, penalty must be at least 1
                     model.Add(v <= penalty)
                     soft_penalties.append(weight * penalty)
@@ -583,19 +627,26 @@ def _add_limit_staff_to_templates(model, vars_map, constraint, helpers, debug, s
     """
     Limit staff to only certain templates (whitelist).
     Any assignment outside 'allowed' templates is forbidden/penalized.
+    If scope.staffIds is omitted, apply to all staff.
     """
     priority = (constraint.get("priority") or "HARD").upper()
     scope = constraint.get("scope") or {}
-    staff_ids = scope.get("staffIds") or []
+
+    raw_staff_ids = scope.get("staffIds")
+    if raw_staff_ids:
+        staff_ids = [sid for sid in raw_staff_ids if sid in helpers["staff_map"]]
+    else:
+        staff_ids = _get_scoped_staff_ids(scope, helpers)
+
     allowed_template_ids = scope.get("shiftTemplateIds") or []
 
-    if not staff_ids or not allowed_template_ids:
+    if not allowed_template_ids:
         debug.setdefault("malformed_constraints", []).append(constraint.get("id"))
         return
 
     dates = _get_scoped_dates(scope, helpers)
-
     allowed_set = set(allowed_template_ids)
+    logger.info(f"LIMIT_STAFF_TO_TEMPLATES derived staff_ids: {staff_ids}, allowed_template_ids: {allowed_template_ids}, dates: {dates}")
 
     for staff_id in staff_ids:
         if staff_id not in helpers["staff_map"]:
@@ -613,10 +664,15 @@ def _add_limit_staff_to_templates(model, vars_map, constraint, helpers, debug, s
                     model.Add(v == 0)
                 else:
                     weight = constraint.get("weight", 1)
-                    penalty = model.NewIntVar(0, 1, f"penalty_{constraint['id']}_{staff_id}_{date_iso}_{tid}")
+                    penalty = model.NewIntVar(
+                        0,
+                        1,
+                        f"penalty_{constraint['id']}_{staff_id}_{date_iso}_{tid}",
+                    )
                     model.Add(v <= penalty)
                     soft_penalties.append(weight * penalty)
                     debug.setdefault("soft_constraints", []).append(constraint["id"])
+
 
 
 def _add_avoid_staff_pair(model, vars_map, constraint, helpers, debug, soft_penalties):
@@ -632,9 +688,17 @@ def _add_avoid_staff_pair(model, vars_map, constraint, helpers, debug, soft_pena
         debug.setdefault("malformed_constraints", []).append(constraint.get("id"))
         return
 
-    dates = _get_scoped_dates(scope, helpers)
+    scoped_staff_ids = _get_scoped_staff_ids(scope, helpers)
+    filtered_pairs = [pair for pair in staff_pairs if len(pair) == 2 and pair[0] in scoped_staff_ids and pair[1] in scoped_staff_ids]
 
-    for pair in staff_pairs:
+    dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"AVOID_STAFF_PAIR derived scoped_staff_ids: {scoped_staff_ids}, filtered_pairs: {filtered_pairs}, dates: {dates}")
+
+    logger.info(f"Scoped staff IDs: {scoped_staff_ids}")
+    logger.info(f"Filtered pairs to enforce: {filtered_pairs}")
+    logger.info(f"Applying AVOID_STAFF_PAIR for pairs: {filtered_pairs} on dates: {dates}")
+
+    for pair in filtered_pairs:
         if len(pair) != 2:
             continue
         s1, s2 = pair
@@ -647,12 +711,13 @@ def _add_avoid_staff_pair(model, vars_map, constraint, helpers, debug, soft_pena
                     continue
                 v1 = vars_map[k1]
                 v2 = vars_map[k2]
+                logger.info(f"  - Constraint AVOID_STAFF_PAIR for {s1}, {s2} on {date_iso} for shift {tid}")
                 if priority == "HARD":
                     # v1 + v2 <= 1
                     model.Add(v1 + v2 <= 1)
                 else:
                     weight = constraint.get("weight", 1)
-                    penalty = model.NewIntVar(0, 2, f"penalty_{constraint['id']}_{s1}_{s2}_{date_iso}_{tid}")
+                    penalty = model.NewIntVar(0, 1, f"penalty_{constraint['id']}_{s1}_{s2}_{date_iso}_{tid}")
                     model.Add(v1 + v2 - 1 <= penalty)
                     soft_penalties.append(weight * penalty)
                     debug.setdefault("soft_constraints", []).append(constraint["id"])
@@ -668,6 +733,7 @@ def _add_require_staff_pair(model, vars_map, constraint, helpers, debug, soft_pe
     staff_pairs = params.get("staffPairs") or []
     scope = constraint.get("scope") or {}
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"REQUIRE_STAFF_PAIR derived dates: {dates}")
 
     if not staff_pairs:
         debug.setdefault("malformed_constraints", []).append(constraint.get("id"))
@@ -719,6 +785,7 @@ def _add_min_skill_coverage(model, vars_map, constraint, helpers, debug, soft_pe
         return
 
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"MIN_SKILL_COVERAGE derived dates: {dates}")
 
     for date_iso in dates:
         template_ids = helpers["date_to_templates"].get(date_iso, [])
@@ -764,6 +831,7 @@ def _add_max_skill_coverage(model, vars_map, constraint, helpers, debug, soft_pe
         return
 
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"MAX_SKILL_COVERAGE derived dates: {dates}")
 
     for date_iso in dates:
         template_ids = helpers["date_to_templates"].get(date_iso, [])
@@ -801,6 +869,7 @@ def _add_prefer_off_days(model, vars_map, constraint, helpers, debug, soft_penal
     scope = constraint.get("scope") or {}
     staff_ids = scope.get("staffIds") or _get_scoped_staff_ids(scope, helpers)
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"PREFER_OFF_DAYS derived staff_ids: {staff_ids}, dates: {dates}")
 
     for staff_id in staff_ids:
         if staff_id not in helpers["staff_map"]:
@@ -823,23 +892,29 @@ def _add_prefer_off_days(model, vars_map, constraint, helpers, debug, soft_penal
 def _add_prefer_shift_type(model, vars_map, constraint, helpers, debug, soft_penalties):
     """
     Softly prefer that certain staff work specific templates.
-    Implemented as negative penalties for preferred templates vs others.
-    Here we just penalize non-preferred templates.
+    If scope.staffIds is omitted, apply to all staff.
     """
     priority = (constraint.get("priority") or "SOFT").upper()
     if priority != "SOFT":
         priority = "SOFT"
 
     scope = constraint.get("scope") or {}
-    staff_ids = scope.get("staffIds") or []
+
+    raw_staff_ids = scope.get("staffIds")
+    if raw_staff_ids:
+        staff_ids = [sid for sid in raw_staff_ids if sid in helpers["staff_map"]]
+    else:
+        staff_ids = _get_scoped_staff_ids(scope, helpers)
+
     preferred_template_ids = scope.get("shiftTemplateIds") or []
 
-    if not staff_ids or not preferred_template_ids:
+    if not preferred_template_ids:
         debug.setdefault("malformed_constraints", []).append(constraint.get("id"))
         return
 
     dates = _get_scoped_dates(scope, helpers)
     preferred_set = set(preferred_template_ids)
+    logger.info(f"PREFER_SHIFT_TYPE derived staff_ids: {staff_ids}, preferred_template_ids: {preferred_template_ids}, dates: {dates}")
 
     for staff_id in staff_ids:
         if staff_id not in helpers["staff_map"]:
@@ -852,15 +927,18 @@ def _add_prefer_shift_type(model, vars_map, constraint, helpers, debug, soft_pen
                     continue
                 v = vars_map[key]
                 if tid in preferred_set:
-                    # We could reward preferred templates by reducing cost,
-                    # but current objective only adds penalties, so we simply
-                    # do not penalize preferred shifts.
+                    # no penalty on preferred shift types
                     continue
                 weight = constraint.get("weight", 1)
-                penalty = model.NewIntVar(0, 1, f"penalty_{constraint['id']}_{staff_id}_{date_iso}_{tid}")
+                penalty = model.NewIntVar(
+                    0,
+                    1,
+                    f"penalty_{constraint['id']}_{staff_id}_{date_iso}_{tid}",
+                )
                 model.Add(penalty == v)
                 soft_penalties.append(weight * penalty)
                 debug.setdefault("soft_constraints", []).append(constraint["id"])
+
 
 
 def _add_balance_night_shifts(model, vars_map, constraint, helpers, debug, soft_penalties):
@@ -879,6 +957,7 @@ def _add_balance_night_shifts(model, vars_map, constraint, helpers, debug, soft_
 
     staff_ids = _get_scoped_staff_ids(scope, helpers)
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"BALANCE_NIGHT_SHIFTS derived staff_ids: {staff_ids}, dates: {dates}, night_template_ids: {night_template_ids}")
 
     # Build total night-shift load per staff
     staff_night_load: Dict[str, cp_model.IntVar] = {}
@@ -924,6 +1003,7 @@ def _add_balance_total_shifts(model, vars_map, constraint, helpers, debug, soft_
 
     staff_ids = _get_scoped_staff_ids(scope, helpers)
     dates = _get_scoped_dates(scope, helpers)
+    logger.info(f"BALANCE_TOTAL_SHIFTS derived staff_ids: {staff_ids}, dates: {dates}")
 
     staff_total_load: Dict[str, cp_model.IntVar] = {}
     for staff_id in staff_ids:

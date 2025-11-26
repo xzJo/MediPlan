@@ -213,18 +213,50 @@ export async function resolveAll(input: ParsedInput): Promise<ParsedInput> {
   delete scope.levelNames;
   delete scope.shiftCodes;
 
-  // 5) Special handling for AVOID_STAFF_COMBINATION
+  // 5) Special handling for AVOID_STAFF_PAIR
   const { constraintKey } = input;
   if (
     typeof constraintKey === "string" &&
-    constraintKey === "AVOID_STAFF_COMBINATION" &&
-    Array.isArray(scope.staffIds) &&
-    scope.staffIds.length === 2
+    constraintKey === "AVOID_STAFF_PAIR" &&
+    input.params?.staffPairs &&
+    Array.isArray(input.params.staffPairs)
   ) {
-    input.params = {
-      ...(input.params ?? {}),
-      staffPairs: [scope.staffIds as UUID[]],
-    };
+    const pairs = input.params.staffPairs as string[][];
+    const resolvedPairs = await Promise.all(
+      pairs.map(async (pair, pairIdx) => {
+        if (!Array.isArray(pair) || pair.length !== 2) {
+          throw new ResolutionError({
+            type: "resolution_error",
+            field: `params.staffPairs[${pairIdx}]`,
+            input: JSON.stringify(pair),
+            reason: "invalid_format",
+            message: `Each staff pair must be an array of exactly 2 names`,
+          });
+        }
+        const resolvedPair = await Promise.all(
+          pair.map(async (name, nameIdx) => {
+            try {
+              const result: ResolvedId = await resolveStaff(name, {
+                hospitalId,
+              });
+              return result.id;
+            } catch (error: unknown) {
+              console.error("resolveStaff error for name", name, error);
+              if (error instanceof ResolutionError) throw error;
+              throw new ResolutionError({
+                type: "resolution_error",
+                field: `params.staffPairs[${pairIdx}][${nameIdx}]`,
+                input: name,
+                reason: "not_found",
+                message: `Could not resolve staff name "${name}"`,
+              });
+            }
+          })
+        );
+        return resolvedPair;
+      })
+    );
+    input.params.staffPairs = resolvedPairs;
   }
 
   return input;
