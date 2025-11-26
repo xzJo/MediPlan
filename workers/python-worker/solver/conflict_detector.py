@@ -546,13 +546,29 @@ def detect_constraint_conflicts(
                 f"min_max_val={min_max_val} (from {[(v, cid, is_h) for v, cid, is_h in max_list]})"
             )
             if max_min_val > min_max_val:
-                all_entries = (
-                    [(cid, is_hard) for _, cid, is_hard in min_list]
-                    + [(cid, is_hard) for _, cid, is_hard in max_list]
-                )
+                # Only the "boundary" constraints actually cause the conflict:
+                #  - min rules with value == max_min_val
+                #  - max rules with value == min_max_val
+                min_offenders = [
+                    (v, cid, is_hard)
+                    for (v, cid, is_hard) in min_list
+                    if v == max_min_val
+                ]
+                max_offenders = [
+                    (v, cid, is_hard)
+                    for (v, cid, is_hard) in max_list
+                    if v == min_max_val
+                ]
+
+                all_entries = [
+                    (cid, is_hard)
+                    for (_, cid, is_hard) in (min_offenders + max_offenders)
+                ]
                 severity = _classify_severity(all_entries)
-                min_ids = [cid for _, cid, _ in min_list]
-                max_ids = [cid for _, cid, _ in max_list]
+
+                min_ids = [cid for _, cid, _ in min_offenders]
+                max_ids = [cid for _, cid, _ in max_offenders]
+
                 conflict = {
                     "constraintIds": min_ids + max_ids,
                     "type": "min_greater_than_max_skill_coverage",
@@ -567,6 +583,7 @@ def detect_constraint_conflicts(
                     f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
                     f"| constraintIds={min_ids + max_ids}"
                 )
+
 
     logger.info(f"detect_constraint_conflicts: completed, total_conflicts={len(conflicts)}")
     return conflicts
