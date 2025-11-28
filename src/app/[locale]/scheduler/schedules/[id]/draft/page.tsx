@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useMemo } from "react";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useSchedule } from "@/hooks/useSchedule";
 import {
   Assignment,
@@ -38,6 +38,7 @@ type ConstraintsQueryResult =
 /** DraftSchedulePage Component */
 export default function DraftSchedulePage() {
   const params = useParams();
+  const router = useRouter();
   const scheduleId = Array.isArray(params?.id) ? params.id[0] : params?.id;
 
   const { scheduleQuery, constraintsQuery, versionsQuery } = useSchedule(
@@ -52,6 +53,7 @@ export default function DraftSchedulePage() {
   const [isInterpreting, setIsInterpreting] = useState(false);
   const [isVerifying, setIsVerifying] = useState(false);
   const [isApplying, setIsApplying] = useState(false);
+  const [isPublishing, setIsPublishing] = useState(false);
 
   // Generate baseline UI state
   const [generating, setGenerating] = useState(false);
@@ -88,6 +90,8 @@ export default function DraftSchedulePage() {
     (scheduleQuery.data as unknown as {
       startDate?: string;
       endDate?: string;
+      status?: string;
+      locked?: boolean;
       // optional: server can return staff list and templates
       staff?: { id: string; name?: string }[];
       shiftTemplates?: {
@@ -720,6 +724,34 @@ export default function DraftSchedulePage() {
     }
   }
 
+  /** Publish Schedule: call API and update state */
+  async function handlePublish() {
+    if (!scheduleId) return;
+    setIsPublishing(true);
+
+    try {
+      const res = await fetch(`/api/schedules/${scheduleId}/publish`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const errMsg = body?.error ?? `Failed to publish (HTTP ${res.status})`;
+        toast.error(errMsg);
+      } else {
+        toast.success("Schedule published successfully");
+        router.refresh();
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      console.error("Publish error:", err);
+      toast.error(`Publish failed: ${msg}`);
+    } finally {
+      setIsPublishing(false);
+    }
+  }
+
   // cleanup polling on unmount
   useEffect(() => {
     return () => {
@@ -761,7 +793,17 @@ export default function DraftSchedulePage() {
           <Button variant="outline" className="mr-2">
             Save Version
           </Button>
-          <Button variant="default">Publish</Button>
+          <Button
+            variant="default"
+            onClick={handlePublish}
+            disabled={isPublishing || scheduleData.status === "POSTED"}
+          >
+            {scheduleData.status === "POSTED"
+              ? "Published"
+              : isPublishing
+              ? "Publishing..."
+              : "Publish"}
+          </Button>
         </div>
       </div>
 
@@ -834,7 +876,7 @@ export default function DraftSchedulePage() {
               scheduleId={scheduleId!}
               assignments={normalizedAssignments}
               templates={templatesFromServer}
-              locked={false}
+              locked={scheduleData.locked || scheduleData.status === "POSTED"}
             />
           </div>
         </div>
