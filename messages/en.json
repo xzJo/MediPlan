@@ -7,12 +7,19 @@
   "Landing": {
     "title": "Welcome to MediPlan",
     "subtitle": "Smart scheduling, worry-free shifts",
-    "registerCard": {
+    "adminRegisterCard": {
       "title": "Register as Admin",
       "description": "Create an admin account and set up MediPlan for your hospital.",
       "cta": "Register your hospital",
       "loadingCta": "Redirecting...",
       "ctaAria": "Register your hospital as admin"
+    },
+    "schedulerRegisterCard": {
+      "title": "Register as Scheduler",
+      "description": "Create a scheduler account and set up MediPlan for your department.",
+      "cta": "Register your department",
+      "loadingCta": "Redirecting...",
+      "ctaAria": "Register your department as scheduler"
     },
     "loginCard": {
       "title": "Log in",
@@ -38,6 +45,23 @@
     "registerButton": "Register Admin",
     "registeringButton": "Registering...",
     "adminRegistered": "Admin registered! Please verify your email.",
+    "passwordInvalid": "Please meet all password requirements."
+  },
+
+  "RegisterScheduler": {
+    "title": "Welcome to MediPlan",
+    "subtitle": "Create your scheduler account",
+    "workEmail": "Work email*",
+    "password": "Password*",
+    "passwordReqChar": "At least 8 characters long",
+    "passwordReqUppercase": "At least one lowercase letter",
+    "passwordReqLowercase": "At least one uppercase letter",
+    "passwordReqNum": "At least one number",
+    "hospitalName": "Hospital name*",
+    "departmentName": "Department name*",
+    "registerButton": "Register Scheduler",
+    "registeringButton": "Registering...",
+    "adminRegistered": "Scheduler registered! Please verify your email.",
     "passwordInvalid": "Please meet all password requirements."
   },
 
@@ -141,7 +165,8 @@
     "myAccount": "My Account",
     "settings": "Settings",
     "logOut": "Log out",
-    "manageHospital": "Manage hospital"
+    "manageHospital": "Manage hospital",
+    "manageDepartment": "Manage department"
   },
 
   "ManageHospital": {

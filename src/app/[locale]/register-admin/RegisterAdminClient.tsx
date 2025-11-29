@@ -281,8 +281,8 @@ function Requirement({
           (met
             ? "text-primary"
             : unmet
-              ? "text-destructive"
-              : "text-muted-foreground")
+            ? "text-destructive"
+            : "text-muted-foreground")
         }
         aria-hidden="true"
       />
@@ -291,8 +291,8 @@ function Requirement({
           met
             ? "text-foreground"
             : unmet
-              ? "text-destructive"
-              : "text-muted-foreground"
+            ? "text-destructive"
+            : "text-muted-foreground"
         }
       >
         {text}

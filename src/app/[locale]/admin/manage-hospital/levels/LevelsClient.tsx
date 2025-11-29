@@ -1,4 +1,4 @@
-// app/[locale]/admin/settings/levels/LevelsClient.tsx
+// app/[locale]/admin/manage-hospital/levels/LevelsClient.tsx
 "use client";
 
 import { useEffect, useMemo, useState } from "react";

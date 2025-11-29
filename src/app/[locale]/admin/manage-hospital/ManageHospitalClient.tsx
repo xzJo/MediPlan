@@ -1,3 +1,4 @@
+// app/[locale]/admin/manage-hospital/ManageHospitalClient.tsx
 "use client";
 
 import Link from "next/link";
@@ -9,7 +10,7 @@ import {
   CardDescription,
 } from "@/components/ui/card";
 
-export default function SettingsClient() {
+export default function ManageHospitalClient() {
   const t = useTranslations("ManageHospital");
 
   const options = [
@@ -20,10 +21,6 @@ export default function SettingsClient() {
     {
       key: "levels",
       href: "/admin/manage-hospital/levels",
-    },
-    {
-      key: "shiftTypes",
-      href: "/admin/manage-hospital/shift-types",
     },
   ] as const;
 

@@ -174,6 +174,13 @@ export function TopNav() {
                   </Link>
                 </DropdownMenuItem>
               )}
+              {profile.role === "scheduler" && (
+                <DropdownMenuItem asChild>
+                  <Link href="/scheduler/manage-department">
+                    {t("manageDepartment")}
+                  </Link>
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem asChild>
                 <Link href={`/settings`}>{t("settings")}</Link>
               </DropdownMenuItem>

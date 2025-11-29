@@ -7,12 +7,19 @@
   "Landing": {
     "title": "欢迎使用美迪班",
     "subtitle": "智能助力，排班无忧。",
-    "registerCard": {
+    "adminRegisterCard": {
       "title": "注册为管理员",
       "description": "创建管理员账号，为您的医院开通并配置美迪班。",
       "cta": "为医院注册",
       "loadingCta": "正在跳转中…",
       "ctaAria": "以管理员身份为医院注册"
+    },
+    "schedulerRegisterCard": {
+      "title": "注册成为排班员",
+      "description": "创建排班员账号，为您的部门开通并配置美迪班。",
+      "cta": "为部门注册",
+      "loadingCta": "正在跳转...",
+      "ctaAria": "以排班员身份为部门注册"
     },
     "loginCard": {
       "title": "登录",
@@ -38,6 +45,23 @@
     "registerButton": "注册管理员",
     "registeringButton": "正在注册...",
     "adminRegistered": "管理员已注册！请验证您的邮箱。",
+    "passwordInvalid": "请先满足所有密码要求。"
+  },
+
+  "RegisterScheduler": {
+    "title": "欢迎使用美迪班",
+    "subtitle": "创建您的排班员账户",
+    "workEmail": "工作邮箱*",
+    "password": "密码*",
+    "passwordReqChar": "至少 8 个字符",
+    "passwordReqUppercase": "至少包含一个小写字母",
+    "passwordReqLowercase": "至少包含一个大写字母",
+    "passwordReqNum": "至少包含一个数字",
+    "hospitalName": "医院名称*",
+    "departmentName": "部门名称*",
+    "registerButton": "注册管理员",
+    "registeringButton": "正在注册...",
+    "schedulerRegistered": "排班员已注册！请验证您的邮箱。",
     "passwordInvalid": "请先满足所有密码要求。"
   },
 
@@ -141,7 +165,8 @@
     "myAccount": "我的账户",
     "settings": "设置",
     "logOut": "登出",
-    "manageHospital": "医院管理"
+    "manageHospital": "医院管理",
+    "manageDepartment": "部门管理"
   },
 
   "ManageHospital": {
