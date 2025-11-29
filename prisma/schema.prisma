@@ -1,118 +1,83 @@
-// This is your Prisma schema file,
-// learn more about it in the docs: https://pris.ly/d/prisma-schema
-
-// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
-// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
-
 generator client {
   provider = "prisma-client-js"
   output   = "../src/generated/prisma"
 }
 
 datasource db {
-  provider = "postgresql"
-  url      = env("DATABASE_URL")
+  provider          = "postgresql"
+  url               = env("DATABASE_URL")
+  shadowDatabaseUrl = env("SHADOW_DATABASE_URL")
 }
 
 model Hospital {
-  id        String   @id @default(uuid()) @db.Uuid
-  name      String
-  address   String?
-  createdAt DateTime @default(now())
-
-  // Relationships
-  profiles         Profile[]
-  invites          Invite[]
-  staff            Staff[]
-  departments      Department[]
-  levels           Level[]
-  shiftTemplates   ShiftTemplate[]
-  shiftDemands     ShiftDemand[]
-  unavailabilities Unavailability[]
-  leaveRequests    LeaveRequest[]
-  scheduleRuns     ScheduleRun[]
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name             String
+  address          String?
+  createdAt        DateTime         @default(now())
   assignments      Assignment[]
+  departments      Department[]
+  invites          Invite[]
+  leaveRequests    LeaveRequest[]
+  levels           Level[]
+  profiles         Profile[]
+  schedules        Schedule[]
+  shiftDemands     ShiftDemand[]
+  shiftTemplates   ShiftTemplate[]
+  staff            Staff[]
+  unavailabilities Unavailability[]
 
   @@map("hospitals")
 }
 
-/// Profile represents an authenticated system user linked to Supabase Auth.
-/// - Exists only if the staff member has an account and has logged in.
-/// - Stores minimal data needed for access control (role, hospital link).
-/// - Optionally linked to a Staff record for employee details.
-/// - Keeps auth concerns separate from HR data to avoid clutter and nulls.
 model Profile {
-  id         String   @id @db.Uuid
-  hospitalId String?  @db.Uuid
-  role       AppRole
+  id         String    @id @default(uuid()) @db.Uuid
+  hospitalId String?   @db.Uuid
+  staffId    String?   @unique @db.Uuid
+  createdAt  DateTime  @default(now())
   name       String?
-  staffId    String?  @unique @db.Uuid
-  createdAt  DateTime @default(now())
-
-  // Relationships
-  hospital Hospital? @relation(fields: [hospitalId], references: [id])
-  staff    Staff?    @relation(fields: [staffId], references: [id], onDelete: SetNull)
+  role       AppRole
+  hospital   Hospital? @relation(fields: [hospitalId], references: [id])
+  staff      Staff?    @relation(fields: [staffId], references: [id])
 
   @@map("profiles")
-}
-
-enum AppRole {
-  admin
-  scheduler
-  staff
 }
 
 model Invite {
   id         String       @id @default(uuid())
   staffId    String?      @db.Uuid
   email      String
-  role       JobRole
   hospitalId String       @db.Uuid
   token      String       @unique
   expiresAt  DateTime
   acceptedAt DateTime?
   status     InviteStatus @default(PENDING)
-
-  // Relationships
-  hospital Hospital @relation(fields: [hospitalId], references: [id])
-  staff    Staff?   @relation(fields: [staffId], references: [id], onDelete: Cascade)
+  role       JobRole
+  hospital   Hospital     @relation(fields: [hospitalId], references: [id])
+  staff      Staff?       @relation(fields: [staffId], references: [id], onDelete: Cascade)
 
   @@map("invites")
 }
 
-enum InviteStatus {
-  PENDING
-  ACCEPTED
-  EXPIRED
-  REVOKED
-}
-
-/// Staff holds the full HR record of an employee,
-/// even if they never log in to the system.
-/// - Exists for all hospital employees (login or not).
-/// - Does NOT store authentication info — that's handled by Profile.
 model Staff {
-  id           String   @id @default(uuid()) @db.Uuid
-  hospitalId   String   @db.Uuid
-  departmentId String?  @db.Uuid
-  role         JobRole
-  staffId      String? // Internal hospital staff ID
-  name         String?
-  email        String
-  phone        String?
-  experience   Float?
-  levelId      String?  @db.Uuid
-  createdAt    DateTime @default(now())
-
-  // Relationships
-  hospital         Hospital         @relation(fields: [hospitalId], references: [id])
-  department       Department?      @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  level            Level?           @relation(fields: [levelId], references: [id], onDelete: SetNull)
-  invites          Invite[]
-  profile          Profile?
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hospitalId       String           @db.Uuid
+  departmentId     String?          @db.Uuid
+  role             JobRole
+  staffId          String?
+  name             String?
+  email            String
+  phone            String?
+  experience       Float?
+  levelId          String?          @db.Uuid
+  createdAt        DateTime         @default(now())
   assignments      Assignment[]
-  unavailabilities Unavailability[]
+  invites          Invite[]
   leaveRequests    LeaveRequest[]
+  profile          Profile?
+  department       Department?      @relation(fields: [departmentId], references: [id])
+  hospital         Hospital         @relation(fields: [hospitalId], references: [id])
+  level            Level?           @relation(fields: [levelId], references: [id])
+  unavailabilities Unavailability[]
 
   @@unique([hospitalId, email])
   @@unique([hospitalId, staffId])
@@ -122,49 +87,281 @@ model Staff {
   @@map("staff")
 }
 
+model Department {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hospitalId     String          @db.Uuid
+  name           String
+  createdAt      DateTime        @default(now())
+  assignments    Assignment[]
+  hospital       Hospital        @relation(fields: [hospitalId], references: [id])
+  schedules      Schedule[]
+  shiftDemands   ShiftDemand[]
+  shiftTemplates ShiftTemplate[]
+  staff          Staff[]
+
+  @@unique([hospitalId, name])
+  @@map("departments")
+}
+
+model Level {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  hospitalId String   @db.Uuid
+  name       String
+  createdAt  DateTime @default(now())
+  hospital   Hospital @relation(fields: [hospitalId], references: [id])
+  staff      Staff[]
+
+  @@unique([hospitalId, name])
+  @@map("levels")
+}
+
+model ShiftTemplate {
+  id               String           @id @default(cuid())
+  hospitalId       String           @db.Uuid
+  departmentId     String           @db.Uuid
+  code             String
+  startMinute      Int
+  endMinute        Int
+  isNight          Boolean          @default(false)
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  assignments      Assignment[]
+  demands          ShiftDemand[]
+  department       Department       @relation(fields: [departmentId], references: [id])
+  hospital         Hospital         @relation(fields: [hospitalId], references: [id])
+  unavailabilities Unavailability[]
+
+  @@unique([hospitalId, departmentId, code])
+  @@index([hospitalId, departmentId])
+  @@map("shift_templates")
+}
+
+model ShiftDemand {
+  id           String        @id @default(cuid())
+  hospitalId   String        @db.Uuid
+  departmentId String        @db.Uuid
+  date         DateTime
+  templateId   String
+  required     Int
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  department   Department    @relation(fields: [departmentId], references: [id])
+  hospital     Hospital      @relation(fields: [hospitalId], references: [id])
+  template     ShiftTemplate @relation(fields: [templateId], references: [id])
+
+  @@unique([hospitalId, departmentId, date, templateId])
+  @@index([hospitalId, departmentId, date])
+  @@map("shift_demands")
+}
+
+model Unavailability {
+  id             String         @id @default(cuid())
+  hospitalId     String         @db.Uuid
+  staffId        String         @db.Uuid
+  date           DateTime
+  templateId     String?
+  type           String
+  reason         String?
+  leaveRequestId String?        @db.Uuid
+  hospital       Hospital       @relation(fields: [hospitalId], references: [id])
+  leaveRequest   LeaveRequest?  @relation(fields: [leaveRequestId], references: [id])
+  staff          Staff          @relation(fields: [staffId], references: [id])
+  template       ShiftTemplate? @relation(fields: [templateId], references: [id])
+
+  @@index([hospitalId, staffId, date])
+  @@index([templateId, date])
+  @@index([leaveRequestId])
+  @@map("unavailabilities")
+}
+
+model LeaveRequest {
+  id               String           @id @default(uuid()) @db.Uuid
+  hospitalId       String           @db.Uuid
+  staffId          String           @db.Uuid
+  kind             LeaveKind
+  status           LeaveStatus      @default(PENDING)
+  startDate        DateTime
+  endDate          DateTime?
+  reason           String?
+  createdAt        DateTime         @default(now())
+  updatedAt        DateTime         @updatedAt
+  hospital         Hospital         @relation(fields: [hospitalId], references: [id])
+  staff            Staff            @relation(fields: [staffId], references: [id])
+  unavailabilities Unavailability[]
+
+  @@index([hospitalId, staffId])
+  @@index([status])
+  @@map("leave_requests")
+}
+
+/// Schedules are arranged by department.
+model Schedule {
+  id           String              @id @default(cuid())
+  hospitalId   String              @db.Uuid
+  departmentId String              @db.Uuid
+  name         String?
+  startDate    DateTime
+  endDate      DateTime
+  status       StatusSchedule      @default(DRAFT)
+  locked       Boolean             @default(false)
+  createdBy    String?
+  createdAt    DateTime            @default(now())
+  updatedAt    DateTime            @updatedAt
+  constraints  DynamicConstraint[]
+  jobs         Job[]
+  versions     ScheduleVersion[]
+  department   Department          @relation(fields: [departmentId], references: [id])
+  hospital     Hospital            @relation(fields: [hospitalId], references: [id])
+
+  @@index([hospitalId, departmentId])
+  @@map("schedules")
+}
+
+/// Versions of a schedule (each solver run / saved draft becomes a version)
+model ScheduleVersion {
+  id                String                   @id @default(cuid())
+  scheduleId        String
+  name              String?
+  createdBy         String?
+  createdAt         DateTime                 @default(now())
+  snapshotPath      String?
+  isPublished       Boolean                  @default(false)
+  objectiveValue    Float?
+  solverLogs        String?
+  assignments       Assignment[]             @relation("ScheduleVersionAssignments")
+  auditSnapshots    AuditSnapshot[]
+  constraintResults ConstraintVerification[]
+  schedule          Schedule                 @relation(fields: [scheduleId], references: [id])
+
+  @@index([scheduleId, createdAt])
+  @@map("schedule_versions")
+}
+
+/// User-entered dynamic constraints (NLP-parsed)
+model DynamicConstraint {
+  id            String                   @id @default(cuid())
+  scheduleId    String
+  constraintKey String
+  type          String?
+  jsonPayload   Json?
+  priority      ConstraintPriority       @default(SOFT)
+  status        ConstraintStatus         @default(INTERPRETING)
+  parsedAt      DateTime?
+  createdBy     String?
+  createdAt     DateTime                 @default(now())
+  updatedAt     DateTime                 @updatedAt
+  verifications ConstraintVerification[]
+  schedule      Schedule                 @relation(fields: [scheduleId], references: [id])
+
+  @@index([scheduleId, status])
+  @@map("dynamic_constraints")
+}
+
+/// Verification artifact for one constraint against a schedule version
+model ConstraintVerification {
+  id                  String            @id @default(cuid())
+  dynamicConstraintId String
+  scheduleVersionId   String?
+  feasible            Boolean
+  reason              String?
+  details             Json?
+  checkedAt           DateTime          @default(now())
+  dynamicConstraint   DynamicConstraint @relation(fields: [dynamicConstraintId], references: [id])
+  scheduleVersion     ScheduleVersion?  @relation(fields: [scheduleVersionId], references: [id])
+
+  @@index([dynamicConstraintId])
+  @@map("constraint_verifications")
+}
+
+/// Audit snapshot (immutable copy) for compliance
+model AuditSnapshot {
+  id                String          @id @default(cuid())
+  scheduleVersionId String
+  path              String
+  createdAt         DateTime        @default(now())
+  scheduleVersion   ScheduleVersion @relation(fields: [scheduleVersionId], references: [id])
+
+  @@map("audit_snapshots")
+}
+
+/// Job table to track queued background tasks (generate baseline, verify, apply, publish notifications)
+model Job {
+  id         String    @id @default(cuid())
+  scheduleId String?
+  type       String
+  payload    Json?
+  status     JobStatus @default(QUEUED)
+  resultPath String?
+  error      String?
+  createdAt  DateTime  @default(now())
+  startedAt  DateTime?
+  finishedAt DateTime?
+  schedule   Schedule? @relation(fields: [scheduleId], references: [id])
+
+  @@index([scheduleId, status])
+  @@map("jobs")
+}
+
+/// Global system config entries (solver time limits, default weights)
+model SystemConfig {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  value       String
+  description String?
+  updatedAt   DateTime @updatedAt
+
+  @@map("system_config")
+}
+
+model Assignment {
+  id                String           @id @default(cuid())
+  hospitalId        String           @db.Uuid
+  staffId           String           @db.Uuid
+  date              DateTime
+  templateId        String
+  departmentId      String           @db.Uuid
+  locked            Boolean          @default(false)
+  note              String?
+  scheduleVersionId String?
+  department        Department       @relation(fields: [departmentId], references: [id])
+  hospital          Hospital         @relation(fields: [hospitalId], references: [id])
+  scheduleVersion   ScheduleVersion? @relation("ScheduleVersionAssignments", fields: [scheduleVersionId], references: [id], onDelete: Cascade)
+  staff             Staff            @relation(fields: [staffId], references: [id])
+  template          ShiftTemplate    @relation(fields: [templateId], references: [id])
+
+  @@index([hospitalId])
+  @@index([scheduleVersionId])
+  @@index([staffId, date])
+  @@index([departmentId, date, templateId])
+  @@map("assignments")
+}
+
+enum AppRole {
+  admin
+  scheduler
+  staff
+}
+
+enum InviteStatus {
+  PENDING
+  ACCEPTED
+  EXPIRED
+  REVOKED
+}
+
 enum JobRole {
   STAFF
   SCHEDULER
 }
 
-model Department {
-  id         String   @id @default(uuid()) @db.Uuid
-  hospitalId String   @db.Uuid
-  name       String
-  createdAt  DateTime @default(now())
-
-  // Relationships
-  hospital       Hospital        @relation(fields: [hospitalId], references: [id])
-  staff          Staff[]
-  scheduleRuns   ScheduleRun[]
-  shiftTemplates ShiftTemplate[]
-  shiftDemands   ShiftDemand[]
-  assignments    Assignment[]
-
-  @@unique([hospitalId, name]) // Prevent duplicate department names within the same hospital
-  @@map("departments")
-}
-
-model Level {
-  id         String   @id @default(uuid()) @db.Uuid
-  hospitalId String   @db.Uuid
-  name       String
-  createdAt  DateTime @default(now())
-
-  // Relationships
-  hospital Hospital @relation(fields: [hospitalId], references: [id])
-  staff    Staff[]
-
-  @@unique([hospitalId, name]) // Prevent duplicate level names within the same hospital
-  @@map("levels")
-}
-
-enum ScheduleStatus {
-  queued
-  solving
-  solved
-  infeasible
-  error
+enum StatusSchedule {
+  DRAFT
+  QUEUED
+  SOLVING
+  SOLVED
+  INFEASIBLE
+  POSTED
+  ERROR
 }
 
 enum LeaveKind {
@@ -179,133 +376,23 @@ enum LeaveStatus {
   CANCELED
 }
 
-model ShiftTemplate {
-  id           String  @id @default(cuid())
-  hospitalId   String  @db.Uuid
-  departmentId String  @db.Uuid
-  code         String
-  startMinute  Int
-  endMinute    Int
-  isNight      Boolean @default(false)
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  hospital   Hospital   @relation(fields: [hospitalId], references: [id])
-  department Department @relation(fields: [departmentId], references: [id])
-
-  demands          ShiftDemand[]
-  assignments      Assignment[]
-  unavailabilities Unavailability[]
-
-  @@index([hospitalId, departmentId])
-  @@unique([hospitalId, departmentId, code])
-  @@map("shift_templates")
+enum ConstraintStatus {
+  INTERPRETING
+  PENDING
+  VERIFIED
+  APPLIED
+  ERROR
 }
 
-model ShiftDemand {
-  id           String   @id @default(cuid())
-  hospitalId   String   @db.Uuid
-  departmentId String   @db.Uuid
-  date         DateTime // store date at 00:00 UTC
-  templateId   String
-  required     Int
-  createdAt    DateTime @default(now())
-  updatedAt    DateTime @updatedAt
-
-  hospital   Hospital      @relation(fields: [hospitalId], references: [id])
-  department Department    @relation(fields: [departmentId], references: [id])
-  template   ShiftTemplate @relation(fields: [templateId], references: [id])
-
-  @@index([hospitalId, departmentId, date])
-  @@unique([hospitalId, departmentId, date, templateId])
-  @@map("shift_demands")
+enum ConstraintPriority {
+  HARD
+  SOFT
 }
 
-model Unavailability {
-  id             String   @id @default(cuid())
-  hospitalId     String   @db.Uuid
-  staffId        String   @db.Uuid
-  date           DateTime
-  templateId     String? // null = full-day; set = partial-day
-  type           String // consider enum later
-  reason         String?
-  leaveRequestId String?  @db.Uuid
-
-  hospital     Hospital       @relation(fields: [hospitalId], references: [id])
-  staff        Staff          @relation(fields: [staffId], references: [id])
-  template     ShiftTemplate? @relation(fields: [templateId], references: [id])
-  leaveRequest LeaveRequest?  @relation(fields: [leaveRequestId], references: [id])
-
-  @@index([hospitalId, staffId, date])
-  @@index([templateId, date])
-  @@index([leaveRequestId])
-  @@map("unavailabilities")
-}
-
-model LeaveRequest {
-  id         String      @id @default(uuid()) @db.Uuid
-  hospitalId String      @db.Uuid
-  staffId    String      @db.Uuid
-  kind       LeaveKind
-  status     LeaveStatus @default(PENDING)
-  startDate  DateTime
-  endDate    DateTime?
-  reason     String?
-  createdAt  DateTime    @default(now())
-  updatedAt  DateTime    @updatedAt
-
-  // Relations
-  hospital        Hospital        @relation(fields: [hospitalId], references: [id])
-  staff           Staff           @relation(fields: [staffId], references: [id])
-  unavailabilities Unavailability[]
-
-  @@index([hospitalId, staffId])
-  @@index([status])
-  @@map("leave_requests")
-}
-
-model ScheduleRun {
-  id         String         @id @default(cuid())
-  hospitalId String         @db.Uuid
-  departmentId  String          @db.Uuid 
-  status     ScheduleStatus
-  startDate  DateTime
-  endDate    DateTime
-  params     Json
-  objective  Float?
-  summary    Json?
-  createdAt  DateTime       @default(now())
-  solvedAt   DateTime?
-
-  hospital    Hospital     @relation(fields: [hospitalId], references: [id])
-  department    Department  @relation(fields: [departmentId], references: [id])
-  assignments Assignment[]
-
-  @@index([hospitalId, createdAt])
-  @@index([status])
-  @@index([departmentId])
-  @@map("schedule_runs")
-}
-
-model Assignment {
-  id           String   @id @default(cuid())
-  hospitalId   String   @db.Uuid
-  runId        String
-  staffId      String   @db.Uuid
-  date         DateTime
-  templateId   String
-  departmentId String   @db.Uuid
-  locked       Boolean  @default(false)
-
-  hospital   Hospital      @relation(fields: [hospitalId], references: [id])
-  run        ScheduleRun   @relation(fields: [runId], references: [id], onDelete: Cascade)
-  staff      Staff         @relation(fields: [staffId], references: [id])
-  template   ShiftTemplate @relation(fields: [templateId], references: [id])
-  department Department    @relation(fields: [departmentId], references: [id])
-
-  @@index([hospitalId])
-  @@index([runId])
-  @@index([staffId, date])
-  @@index([departmentId, date, templateId])
-  @@map("assignments")
+enum JobStatus {
+  QUEUED
+  RUNNING
+  SUCCESS
+  FAILED
+  CANCELLED
 }

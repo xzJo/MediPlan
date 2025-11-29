@@ -1,4 +1,4 @@
-// app/admin/layout.tsx
+// app/scheduler/layout.tsx
 import { TopNav } from "@/components/TopNav";
 
 export default function SchedulerLayout({

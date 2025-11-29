@@ -44,6 +44,7 @@ export const CreateFullDaySchema = CreateLeaveRequestBaseSchema.extend({
 export const CreatePartialSchema = CreateLeaveRequestBaseSchema.extend({
   kind: z.literal("PARTIAL"),
   endDate: dateStringSchema.optional(),
+  templateId: z.string().min(1, "templateId is required"),
 }).refine(
   (data) => !data.endDate || new Date(data.endDate) >= new Date(data.startDate),
   {

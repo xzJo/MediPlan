@@ -1,0 +1,314 @@
+"use client";
+
+import React, { useEffect, useState } from "react";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import { MoreVertical } from "lucide-react";
+import {
+  DynamicConstraint,
+  ConstraintFulfillment,
+  ConstraintFulfillmentStatus,
+} from "@/types/schedule";
+import { useSchedule } from "@/hooks/useSchedule";
+import Loader from "@/components/Loader";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { Badge } from "@/components/ui/badge";
+import { Toggle } from "@/components/ui/toggle";
+
+// --- Types ---
+export type ConstraintPriority = "HARD" | "SOFT";
+
+export const ConstraintStatusEnum = {
+  INTERPRETING: "INTERPRETING",
+  PENDING: "PENDING",
+  VERIFIED: "VERIFIED",
+  APPLIED: "APPLIED",
+  ERROR: "ERROR",
+} as const;
+
+export type ConstraintStatus =
+  (typeof ConstraintStatusEnum)[keyof typeof ConstraintStatusEnum];
+
+// Json payload shape we expect from the NLP service. Keep flexible but typed.
+type ConstraintJsonPayload = {
+  description?: string;
+  verificationMessage?: string;
+  verifiedAt?: string;
+  fulfillment?: ConstraintFulfillment;
+  [key: string]: unknown;
+};
+
+// --- Props ---
+export interface ConstraintCardProps {
+  constraint: DynamicConstraint;
+  scheduleId: string;
+  editing?: boolean;
+  onSave?: (updated: Partial<DynamicConstraint>) => void;
+  onDelete?: () => void;
+  onEdit?: () => void;
+}
+
+const statusVariant = (status?: ConstraintStatus) => {
+  switch (status) {
+    case "INTERPRETING":
+      return { className: "bg-yellow-100 text-yellow-800" };
+    case "PENDING":
+      return { className: "bg-blue-100 text-blue-800" };
+    case "VERIFIED":
+      return { className: "bg-green-100 text-green-800" };
+    case "APPLIED":
+      return { className: "bg-indigo-100 text-indigo-800" };
+    case "ERROR":
+      return { className: "bg-red-100 text-red-800" };
+    default:
+      return { className: "bg-gray-100 text-gray-800" };
+  }
+};
+
+const fulfillmentVariant = (
+  fulfillmentStatus?: ConstraintFulfillmentStatus
+) => {
+  switch (fulfillmentStatus) {
+    case "FULFILLED":
+      return { className: "bg-green-100 text-green-800", text: "Fulfilled" };
+    case "UNFULFILLED":
+    case "PARTIALLY_FULFILLED":
+      return { className: "bg-red-100 text-red-800", text: "Unfulfilled" };
+    case "UNKNOWN":
+    default:
+      return { className: "bg-gray-100 text-gray-800", text: "Not evaluated" };
+  }
+};
+
+const ConstraintCard: React.FC<ConstraintCardProps> = ({
+  constraint,
+  scheduleId,
+  editing = false,
+  onSave,
+  onDelete,
+  onEdit,
+}) => {
+  const { constraintsQuery } = useSchedule(scheduleId);
+  const [isEdit, setIsEdit] = useState(editing);
+
+  // show jsonPayload.description if available, otherwise fallback to constraintKey
+  const initialText =
+    (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+      ?.description ||
+    constraint?.constraintKey ||
+    "";
+
+  const [text, setText] = useState(initialText);
+  const [priority, setPriority] = useState<ConstraintPriority>(
+    constraint.priority || "SOFT"
+  );
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  // keep local text in sync when constraint prop changes (e.g., after refetch)
+  useEffect(() => {
+    const newText =
+      (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+        ?.description ||
+      constraint?.constraintKey ||
+      "";
+    setText(newText);
+    setPriority(constraint.priority || "SOFT");
+  }, [constraint]);
+
+  // Handle saving the constraint
+  const handleSave = async () => {
+    try {
+      setIsLoading(true);
+      setError(null);
+
+      // POST raw text to the NLP parsing route which will create a DynamicConstraint
+      const res = await fetch(`/api/schedules/${scheduleId}/constraints/nlp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, priority }),
+      });
+
+      if (!res.ok) {
+        const payload = await res.json().catch(() => null);
+        throw new Error(payload?.error || "Failed to create constraint");
+      }
+
+      const payload = await res.json();
+
+      // Normalize jsonPayload from server into our typed shape
+      const returnedJsonPayload: ConstraintJsonPayload =
+        (payload?.jsonPayload as ConstraintJsonPayload) || {
+          description: text,
+        };
+
+      // Notify parent (if provided) with useful info returned from server
+      // include jsonPayload.description so parent can update UI consistently
+      onSave?.({
+        constraintKey: text,
+        priority,
+        updatedAt: new Date().toISOString(),
+        id: payload?.constraintId,
+        status: payload?.status,
+        jsonPayload: returnedJsonPayload,
+      } as Partial<DynamicConstraint>);
+
+      // locally set to saved description (defensive in case parent does not immediately refetch)
+      setText(returnedJsonPayload.description || text);
+
+      setIsEdit(false);
+    } catch (err) {
+      setError((err as Error)?.message || "Failed to save");
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const togglePriority = () => {
+    setPriority((prev: ConstraintPriority) =>
+      prev === "HARD" ? "SOFT" : "HARD"
+    );
+  };
+
+  // What we actually render when not editing
+  const displayText =
+    (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+      ?.description ||
+    text ||
+    constraint?.constraintKey ||
+    "";
+
+  return (
+    <div className="border rounded-md p-4 mb-4 bg-white shadow-sm">
+      {/* First Row: More button */}
+      <div className="flex justify-end">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="ghost" size="icon" className="p-1">
+              <MoreVertical size={18} />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-40">
+            {isEdit ? (
+              <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+            ) : (
+              <>
+                <DropdownMenuItem
+                  onClick={() => {
+                    setIsEdit(true);
+                    onEdit?.();
+                  }}
+                >
+                  Edit
+                </DropdownMenuItem>
+                <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+              </>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {/* Second Row: Text Input or Display */}
+      <div className="mt-3">
+        {isEdit ? (
+          <Textarea
+            value={text}
+            onChange={(e) => setText((e.target as HTMLTextAreaElement).value)}
+            className="w-full"
+            rows={4}
+            placeholder="Enter constraint description..."
+          />
+        ) : (
+          <p className="text-gray-800 whitespace-pre-wrap">{displayText}</p>
+        )}
+      </div>
+
+      {/* Third Row: Priority toggle / Status chips */}
+      <div className="mt-3 flex items-center space-x-2">
+        {isEdit ? (
+          <div className="flex items-center gap-3">
+            <span className="text-sm text-gray-700 font-medium">
+              Enforce strictly?
+            </span>
+            <Toggle
+              pressed={priority === "HARD"}
+              onPressedChange={togglePriority}
+              size="sm"
+              variant="outline"
+              className="data-[state=on]:text-black data-[state=off]:text-gray-500"
+            >
+              {priority === "HARD" ? "Strict" : "Flexible"}
+            </Toggle>
+          </div>
+        ) : (
+          <>
+            <Badge className="uppercase">{priority}</Badge>
+            <Badge {...statusVariant(constraint.status as ConstraintStatus)}>
+              {constraint.status}
+            </Badge>
+            {constraint.status === "APPLIED" &&
+              (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+                ?.fulfillment && (
+                <Badge
+                  {...fulfillmentVariant(
+                    (constraint.jsonPayload as ConstraintJsonPayload)
+                      .fulfillment?.status
+                  )}
+                >
+                  {
+                    fulfillmentVariant(
+                      (constraint.jsonPayload as ConstraintJsonPayload)
+                        .fulfillment?.status
+                    ).text
+                  }
+                </Badge>
+              )}
+            {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+              ?.verificationMessage && (
+              <div className="text-sm text-gray-600 mt-1">
+                {
+                  (constraint.jsonPayload as ConstraintJsonPayload)
+                    .verificationMessage
+                }
+              </div>
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Fourth Row: Save button / Message panel */}
+      <div className="mt-4 flex items-center justify-between">
+        {isEdit ? (
+          <div className="flex items-center gap-2">
+            <Button onClick={handleSave} disabled={isLoading}>
+              {isLoading ? <Loader size="sm" /> : "Save"}
+            </Button>
+            <Button
+              variant="ghost"
+              onClick={() => setIsEdit(false)}
+              disabled={isLoading}
+            >
+              Cancel
+            </Button>
+          </div>
+        ) : (
+          <div className="text-gray-500 text-sm">
+            {constraintsQuery?.isFetching ? "Refreshing..." : ""}
+          </div>
+        )}
+
+        {/* message panel: show error if present */}
+        <div className="text-right">
+          {error && <div className="text-red-600 text-sm">Error: {error}</div>}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+export default ConstraintCard;

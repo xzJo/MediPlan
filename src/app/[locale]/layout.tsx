@@ -10,6 +10,7 @@ import { getMessages } from "next-intl/server";
 import ToasterClient from "@/components/ToasterClient";
 import ClientLayoutBoundary from "@/app/_components/ClientLayoutBoundary";
 import ClearBodyPointerEventsOnRouteChange from "../_components/ClearBodyPointerEventsOnRouteChange";
+import ReactQueryProvider from "@/providers/ReactQueryProvider";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({
@@ -38,23 +39,14 @@ export default async function RootLayout({
   const messages = await getMessages();
 
   return (
-    <html lang={locale} suppressHydrationWarning>
-      <body
-        suppressHydrationWarning
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      >
-        <NextIntlClientProvider
-          key={locale}
-          locale={locale}
-          messages={messages}
-        >
-          <ClientLayoutBoundary>
-            <ClearBodyPointerEventsOnRouteChange />
-            {children}
-            <ToasterClient />
-          </ClientLayoutBoundary>
-        </NextIntlClientProvider>
-      </body>
-    </html>
+    <div lang={locale} className="antialiased">
+      <NextIntlClientProvider key={locale} locale={locale} messages={messages}>
+        <ClientLayoutBoundary>
+          <ClearBodyPointerEventsOnRouteChange />
+          <ReactQueryProvider>{children}</ReactQueryProvider>
+          <ToasterClient />
+        </ClientLayoutBoundary>
+      </NextIntlClientProvider>
+    </div>
   );
 }

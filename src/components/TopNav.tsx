@@ -67,11 +67,13 @@ export function TopNav() {
     scheduler: [
       { href: "/scheduler/leave-approvals", label: "Leave approvals" },
       { href: "/scheduler/manage-shifts", label: "Manage shifts" },
-      { href: "/scheduler/schedule", label: "Schedule" },
+      { href: "/scheduler/schedules", label: "Schedules" },
     ],
-    staff: [{ href: "/staff/leave-time-off", label: "Leave and time-off" }],
+    staff: [
+      { href: "/staff/leave-time-off", label: "Leave and time-off" },
+      { href: "/staff/schedules", label: "Schedules" },
+    ],
   };
-
   // Fetch profile from API
   useEffect(() => {
     const fetchProfile = async () => {

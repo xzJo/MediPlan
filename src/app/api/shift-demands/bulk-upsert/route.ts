@@ -191,7 +191,9 @@ export async function POST(req: NextRequest) {
       );
       return NextResponse.json(
         {
-          error: `Templates not found in department: ${missingCodes.join(", ")}`,
+          error: `Templates not found in department: ${missingCodes.join(
+            ", "
+          )}`,
         },
         { status: 400 }
       );
