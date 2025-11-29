@@ -65,6 +65,7 @@ export function TopNav() {
   const roleLinks: Record<UserProfile["role"], NavLink[]> = {
     admin: [{ href: "/admin/staff", label: t("staff") }],
     scheduler: [
+      { href: "/staff-management", label: "Staff" },
       { href: "/scheduler/leave-approvals", label: "Leave approvals" },
       { href: "/scheduler/manage-shifts", label: "Manage shifts" },
       { href: "/scheduler/schedules", label: "Schedules" },
