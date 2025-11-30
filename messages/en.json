@@ -602,28 +602,68 @@
   },
 
   "LeaveRequests": {
-    "kinds": {
-      "FULL_DAY": "Full Day",
-      "PARTIAL": "Partial"
+    "title": "Leave requests",
+    "newLeaveButton": "New Leave Request",
+
+    "dialog": {
+      "newTitle": "New Leave Request",
+      "editTitle": "Edit Leave Request"
     },
+
+    "fields": {
+      "startDate": "Start date",
+      "endDate": "End date",
+      "reason": "Reason"
+    },
+
+    "placeholders": {
+      "reason": "Optional reason"
+    },
+
+    "buttons": {
+      "cancel": "Cancel",
+      "submit": "Submit",
+      "submitting": "Submitting...",
+      "update": "Update"
+    },
+
+    "table": {
+      "dates": "Dates",
+      "status": "Status",
+      "reason": "Reason",
+      "empty": "No requests found"
+    },
+
+    "actions": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "confirmCancel": "Are you sure you want to cancel this request?",
+      "confirmDelete": "Are you sure you want to delete this request?"
+    },
+
     "statuses": {
       "PENDING": "Pending",
       "APPROVED": "Approved",
       "REJECTED": "Rejected",
       "CANCELED": "Canceled"
     },
-    "fields": {
-      "kind": "Type",
-      "startDate": "Start Date",
-      "endDate": "End Date",
-      "reason": "Reason",
-      "status": "Status"
+
+    "loadFailed": "Failed to load requests",
+
+    "errors": {
+      "missingStartDate": "Please select a start date",
+      "missingEndDate": "Please select an end date",
+      "validationFailed": "Validation failed",
+      "submitFailed": "Failed to submit",
+      "cancelFailed": "Failed to cancel request",
+      "deleteFailed": "Failed to delete request"
     },
-    "actions": {
-      "submit": "Submit",
-      "approve": "Approve",
-      "reject": "Reject",
-      "cancel": "Cancel"
+
+    "toasts": {
+      "requestUpdated": "Request updated",
+      "requestSubmitted": "Request submitted",
+      "requestCanceled": "Request canceled",
+      "requestDeleted": "Request deleted"
     }
   },
 

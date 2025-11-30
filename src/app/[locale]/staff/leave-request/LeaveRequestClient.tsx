@@ -5,13 +5,6 @@ import { useTranslations } from "next-intl";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
   Dialog,
   DialogContent,
   DialogHeader,
@@ -20,7 +13,6 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -32,11 +24,10 @@ import { Loader } from "@/components/Loader";
 import { supabase } from "@/lib/supabaseClient";
 import {
   CreateFullDaySchema,
-  CreatePartialSchema,
   LeaveKind,
   LeaveStatus,
 } from "@/lib/schemas/leaveRequests";
-import { Pencil, Trash2, Calendar, Clock } from "lucide-react";
+import { Pencil, Trash2, MoreVertical } from "lucide-react";
 
 type LeaveRequest = {
   id: string;
@@ -52,26 +43,22 @@ type LeaveRequest = {
   };
 };
 
-type ShiftTemplate = {
-  id: string;
-  code: string;
-  startMinute: number;
-  endMinute: number;
-  isNight: boolean;
-};
-
-export default function LeaveTimeOffPage() {
+export default function LeaveRequestClient() {
   const t = useTranslations("LeaveRequests");
 
   const [requests, setRequests] = useState<LeaveRequest[]>([]);
-  const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState<string | null>(null);
-  const [activeTab, setActiveTab] = useState<"leave" | "time-off">("leave");
   const [hospitalId, setHospitalId] = useState<string | null>(null);
-  const [departmentId, setDepartmentId] = useState<string | null>(null);
+
+  // Form state – full day only
+  const [formData, setFormData] = useState({
+    startDate: "",
+    endDate: "",
+    reason: "",
+  });
 
   const loadDepartmentAndHospitalId = useCallback(async () => {
     try {
@@ -83,22 +70,12 @@ export default function LeaveTimeOffPage() {
       console.log("[LeavePage] /api/whoami response:", data);
       return {
         hospitalId: data.hospitalId as string | null,
-        departmentId: data.departmentId as string | null,
       };
     } catch (error) {
       console.error(error);
-      return { hospitalId: null, departmentId: null };
+      return { hospitalId: null };
     }
   }, []);
-
-  // Form state
-  const [formData, setFormData] = useState({
-    kind: "FULL_DAY" as LeaveKind,
-    startDate: "",
-    endDate: "",
-    reason: "",
-    templateId: "",
-  });
 
   const loadRequests = useCallback(async () => {
     try {
@@ -112,39 +89,6 @@ export default function LeaveTimeOffPage() {
     }
   }, [t]);
 
-  const loadTemplates = useCallback(async (deptId: string) => {
-    try {
-      console.log("[LeavePage] Calling /api/shift-templates with:", {
-        departmentId: deptId,
-      });
-
-      const res = await fetch(`/api/shift-templates?departmentId=${deptId}`);
-      console.log("[LeavePage] /api/shift-templates status:", res.status);
-
-      const text = await res.text();
-      console.log("[LeavePage] /api/shift-templates raw body:", text);
-
-      if (!res.ok) {
-        throw new Error(
-          `Failed to load templates: status ${res.status} body: ${text}`
-        );
-      }
-
-      const data = JSON.parse(text);
-      console.log(
-        "[LeavePage] Parsed templates data:",
-        data.templates,
-        "count:",
-        data.templates?.length ?? 0
-      );
-
-      setTemplates(data.templates || []);
-    } catch (error) {
-      console.error("[LeavePage] Error in loadTemplates:", error);
-      toast.error("Failed to load shift templates");
-    }
-  }, []);
-
   useEffect(() => {
     let isMounted = true;
 
@@ -152,32 +96,16 @@ export default function LeaveTimeOffPage() {
       console.log("[LeavePage] ===== loadAllData START =====");
       setLoading(true);
 
-      // 1. Load User Context (Hospital/Department IDs)
       const userContext = await loadDepartmentAndHospitalId();
       console.log("[LeavePage] userContext:", userContext);
 
       if (isMounted) {
         setHospitalId(userContext.hospitalId);
-        setDepartmentId(userContext.departmentId);
       }
 
-      // 2. Load Requests (doesn't need departmentId)
       console.log("[LeavePage] Loading leave requests...");
       await loadRequests();
       console.log("[LeavePage] Finished loading leave requests");
-
-      // 3. Load Templates (requires departmentId)
-      if (userContext.departmentId) {
-        console.log(
-          "[LeavePage] Loading templates for departmentId:",
-          userContext.departmentId
-        );
-        await loadTemplates(userContext.departmentId);
-      } else {
-        console.warn(
-          "[LeavePage] No departmentId for user, skip loading templates"
-        );
-      }
 
       if (isMounted) {
         setLoading(false);
@@ -191,7 +119,7 @@ export default function LeaveTimeOffPage() {
     return () => {
       isMounted = false;
     };
-  }, [loadDepartmentAndHospitalId, loadRequests, loadTemplates]);
+  }, [loadDepartmentAndHospitalId, loadRequests]);
 
   // Realtime subscription
   useEffect(() => {
@@ -212,11 +140,9 @@ export default function LeaveTimeOffPage() {
 
   const resetForm = () => {
     setFormData({
-      kind: "FULL_DAY",
       startDate: "",
       endDate: "",
       reason: "",
-      templateId: "",
     });
     setEditingId(null);
   };
@@ -226,53 +152,30 @@ export default function LeaveTimeOffPage() {
       setSubmitting(true);
 
       if (!formData.startDate) {
-        toast.error("Please select a start date");
+        toast.error(t("errors.missingStartDate"));
         return;
       }
 
-      if (activeTab === "leave" && !formData.endDate) {
-        toast.error("Please select an end date");
+      if (!formData.endDate) {
+        toast.error(t("errors.missingEndDate"));
         return;
       }
 
-      if (activeTab === "time-off" && !formData.templateId) {
-        toast.error("Please select a shift template");
-        return;
-      }
-
-      const baseData = {
+      const data = {
+        kind: "FULL_DAY" as const,
         startDate: formData.startDate,
+        endDate: formData.endDate,
         reason: formData.reason || undefined,
       };
 
-      const data =
-        activeTab === "leave"
-          ? {
-              ...baseData,
-              kind: "FULL_DAY" as const,
-              endDate: formData.endDate,
-            }
-          : {
-              ...baseData,
-              kind: "PARTIAL" as const,
-              // optional endDate for partial
-              ...(formData.endDate ? { endDate: formData.endDate } : {}),
-              templateId: formData.templateId, // ✅ required for PARTIAL
-            };
-
-      let validationResult;
-      if (data.kind === "FULL_DAY") {
-        validationResult = CreateFullDaySchema.safeParse(data);
-      } else {
-        validationResult = CreatePartialSchema.safeParse(data);
-      }
+      const validationResult = CreateFullDaySchema.safeParse(data);
 
       if (!validationResult.success) {
         console.error(
           "[LeavePage] Validation error:",
           validationResult.error.flatten()
         );
-        toast.error("Validation failed");
+        toast.error(t("errors.validationFailed"));
         return;
       }
 
@@ -289,23 +192,32 @@ export default function LeaveTimeOffPage() {
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.error || "Failed to submit request");
+        throw new Error(errorData.error || t("errors.submitFailed"));
       }
 
-      toast.success(editingId ? "Request updated" : "Request submitted");
+      toast.success(
+        editingId ? t("toasts.requestUpdated") : t("toasts.requestSubmitted")
+      );
       setShowForm(false);
       resetForm();
       await loadRequests();
     } catch (error) {
       console.error(error);
-      toast.error(error instanceof Error ? error.message : "Failed to submit");
+      toast.error(
+        error instanceof Error ? error.message : t("errors.submitFailed")
+      );
     } finally {
       setSubmitting(false);
     }
   };
 
   const handleAction = async (id: string, action: "cancel" | "delete") => {
-    if (!confirm(`Are you sure you want to ${action} this request?`)) return;
+    const confirmMessage =
+      action === "cancel"
+        ? t("actions.confirmCancel")
+        : t("actions.confirmDelete");
+
+    if (!confirm(confirmMessage)) return;
 
     try {
       const method = action === "cancel" ? "PATCH" : "DELETE";
@@ -322,20 +234,35 @@ export default function LeaveTimeOffPage() {
 
       if (!res.ok) {
         const errorData = await res.json();
-        throw new Error(errorData.error || `Failed to ${action} request`);
+        throw new Error(
+          errorData.error ||
+            (action === "cancel"
+              ? t("errors.cancelFailed")
+              : t("errors.deleteFailed"))
+        );
       }
 
-      toast.success(`Request ${action}ed`);
+      toast.success(
+        action === "cancel"
+          ? t("toasts.requestCanceled")
+          : t("toasts.requestDeleted")
+      );
       await loadRequests();
     } catch (error) {
       console.error(error);
       toast.error(
-        error instanceof Error ? error.message : `Failed to ${action}`
+        error instanceof Error
+          ? error.message
+          : action === "cancel"
+          ? t("errors.cancelFailed")
+          : t("errors.deleteFailed")
       );
     }
   };
 
   const formatDate = (dateStr: string) => {
+    // If you need locale-aware formatting per language you can use Intl.DateTimeFormat,
+    // but this keeps the behavior identical and lets the browser pick locale.
     return new Date(dateStr).toLocaleDateString();
   };
 
@@ -354,12 +281,11 @@ export default function LeaveTimeOffPage() {
     }
   };
 
-  const filteredRequests = useMemo(() => {
-    return requests.filter((req) => {
-      if (activeTab === "leave") return req.kind === "FULL_DAY";
-      return req.kind === "PARTIAL";
-    });
-  }, [requests, activeTab]);
+  // only show full-day requests
+  const filteredRequests = useMemo(
+    () => requests.filter((req) => req.kind === "FULL_DAY"),
+    [requests]
+  );
 
   if (loading) {
     return (
@@ -372,73 +298,39 @@ export default function LeaveTimeOffPage() {
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
+    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <h1 className="text-2xl font-semibold">Leave & Time Off</h1>
-        <Button onClick={() => setShowForm(true)}>
-          <Calendar className="w-4 h-4 mr-2" />
-          New Request
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
+        <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        <Button
+          onClick={() => {
+            resetForm();
+            setShowForm(true);
+          }}
+        >
+          {t("newLeaveButton")}
         </Button>
       </div>
 
-      <Tabs
-        value={activeTab}
-        onValueChange={(value) => setActiveTab(value as "leave" | "time-off")}
-      >
-        <TabsList className="grid w-full grid-cols-2">
-          <TabsTrigger value="leave">{t("kinds.FULL_DAY")}</TabsTrigger>
-          <TabsTrigger value="time-off">{t("kinds.PARTIAL")}</TabsTrigger>
-        </TabsList>
-
-        <TabsContent value="leave" className="space-y-4">
-          <LeaveRequestsList
-            requests={filteredRequests}
-            onEdit={(id) => {
-              const req = requests.find((r) => r.id === id);
-              if (req) {
-                setFormData({
-                  kind: req.kind,
-                  startDate: req.startDate.split("T")[0],
-                  endDate: req.endDate?.split("T")[0] || "",
-                  reason: req.reason || "",
-                  templateId: "",
-                });
-                setEditingId(id);
-                setShowForm(true);
-              }
-            }}
-            onAction={handleAction}
-            formatDate={formatDate}
-            getStatusColor={getStatusColor}
-            t={t}
-          />
-        </TabsContent>
-
-        <TabsContent value="time-off" className="space-y-4">
-          <LeaveRequestsList
-            requests={filteredRequests}
-            onEdit={(id) => {
-              const req = requests.find((r) => r.id === id);
-              if (req) {
-                setFormData({
-                  kind: req.kind,
-                  startDate: req.startDate.split("T")[0],
-                  endDate: req.endDate?.split("T")[0] || "",
-                  reason: req.reason || "",
-                  templateId: "",
-                });
-                setEditingId(id);
-                setShowForm(true);
-              }
-            }}
-            onAction={handleAction}
-            formatDate={formatDate}
-            getStatusColor={getStatusColor}
-            t={t}
-          />
-        </TabsContent>
-      </Tabs>
+      <LeaveRequestsList
+        requests={filteredRequests}
+        onEdit={(id) => {
+          const req = requests.find((r) => r.id === id);
+          if (req) {
+            setFormData({
+              startDate: req.startDate.split("T")[0],
+              endDate: req.endDate?.split("T")[0] || "",
+              reason: req.reason || "",
+            });
+            setEditingId(id);
+            setShowForm(true);
+          }
+        }}
+        onAction={handleAction}
+        formatDate={formatDate}
+        getStatusColor={getStatusColor}
+        t={t}
+      />
 
       {/* Form Dialog */}
       <Dialog
@@ -448,13 +340,15 @@ export default function LeaveTimeOffPage() {
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>
-              {editingId ? "Edit Request" : "New Leave Request"}
+              {editingId ? t("dialog.editTitle") : t("dialog.newTitle")}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <Label htmlFor="startDate">{t("fields.startDate")}</Label>
+              <Label htmlFor="startDate" className="block mb-1">
+                {t("fields.startDate")}
+              </Label>
               <Input
                 id="startDate"
                 type="date"
@@ -469,56 +363,37 @@ export default function LeaveTimeOffPage() {
               />
             </div>
 
-            {activeTab === "leave" && (
-              <div>
-                <Label htmlFor="endDate">{t("fields.endDate")}</Label>
-                <Input
-                  id="endDate"
-                  type="date"
-                  value={formData.endDate}
-                  onChange={(e) =>
-                    setFormData((prev) => ({
-                      ...prev,
-                      endDate: e.target.value,
-                    }))
-                  }
-                  min={formData.startDate}
-                />
-              </div>
-            )}
-
-            {activeTab === "time-off" && (
-              <div>
-                <Label htmlFor="template">Shift Template</Label>
-                <Select
-                  value={formData.templateId}
-                  onValueChange={(value) =>
-                    setFormData((prev) => ({ ...prev, templateId: value }))
-                  }
-                >
-                  <SelectTrigger>
-                    <SelectValue placeholder="Select template" />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {templates.map((template) => (
-                      <SelectItem key={template.id} value={template.id}>
-                        {template.code}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
+            <div>
+              <Label htmlFor="endDate" className="block mb-1">
+                {t("fields.endDate")}
+              </Label>
+              <Input
+                id="endDate"
+                type="date"
+                value={formData.endDate}
+                onChange={(e) =>
+                  setFormData((prev) => ({
+                    ...prev,
+                    endDate: e.target.value,
+                  }))
+                }
+                min={formData.startDate}
+              />
+            </div>
 
             <div>
-              <Label htmlFor="reason">{t("fields.reason")}</Label>
+              <Label htmlFor="reason" className="block mb-1">
+                {t("fields.reason")}
+              </Label>
               <textarea
                 id="reason"
                 value={formData.reason}
-                onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) =>
+                onChange={(
+                  e: React.ChangeEvent<HTMLTextAreaElement> // keep your original typing
+                ) =>
                   setFormData((prev) => ({ ...prev, reason: e.target.value }))
                 }
-                placeholder="Optional reason"
+                placeholder={t("placeholders.reason")}
                 rows={3}
                 className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm resize-none"
               />
@@ -527,10 +402,14 @@ export default function LeaveTimeOffPage() {
 
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setShowForm(false)}>
-              Cancel
+              {t("buttons.cancel")}
             </Button>
             <Button onClick={handleSubmit} disabled={submitting}>
-              {submitting ? "Submitting..." : editingId ? "Update" : "Submit"}
+              {submitting
+                ? t("buttons.submitting")
+                : editingId
+                ? t("buttons.update")
+                : t("buttons.submit")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -558,7 +437,7 @@ function LeaveRequestsList({
     return (
       <Card>
         <CardContent className="flex items-center justify-center py-8">
-          <p className="text-muted-foreground">No requests found</p>
+          <p className="text-muted-foreground">{t("table.empty")}</p>
         </CardContent>
       </Card>
     );
@@ -571,29 +450,22 @@ function LeaveRequestsList({
           <table className="w-full text-sm border-collapse" role="table">
             <thead>
               <tr className="border-b">
-                <th className="text-left py-3 px-4 font-medium">Type</th>
-                <th className="text-left py-3 px-4 font-medium">Dates</th>
-                <th className="text-left py-3 px-4 font-medium">Status</th>
-                <th className="text-left py-3 px-4 font-medium">Reason</th>
-                <th className="text-left py-3 px-4 font-medium">Actions</th>
+                <th className="text-left py-3 px-4 font-medium">
+                  {t("table.dates")}
+                </th>
+                <th className="text-left py-3 px-4 font-medium">
+                  {t("table.status")}
+                </th>
+                <th className="text-left py-3 px-4 font-medium">
+                  {t("table.reason")}
+                </th>
+                <th className="text-left py-3 px-4 font-medium text-right w-0" />
               </tr>
             </thead>
             <tbody>
               {requests.map((request) => (
                 <tr key={request.id} className="border-b hover:bg-gray-50">
-                  <td className="py-3 px-4">
-                    {request.kind === "FULL_DAY" ? (
-                      <div className="flex items-center gap-2">
-                        <Calendar className="w-4 h-4" />
-                        Full Day
-                      </div>
-                    ) : (
-                      <div className="flex items-center gap-2">
-                        <Clock className="w-4 h-4" />
-                        Partial
-                      </div>
-                    )}
-                  </td>
+                  {/* Dates */}
                   <td className="py-3 px-4">
                     {formatDate(request.startDate)}
                     {request.endDate &&
@@ -601,6 +473,8 @@ function LeaveRequestsList({
                         <> - {formatDate(request.endDate)}</>
                       )}
                   </td>
+
+                  {/* Status */}
                   <td className="py-3 px-4">
                     <span
                       className={`font-medium ${getStatusColor(
@@ -610,32 +484,41 @@ function LeaveRequestsList({
                       {t(`statuses.${request.status}`)}
                     </span>
                   </td>
-                  <td className="py-3 px-4">{request.reason || "-"}</td>
+
+                  {/* Reason with ellipsis */}
                   <td className="py-3 px-4">
+                    <div
+                      className="max-w-xs truncate"
+                      title={request.reason ?? ""}
+                    >
+                      {request.reason || "-"}
+                    </div>
+                  </td>
+
+                  {/* Actions: three dots, small column */}
+                  <td className="py-3 px-2 text-right w-0">
                     {request.status === "PENDING" && (
                       <DropdownMenu>
                         <DropdownMenuTrigger asChild>
-                          <Button variant="ghost" size="sm">
-                            Actions
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            className="h-8 w-8 p-0"
+                          >
+                            <MoreVertical className="w-4 h-4" />
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent align="end">
                           <DropdownMenuItem onClick={() => onEdit(request.id)}>
                             <Pencil className="w-4 h-4 mr-2" />
-                            Edit
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => onAction(request.id, "cancel")}
-                            className="text-orange-600"
-                          >
-                            Cancel
+                            {t("actions.edit")}
                           </DropdownMenuItem>
                           <DropdownMenuItem
                             onClick={() => onAction(request.id, "delete")}
                             className="text-red-600"
                           >
                             <Trash2 className="w-4 h-4 mr-2" />
-                            Delete
+                            {t("actions.delete")}
                           </DropdownMenuItem>
                         </DropdownMenuContent>
                       </DropdownMenu>

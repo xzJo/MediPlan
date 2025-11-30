@@ -71,7 +71,7 @@ export function TopNav() {
       { href: "/scheduler/schedules", label: "Schedules" },
     ],
     staff: [
-      { href: "/staff/leave-time-off", label: "Leave and time-off" },
+      { href: "/staff/leave-request", label: "Leave request" },
       { href: "/staff/schedules", label: "Schedules" },
     ],
   };

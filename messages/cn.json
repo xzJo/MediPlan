@@ -596,28 +596,68 @@
   },
 
   "LeaveRequests": {
-    "kinds": {
-      "FULL_DAY": "全天",
-      "PARTIAL": "部分"
+    "title": "请假申请",
+    "newLeaveButton": "新建请假申请",
+
+    "dialog": {
+      "newTitle": "新建请假申请",
+      "editTitle": "编辑请假申请"
     },
+
+    "fields": {
+      "startDate": "开始日期",
+      "endDate": "结束日期",
+      "reason": "请假原因"
+    },
+
+    "placeholders": {
+      "reason": "可选填写原因"
+    },
+
+    "buttons": {
+      "cancel": "取消",
+      "submit": "提交",
+      "submitting": "提交中…",
+      "update": "更新"
+    },
+
+    "table": {
+      "dates": "日期",
+      "status": "状态",
+      "reason": "原因",
+      "empty": "暂无请假申请"
+    },
+
+    "actions": {
+      "edit": "编辑",
+      "delete": "删除",
+      "confirmCancel": "确定要取消这条请假申请吗？",
+      "confirmDelete": "确定要删除这条请假申请吗？"
+    },
+
     "statuses": {
-      "PENDING": "待处理",
+      "PENDING": "待审批",
       "APPROVED": "已批准",
       "REJECTED": "已拒绝",
       "CANCELED": "已取消"
     },
-    "fields": {
-      "kind": "类型",
-      "startDate": "开始日期",
-      "endDate": "结束日期",
-      "reason": "原因",
-      "status": "状态"
+
+    "loadFailed": "加载请假申请失败",
+
+    "errors": {
+      "missingStartDate": "请选择开始日期",
+      "missingEndDate": "请选择结束日期",
+      "validationFailed": "校验失败",
+      "submitFailed": "提交失败",
+      "cancelFailed": "取消失败",
+      "deleteFailed": "删除失败"
     },
-    "actions": {
-      "submit": "提交",
-      "approve": "批准",
-      "reject": "拒绝",
-      "cancel": "取消"
+
+    "toasts": {
+      "requestUpdated": "已更新请假申请",
+      "requestSubmitted": "已提交请假申请",
+      "requestCanceled": "已取消请假申请",
+      "requestDeleted": "已删除请假申请"
     }
   },
 
