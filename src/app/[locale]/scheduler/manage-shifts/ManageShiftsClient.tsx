@@ -3,15 +3,8 @@
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -106,9 +99,9 @@ export default function ManageShiftsClient({
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
+    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
       </div>
 
@@ -144,7 +137,6 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
   const t = useTranslations("ManageShifts");
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [cascadeModal, setCascadeModal] = useState<{
@@ -214,34 +206,10 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
     }
   };
 
-  const filteredTemplates = templates.filter((template) =>
-    template.code.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTemplates = templates;
 
   return (
     <div className="space-y-4">
-      {/* Header with search and create button */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <CardTitle>{t("templates.title")}</CardTitle>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                placeholder={t("templates.search")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-md text-sm"
-                aria-label={t("templates.search")}
-              />
-              <Button onClick={() => setIsCreating(true)}>
-                {t("templates.create")}
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-      </Card>
-
       {/* Templates Table */}
       <Card>
         <CardContent className="p-0">
@@ -258,7 +226,7 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
           ) : (
             <div className="overflow-x-auto">
               <table
-                className="w-full text-sm border-collapse"
+                className="w-full table-fixed text-sm border-collapse"
                 role="table"
                 aria-label={t("demands.title")}
               >
@@ -399,6 +367,12 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
         </CardContent>
       </Card>
 
+      <div className="flex flex-end sm:flex-row gap-2">
+        <Button onClick={() => setIsCreating(true)}>
+          {t("templates.create")}
+        </Button>
+      </div>
+
       {/* Create Dialog */}
       {isCreating && (
         <CreateTemplateDialog
@@ -465,9 +439,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     future.setDate(future.getDate() + 6);
     return future.toISOString().split("T")[0];
   });
-  const [selectedTemplateId, setSelectedTemplateId] = useState<
-    string | undefined
-  >(undefined);
   const [optimisticUpdates, setOptimisticUpdates] = useState<
     Record<string, number>
   >({});
@@ -609,9 +580,7 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     loadData();
   }, [loadData]);
 
-  const filteredTemplates = selectedTemplateId
-    ? templates.filter((t) => t.id === selectedTemplateId)
-    : templates;
+  const filteredTemplates = templates;
 
   const dates: string[] = [];
   const start = new Date(startDate);
@@ -719,9 +688,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     <div className="space-y-4">
       {/* Controls */}
       <Card>
-        <CardHeader>
-          <CardTitle>{t("demands.title")}</CardTitle>
-        </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
@@ -743,32 +709,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                {t("demands.templateFilter")}
-              </label>
-              <Select
-                value={selectedTemplateId ?? undefined}
-                onValueChange={(v) =>
-                  setSelectedTemplateId(v === "__ALL__" ? undefined : v)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("demands.allTemplates")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {/* Use a non-empty sentinel instead of "" */}
-                  <SelectItem value="__ALL__">
-                    {t("demands.allTemplates")}
-                  </SelectItem>
-                  {templates.map((template) => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.code}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
         </CardContent>
       </Card>
@@ -779,9 +719,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
           {loading ? (
             <div className="p-8 flex items-center justify-center">
               <Loader />
-              <p className="mt-2 text-muted-foreground">
-                {t("demands.loading")}
-              </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -859,49 +796,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                               {template.code}
                             </span>
 
-                            {/* ROW MODE: whole-row input + apply/cancel */}
-                            {rowMode[template.id] === "row" && (
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={99}
-                                  value={rowValue[template.id] ?? 0}
-                                  onChange={(e) =>
-                                    setRowValue((prev) => ({
-                                      ...prev,
-                                      [template.id]: Math.max(
-                                        0,
-                                        Math.min(
-                                          99,
-                                          parseInt(e.target.value) || 0
-                                        )
-                                      ),
-                                    }))
-                                  }
-                                  className="w-16 text-center px-2 py-1 border border-gray-300 rounded text-sm"
-                                  aria-label={`${template.code} ${t(
-                                    "demands.required"
-                                  )}`}
-                                />
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  disabled={!!rowApplying[template.id]}
-                                  onClick={() => applyRowValue(template.id)}
-                                >
-                                  {t("demands.applyRow")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => cancelRowEdit(template.id)}
-                                >
-                                  {t("common.cancel")}
-                                </Button>
-                              </div>
-                            )}
-
                             {/* CELLS MODE badge */}
                             {rowMode[template.id] === "cells" && (
                               <span className="text-xs text-muted-foreground">
@@ -962,6 +856,50 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
 
                         {/* 3) Last cell: actions for cells mode (outside the dates loop) */}
                         <td className="py-3 px-4">
+                          {/* ROW MODE: whole-row controls in the Actions column */}
+                          {rowMode[template.id] === "row" && (
+                            <div className="flex items-center justify-end gap-2">
+                              <input
+                                type="number"
+                                min={0}
+                                max={99}
+                                value={rowValue[template.id] ?? 0}
+                                onChange={(e) =>
+                                  setRowValue((prev) => ({
+                                    ...prev,
+                                    [template.id]: Math.max(
+                                      0,
+                                      Math.min(
+                                        99,
+                                        parseInt(e.target.value) || 0
+                                      )
+                                    ),
+                                  }))
+                                }
+                                className="w-16 text-center px-2 py-1 border border-gray-300 rounded text-sm"
+                                aria-label={`${template.code} ${t(
+                                  "demands.required"
+                                )}`}
+                              />
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={!!rowApplying[template.id]}
+                                onClick={() => applyRowValue(template.id)}
+                              >
+                                {t("demands.applyRow")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => cancelRowEdit(template.id)}
+                              >
+                                {t("common.cancel")}
+                              </Button>
+                            </div>
+                          )}
+
+                          {/* CELLS MODE: save/cancel for cell edits */}
                           {rowMode[template.id] === "cells" && (
                             <div className="flex gap-2 justify-end">
                               <Button
@@ -1124,11 +1062,13 @@ function ShiftTemplateRow({
 
   return (
     <tr className="border-b hover:bg-gray-50">
-      <td className="py-3 px-4 font-medium">{template.code}</td>
-      <td className="py-3 px-4">{formatTime(template.startMinute)}</td>
-      <td className="py-3 px-4">{formatTime(template.endMinute)}</td>
-      <td className="py-3 px-4 text-center">{template.isNight ? "✓" : ""}</td>
-      <td className="py-3 px-4">
+      <td className="py-3 px-4 font-medium w-full">{template.code}</td>
+      <td className="py-3 px-4 w-full">{formatTime(template.startMinute)}</td>
+      <td className="py-3 px-4 w-full">{formatTime(template.endMinute)}</td>
+      <td className="py-3 px-4 text-center w-full">
+        {template.isNight ? "✓" : ""}
+      </td>
+      <td className="py-3 px-4 w-full">
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={onEdit}>
             {t("templates.edit")}

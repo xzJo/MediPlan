@@ -124,7 +124,6 @@ export default async function AddStaffManuallyPage({ params }: PageParams) {
     <AddManuallyClient
       initialDeps={departments}
       initialLevels={levels}
-      locale={locale}
       currentRole={currentRole}
       schedulerDepartmentId={schedulerDepartmentId}
     />

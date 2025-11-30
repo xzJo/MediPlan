@@ -535,8 +535,8 @@
     "templates": {
       "title": "班次模板",
       "code": "代码",
-      "startTime": "开始 (HH:mm)",
-      "endTime": "结束 (HH:mm)",
+      "startTime": "开始时间",
+      "endTime": "结束时间",
       "isNight": "夜班?",
       "actions": "操作",
       "create": "创建模板",

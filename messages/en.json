@@ -541,8 +541,8 @@
     "templates": {
       "title": "Shift Templates",
       "code": "Code",
-      "startTime": "Start (HH:mm)",
-      "endTime": "End (HH:mm)",
+      "startTime": "Start time",
+      "endTime": "End time",
       "isNight": "Night?",
       "actions": "Actions",
       "create": "Create Template",

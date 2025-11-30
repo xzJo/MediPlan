@@ -44,7 +44,6 @@ const NONE = "__none__";
 type AddManuallyClientProps = {
   initialDeps: Option[];
   initialLevels: Option[];
-  locale: string; // still required, we’ll pass it from the page
   currentRole: AppRole;
   schedulerDepartmentId?: string | null;
 };
@@ -52,7 +51,6 @@ type AddManuallyClientProps = {
 export default function AddManuallyClient({
   initialDeps,
   initialLevels,
-  locale,
   currentRole,
   schedulerDepartmentId,
 }: AddManuallyClientProps) {
