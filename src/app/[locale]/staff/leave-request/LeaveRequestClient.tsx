@@ -62,12 +62,9 @@ export default function LeaveRequestClient() {
 
   const loadDepartmentAndHospitalId = useCallback(async () => {
     try {
-      console.log("[LeavePage] Calling /api/whoami...");
       const res = await fetch("/api/whoami");
-      console.log("[LeavePage] /api/whoami status:", res.status);
       if (!res.ok) throw new Error("Failed to get user info");
       const data = await res.json();
-      console.log("[LeavePage] /api/whoami response:", data);
       return {
         hospitalId: data.hospitalId as string | null,
       };
@@ -93,25 +90,18 @@ export default function LeaveRequestClient() {
     let isMounted = true;
 
     const loadAllData = async () => {
-      console.log("[LeavePage] ===== loadAllData START =====");
       setLoading(true);
 
       const userContext = await loadDepartmentAndHospitalId();
-      console.log("[LeavePage] userContext:", userContext);
 
       if (isMounted) {
         setHospitalId(userContext.hospitalId);
       }
-
-      console.log("[LeavePage] Loading leave requests...");
       await loadRequests();
-      console.log("[LeavePage] Finished loading leave requests");
 
       if (isMounted) {
         setLoading(false);
-        console.log("[LeavePage] setLoading(false)");
       }
-      console.log("[LeavePage] ===== loadAllData END =====");
     };
 
     loadAllData();
@@ -128,7 +118,6 @@ export default function LeaveRequestClient() {
     const channel = supabase
       .channel(`leave-requests:hospital-${hospitalId}`)
       .on("broadcast", { event: "*" }, (payload) => {
-        console.log("Realtime update:", payload);
         loadRequests(); // Reload data on any change
       })
       .subscribe();
