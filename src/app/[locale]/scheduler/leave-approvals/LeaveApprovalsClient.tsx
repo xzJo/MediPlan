@@ -312,17 +312,32 @@ export default function LeaveApprovalsClient() {
       <Card>
         <CardContent className="p-0">
           {filteredRequests.length === 0 ? (
-            <div className="flex items-center justify-center py-8">
+            <div className="flex items-center justify-center py-8 px-4">
               <p className="text-muted-foreground">
                 {t("emptyState.noRequests")}
               </p>
             </div>
           ) : (
             <>
+              {/* Make table horizontally scrollable on narrow screens */}
               <div className="overflow-x-auto">
-                <table className="w-full text-sm border-collapse" role="table">
-                  <thead>
-                    <tr className="border-b">
+                <table
+                  className="min-w-[640px] w-full text-sm border-collapse"
+                  role="table"
+                >
+                  {/* Column sizing */}
+                  <colgroup className="hidden md:table-column-group">
+                    <col className="md:w-1/4" /> {/* Staff */}
+                    <col className="md:w-1/4" /> {/* Dates */}
+                    <col className="md:w-1/6" /> {/* Status */}
+                    <col className="md:w-1/3" /> {/* Reason */}
+                    {/* Changed fixed width to w-auto so it expands to fit buttons side-by-side */}
+                    <col className="w-auto" /> {/* Actions */}
+                  </colgroup>
+
+                  {/* Table Header */}
+                  <thead className="border-b bg-muted/40">
+                    <tr>
                       <th className="text-left py-3 px-4 font-medium">
                         {t("table.staff")}
                       </th>
@@ -335,82 +350,120 @@ export default function LeaveApprovalsClient() {
                       <th className="text-left py-3 px-4 font-medium">
                         {t("table.reason")}
                       </th>
-                      <th className="text-left py-3 px-4 font-medium">
+                      <th className="text-right py-3 px-4 font-medium">
                         {t("table.actions")}
                       </th>
                     </tr>
                   </thead>
+
                   <tbody>
                     {filteredRequests.map((request) => {
                       const currentStatus =
                         optimisticUpdates[request.id]?.status || request.status;
+
                       return (
                         <tr
                           key={request.id}
-                          className="border-b hover:bg-gray-50"
+                          className="border-b last:border-b-0 hover:bg-muted/40"
                         >
-                          <td className="py-3 px-4">
-                            <div>
-                              <div className="font-medium">
+                          {/* Staff */}
+                          <td className="py-3 px-4 align-top">
+                            <div className="space-y-1">
+                              <div className="font-medium break-words">
                                 {request.staff.name}
                               </div>
-                              <div className="text-sm text-muted-foreground">
+                              <div className="text-xs text-muted-foreground break-words">
                                 {request.staff.email}
+                              </div>
+                              {/* Mobile-only dates */}
+                              <div className="mt-1 text-xs text-muted-foreground sm:hidden">
+                                <span className="font-medium">
+                                  {formatDate(request.startDate)}
+                                </span>
+                                {request.endDate &&
+                                  request.endDate !== request.startDate && (
+                                    <>
+                                      {" "}
+                                      -{" "}
+                                      <span className="font-medium">
+                                        {formatDate(request.endDate)}
+                                      </span>
+                                    </>
+                                  )}
                               </div>
                             </div>
                           </td>
-                          <td className="py-3 px-4">
-                            {formatDate(request.startDate)}
-                            {request.endDate &&
-                              request.endDate !== request.startDate && (
-                                <> - {formatDate(request.endDate)}</>
-                              )}
+
+                          {/* Dates (Desktop) */}
+                          <td className="py-3 px-4 align-top hidden sm:table-cell">
+                            <span className="whitespace-nowrap">
+                              {formatDate(request.startDate)}
+                              {request.endDate &&
+                                request.endDate !== request.startDate && (
+                                  <> - {formatDate(request.endDate)}</>
+                                )}
+                            </span>
                           </td>
-                          <td className="py-3 px-4">
+
+                          {/* Status */}
+                          <td className="py-3 px-4 align-top">
                             <span
-                              className={`font-medium ${getStatusColor(
+                              className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${getStatusColor(
                                 currentStatus
                               )}`}
                             >
                               {t(`statuses.${currentStatus}`)}
                             </span>
                           </td>
-                          <td className="py-3 px-4">{request.reason || "-"}</td>
-                          <td className="py-3 px-4">
-                            {currentStatus === "PENDING" && (
-                              <div className="flex gap-2">
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() =>
-                                    setDecisionDialog({
-                                      open: true,
-                                      requestId: request.id,
-                                      action: "approve",
-                                      reason: "",
-                                    })
-                                  }
-                                >
-                                  <CheckCircle className="w-4 h-4 mr-1" />
-                                  {t("actions.approve")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() =>
-                                    setDecisionDialog({
-                                      open: true,
-                                      requestId: request.id,
-                                      action: "reject",
-                                      reason: "",
-                                    })
-                                  }
-                                >
-                                  <XCircle className="w-4 h-4 mr-1" />
-                                  {t("actions.reject")}
-                                </Button>
-                              </div>
-                            )}
+
+                          {/* Reason */}
+                          <td className="py-3 px-4 align-top">
+                            <p className="text-sm text-muted-foreground break-words line-clamp-3">
+                              {request.reason || "-"}
+                            </p>
+                          </td>
+
+                          {/* Actions */}
+                          <td className="py-3 px-4 align-top">
+                            <div className="flex justify-end h-full">
+                              {currentStatus === "PENDING" && (
+                                // UPDATED: flex-col on mobile (stack), lg:flex-row (side-by-side) on large screens
+                                <div className="flex flex-col lg:flex-row gap-2 w-full lg:w-auto">
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="w-full lg:w-auto" // Full width on mobile for easier tapping
+                                    onClick={() =>
+                                      setDecisionDialog({
+                                        open: true,
+                                        requestId: request.id,
+                                        action: "approve",
+                                        reason: "",
+                                      })
+                                    }
+                                  >
+                                    <CheckCircle className="w-4 h-4 mr-1" />
+                                    {t("actions.approve")}
+                                  </Button>
+                                  <Button
+                                    size="sm"
+                                    variant="outline"
+                                    className="w-full lg:w-auto"
+                                    onClick={() =>
+                                      setDecisionDialog({
+                                        open: true,
+                                        requestId: request.id,
+                                        action: "reject",
+                                        reason: "",
+                                      })
+                                    }
+                                  >
+                                    <XCircle className="w-4 h-4 mr-1" />
+                                    {t("actions.reject")}
+                                  </Button>
+                                </div>
+                              )}
+                            </div>
                           </td>
                         </tr>
                       );
@@ -425,7 +478,7 @@ export default function LeaveApprovalsClient() {
                   <Button
                     onClick={() => loadRequests(nextCursor!, true)}
                     disabled={loadingMore}
-                    className="w-full"
+                    className="w-full sm:w-auto sm:min-w-[160px]"
                   >
                     {loadingMore ? t("actions.loading") : t("actions.loadMore")}
                   </Button>
