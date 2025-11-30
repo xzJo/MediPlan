@@ -30,7 +30,7 @@ import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
 import { supabase } from "@/lib/supabaseClient";
 import { LeaveStatus } from "@/lib/schemas/leaveRequests";
-import { CheckCircle, XCircle, Calendar, Clock } from "lucide-react";
+import { CheckCircle, XCircle } from "lucide-react";
 
 type LeaveRequest = {
   id: string;
@@ -327,12 +327,6 @@ export default function LeaveApprovalsClient() {
                         {t("table.staff")}
                       </th>
                       <th className="text-left py-3 px-4 font-medium">
-                        {t("table.department")}
-                      </th>
-                      <th className="text-left py-3 px-4 font-medium">
-                        {t("table.type")}
-                      </th>
-                      <th className="text-left py-3 px-4 font-medium">
                         {t("table.dates")}
                       </th>
                       <th className="text-left py-3 px-4 font-medium">
@@ -366,22 +360,6 @@ export default function LeaveApprovalsClient() {
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            {request.staff.department?.name || "-"}
-                          </td>
-                          <td className="py-3 px-4">
-                            {request.kind === "FULL_DAY" ? (
-                              <div className="flex items-center gap-2">
-                                <Calendar className="w-4 h-4" />
-                                {t("types.fullDay")}
-                              </div>
-                            ) : (
-                              <div className="flex items-center gap-2">
-                                <Clock className="w-4 h-4" />
-                                {t("types.partial")}
-                              </div>
-                            )}
-                          </td>
-                          <td className="py-3 px-4">
                             {formatDate(request.startDate)}
                             {request.endDate &&
                               request.endDate !== request.startDate && (
@@ -412,7 +390,6 @@ export default function LeaveApprovalsClient() {
                                       reason: "",
                                     })
                                   }
-                                  className="text-green-600 hover:text-green-700"
                                 >
                                   <CheckCircle className="w-4 h-4 mr-1" />
                                   {t("actions.approve")}
@@ -428,7 +405,6 @@ export default function LeaveApprovalsClient() {
                                       reason: "",
                                     })
                                   }
-                                  className="text-red-600 hover:text-red-700"
                                 >
                                   <XCircle className="w-4 h-4 mr-1" />
                                   {t("actions.reject")}
