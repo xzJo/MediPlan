@@ -38,6 +38,7 @@ import {
   reasonTextWith,
 } from "./action";
 import { AppRole } from "@/generated/prisma";
+import { useRouter } from "next/navigation";
 
 type Props = {
   signedUrl: string;
@@ -61,6 +62,7 @@ export default function ImportMappingClient({
   levels,
   currentRole,
 }: Props) {
+  const router = useRouter();
   const t = useTranslations("ImportMapping");
   const translateAdapter = (key: string, ...args: unknown[]) => {
     const fn = t as unknown as (k: string, ...a: unknown[]) => unknown;
@@ -258,6 +260,7 @@ export default function ImportMappingClient({
           toast.success(msg);
         }
       }
+      router.push("/staff-management");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t("toasts.importFailed");
       toast.error(msg);
