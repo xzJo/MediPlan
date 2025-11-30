@@ -222,10 +222,10 @@ export default function DepartmentsClient() {
   };
 
   return (
-    <div className="px-4 sm:px-8 md:px-16 lg:px-32 xl:px-40 space-y-8">
+    <div className="w-full lg:max-w-xxl lg:mx-0 space-y-4">
       <BackButton />
       <div className="flex items-center justify-between gap-3">
-        <h1 className="text-3xl font-bold">{t("title")}</h1>
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
         <Button onClick={() => setIsAddOpen(true)}>{t("actions.add")}</Button>
       </div>
 
@@ -244,7 +244,7 @@ export default function DepartmentsClient() {
               key={dept.id}
               className="group hover:shadow-md transition-shadow"
             >
-              <CardContent className="flex items-center justify-between p-4">
+              <CardContent className="flex items-center justify-between px-4">
                 <span className="text-base font-medium">{dept.name}</span>
 
                 <div className="flex items-center gap-2">

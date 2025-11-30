@@ -187,6 +187,16 @@
     }
   },
 
+  "ManageDepartment": {
+    "title": "Manage Department",
+    "options": {
+      "levels": {
+        "title": "Levels",
+        "description": "Manage staff levels"
+      }
+    }
+  },
+
   "DepartmentsPage": {
     "title": "Manage Departments",
     "loading": "Loading…",
