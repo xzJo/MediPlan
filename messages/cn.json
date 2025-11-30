@@ -640,5 +640,59 @@
     "save": "保存",
     "errorRequired": "此字段为必填项",
     "errorMinLength": "至少需要 {min} 个字符"
+  },
+  "LeaveApprovals": {
+    "title": "请假审批",
+    "loadFailed": "加载请假申请失败",
+    "departments": {
+      "loadFailed": "加载科室列表失败"
+    },
+    "filters": {
+      "status": {
+        "placeholder": "所有状态",
+        "all": "所有状态"
+      }
+    },
+    "statuses": {
+      "PENDING": "待处理",
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝",
+      "CANCELED": "已取消"
+    },
+    "emptyState": {
+      "noRequests": "暂无请假申请"
+    },
+    "table": {
+      "staff": "员工",
+      "department": "科室",
+      "type": "类型",
+      "dates": "日期",
+      "status": "状态",
+      "reason": "原因",
+      "actions": "操作"
+    },
+    "types": {
+      "fullDay": "整天",
+      "partial": "部分时间"
+    },
+    "dialog": {
+      "approveTitle": "批准申请",
+      "rejectTitle": "拒绝申请",
+      "reasonLabel": "原因（可选）",
+      "reasonPlaceholder": "可以填写此决定的原因（可选）"
+    },
+    "actions": {
+      "cancel": "取消",
+      "approve": "批准",
+      "reject": "拒绝",
+      "loading": "加载中...",
+      "loadMore": "加载更多"
+    },
+    "toasts": {
+      "approveSuccess": "已成功批准该申请",
+      "rejectSuccess": "已成功拒绝该申请",
+      "approveError": "批准申请失败",
+      "rejectError": "拒绝申请失败"
+    }
   }
 }

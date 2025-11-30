@@ -1,3 +1,4 @@
+// api/leave-requests/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";

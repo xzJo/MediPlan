@@ -646,5 +646,60 @@
     "save": "Save",
     "errorRequired": "This field is required",
     "errorMinLength": "Must be at least {min} characters"
+  },
+
+  "LeaveApprovals": {
+    "title": "Leave Approvals",
+    "loadFailed": "Failed to load leave requests",
+    "departments": {
+      "loadFailed": "Failed to load departments"
+    },
+    "filters": {
+      "status": {
+        "placeholder": "All statuses",
+        "all": "All statuses"
+      }
+    },
+    "statuses": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "CANCELED": "Canceled"
+    },
+    "emptyState": {
+      "noRequests": "No requests found"
+    },
+    "table": {
+      "staff": "Staff",
+      "department": "Department",
+      "type": "Type",
+      "dates": "Dates",
+      "status": "Status",
+      "reason": "Reason",
+      "actions": "Actions"
+    },
+    "types": {
+      "fullDay": "Full Day",
+      "partial": "Partial"
+    },
+    "dialog": {
+      "approveTitle": "Approve Request",
+      "rejectTitle": "Reject Request",
+      "reasonLabel": "Reason (optional)",
+      "reasonPlaceholder": "Optional reason for your decision"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "approve": "Approve",
+      "reject": "Reject",
+      "loading": "Loading...",
+      "loadMore": "Load More"
+    },
+    "toasts": {
+      "approveSuccess": "Request approved successfully",
+      "rejectSuccess": "Request rejected successfully",
+      "approveError": "Failed to approve request",
+      "rejectError": "Failed to reject request"
+    }
   }
 }
