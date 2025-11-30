@@ -159,14 +159,24 @@
   },
 
   "TopNav": {
-    "admin": "管理员",
-    "scheduler": "排班员",
-    "staff": "员工管理",
+    "staff": "人员管理",
+    "leaveApprovals": "请假审批",
+    "manageShifts": "班次管理",
+    "schedules": "排班表",
+    "leaveRequest": "请假申请",
+    "mySchedules": "我的排班",
+
+    "role": {
+      "admin": "管理员",
+      "staff": "员工",
+      "scheduler": "排班员"
+    },
+
     "myAccount": "我的账户",
-    "settings": "设置",
-    "logOut": "登出",
     "manageHospital": "医院管理",
-    "manageDepartment": "部门管理"
+    "manageDepartment": "科室管理",
+    "settings": "设置",
+    "logOut": "退出登录"
   },
 
   "ManageHospital": {
@@ -336,7 +346,7 @@
   },
 
   "StaffList": {
-    "title": "员工",
+    "title": "人员管理",
     "addStaff": "新增员工",
     "addManually": "手动添加",
     "importFile": "导入文件",
@@ -535,7 +545,7 @@
   },
 
   "ManageShifts": {
-    "title": "管理班次",
+    "title": "班次管理",
     "selectDepartment": "选择科室",
     "noDepartment": "请选择科室以继续",
     "tabs": {

@@ -64,17 +64,20 @@ export function TopNav() {
   // Role-based navigation
   const roleLinks: Record<UserProfile["role"], NavLink[]> = {
     admin: [{ href: "/staff-management", label: t("staff") }],
+
     scheduler: [
-      { href: "/staff-management", label: "Staff" },
-      { href: "/scheduler/leave-approvals", label: "Leave approvals" },
-      { href: "/scheduler/manage-shifts", label: "Manage shifts" },
-      { href: "/scheduler/schedules", label: "Schedules" },
+      { href: "/staff-management", label: t("staff") },
+      { href: "/scheduler/leave-approvals", label: t("leaveApprovals") },
+      { href: "/scheduler/manage-shifts", label: t("manageShifts") },
+      { href: "/scheduler/schedules", label: t("schedules") },
     ],
+
     staff: [
-      { href: "/staff/leave-request", label: "Leave request" },
-      { href: "/staff/schedules", label: "Schedules" },
+      { href: "/staff/leave-request", label: t("leaveRequest") },
+      { href: "/staff/schedules", label: t("mySchedules") },
     ],
   };
+
   // Fetch profile from API
   useEffect(() => {
     const fetchProfile = async () => {
@@ -153,7 +156,7 @@ export function TopNav() {
         {/* Right: Role + Avatar */}
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-500 capitalize">
-            {t(profile.role.charAt(0) + profile.role.slice(1))}
+            {t(`role.${profile.role}`)}
           </span>
 
           <DropdownMenu>

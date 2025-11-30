@@ -159,14 +159,24 @@
   },
 
   "TopNav": {
-    "admin": "Admin",
-    "scheduler": "Scheduler",
     "staff": "Staff",
+    "leaveApprovals": "Leave approvals",
+    "manageShifts": "Manage shifts",
+    "schedules": "Schedules",
+    "leaveRequest": "Leave request",
+    "mySchedules": "Schedules",
+
+    "role": {
+      "admin": "Admin",
+      "staff": "Staff",
+      "scheduler": "Scheduler"
+    },
+
     "myAccount": "My Account",
-    "settings": "Settings",
-    "logOut": "Log out",
     "manageHospital": "Manage hospital",
-    "manageDepartment": "Manage department"
+    "manageDepartment": "Manage department",
+    "settings": "Settings",
+    "logOut": "Log out"
   },
 
   "ManageHospital": {
