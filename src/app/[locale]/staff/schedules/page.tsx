@@ -95,11 +95,11 @@ export default function StaffSchedulesPage() {
   }> = []; // Not needed for read-only view
 
   return (
-    <div className="p-6 space-y-4">
+    <div className="w-full lg:max-w-xxl lg:mx-0">
       <h1 className="text-2xl font-bold">Schedules</h1>
 
       {/* Week Navigation Row */}
-      <div className="flex items-center justify-center gap-4">
+      <div className="flex items-center justify-center gap-4 mb-4">
         <Button variant="ghost" size="icon" onClick={goPrevWeek}>
           <ChevronLeft className="h-5 w-5" />
         </Button>
