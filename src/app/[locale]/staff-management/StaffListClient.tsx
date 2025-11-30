@@ -260,7 +260,7 @@ export function StaffListClient({
 
   /** ====== RENDER ====== */
   return (
-    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
+    <div className="w-full lg:max-w-xxl lg:mx-0">
       <div className="mb-2 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
         <h1 className="text-xl font-semibold">{t("title")}</h1>
         <DropdownMenu>
@@ -293,7 +293,7 @@ export function StaffListClient({
         </TabsList>
       </Tabs>
 
-      <div className="mb-4 flex flex-row sm:flex-col md:flex-row md:items-center md:justify-between gap-3">
+      <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         {/* Filters bar */}
         <FiltersBar
           query={query}
@@ -322,40 +322,44 @@ export function StaffListClient({
       </div>
 
       {/* Desktop / Tablet Table */}
-      <StaffTable
-        items={filtered}
-        selected={selected}
-        toggleRowSelect={toggleRowSelect}
-        allSelected={allSelected}
-        toggleAll={toggleAll}
-        isEditing={isEditing}
-        editMap={editMap}
-        updateEdit={updateEdit}
-        deps={deps}
-        levels={levels}
-        metaLoading={false}
-        beginEdit={beginEdit}
-        inviteOne={inviteOne}
-        askDelete={askDelete}
-        t={t}
-      />
+      <div className="hidden md:block">
+        <StaffTable
+          items={filtered}
+          selected={selected}
+          toggleRowSelect={toggleRowSelect}
+          allSelected={allSelected}
+          toggleAll={toggleAll}
+          isEditing={isEditing}
+          editMap={editMap}
+          updateEdit={updateEdit}
+          deps={deps}
+          levels={levels}
+          metaLoading={false}
+          beginEdit={beginEdit}
+          inviteOne={inviteOne}
+          askDelete={askDelete}
+          t={t}
+        />
+      </div>
 
       {/* Mobile Cards - For Mobile View */}
-      <StaffCardList
-        items={filtered}
-        selected={selected}
-        toggleRowSelect={toggleRowSelect}
-        isEditing={isEditing}
-        editMap={editMap}
-        updateEdit={updateEdit}
-        deps={deps}
-        levels={levels}
-        metaLoading={false}
-        beginEdit={beginEdit}
-        inviteOne={inviteOne}
-        askDelete={askDelete}
-        t={t}
-      />
+      <div className="md:hidden">
+        <StaffCardList
+          items={filtered}
+          selected={selected}
+          toggleRowSelect={toggleRowSelect}
+          isEditing={isEditing}
+          editMap={editMap}
+          updateEdit={updateEdit}
+          deps={deps}
+          levels={levels}
+          metaLoading={false}
+          beginEdit={beginEdit}
+          inviteOne={inviteOne}
+          askDelete={askDelete}
+          t={t}
+        />
+      </div>
 
       {/* Sticky Edit Bar */}
       {isEditing && (
