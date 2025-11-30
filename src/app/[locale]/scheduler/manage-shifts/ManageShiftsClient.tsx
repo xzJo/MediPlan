@@ -1,14 +1,8 @@
 "use client";
 
-import {
-  useEffect,
-  useState,
-  useTransition,
-  useCallback,
-  useMemo,
-} from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useSearchParams } from "next/navigation";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -68,14 +62,13 @@ export default function ManageShiftsClient({
 }: {
   departmentId: string;
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("ManageShifts");
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [, startTransition] = useTransition();
 
   // Initialize selected department from URL or default
   useEffect(() => {
@@ -102,14 +95,6 @@ export default function ManageShiftsClient({
     loadDepartments();
   }, [t]);
 
-  // Update URL when department changes
-  const handleDepartmentChange = (value: string) => {
-    setSelectedDepartmentId(value);
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("departmentId", value);
-    router.replace(`?${params.toString()}`, { scroll: false });
-  };
-
   if (loading) {
     return (
       <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
@@ -126,33 +111,6 @@ export default function ManageShiftsClient({
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
       </div>
-
-      {/* Department Selector */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("selectDepartment")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Select
-            value={selectedDepartmentId}
-            onValueChange={handleDepartmentChange}
-          >
-            <SelectTrigger
-              className="w-full max-w-md"
-              aria-label={t("selectDepartment")}
-            >
-              <SelectValue placeholder={t("selectDepartment")} />
-            </SelectTrigger>
-            <SelectContent>
-              {departments.map((dept) => (
-                <SelectItem key={dept.id} value={dept.id}>
-                  {dept.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
 
       {/* Content */}
       {selectedDepartmentId ? (
@@ -288,11 +246,8 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-8 text-center">
+            <div className="p-8 flex items-center justify-center">
               <Loader />
-              <p className="mt-2 text-muted-foreground">
-                {t("templates.loading")}
-              </p>
             </div>
           ) : filteredTemplates.length === 0 ? (
             <div className="p-8 text-center">
@@ -566,10 +521,12 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     setRowApplying((a) => ({ ...a, [templateId]: false }));
     setRowSaving((s) => ({ ...s, [templateId]: false }));
     setRowDrafts((prev) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { [templateId]: _rm, ...rest } = prev;
       return rest;
     });
     setRowValue((prev) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { [templateId]: _rv, ...rest } = prev;
       return rest;
     });
@@ -616,92 +573,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     }
   };
 
-  const demandByKey = useMemo(() => {
-    const m: Record<string, ShiftDemand> = {};
-    for (const d of demands) {
-      const key = `${new Date(d.date).toISOString().slice(0, 10)}|${d.templateId}`;
-      m[key] = d;
-    }
-    return m;
-  }, [demands]);
-
-  const startEditRow = (templateId: string) => {
-    const draft: Record<string, number> = {};
-    dates.forEach((date) => {
-      const ex = demandByKey[`${date}|${templateId}`];
-      draft[date] = ex?.required ?? 0;
-    });
-    setRowDrafts((prev) => ({ ...prev, [templateId]: draft }));
-    setEditingTemplateId(templateId);
-  };
-
-  const cancelEditRow = () => {
-    if (!editingTemplateId) return;
-    setRowDrafts((prev) => {
-      const { [editingTemplateId]: _, ...rest } = prev;
-      return rest;
-    });
-    setEditingTemplateId(null);
-  };
-
-  const saveRow = async (templateId: string) => {
-    const draft = rowDrafts[templateId];
-    if (!draft) return;
-
-    try {
-      const ops: Promise<Response>[] = [];
-
-      for (const date of dates) {
-        const val = draft[date] ?? 0;
-        const existing = demandByKey[`${date}|${templateId}`];
-
-        if (existing) {
-          if (existing.required !== val) {
-            ops.push(
-              fetch(`/api/shift-demands/${existing.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ required: val }),
-              })
-            );
-          }
-        } else if (val > 0) {
-          // create only if > 0 to avoid cluttering zeros
-          ops.push(
-            fetch(`/api/shift-demands`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                departmentId,
-                date,
-                templateId,
-                required: val,
-              }),
-            })
-          );
-        }
-      }
-
-      const res = await Promise.all(ops);
-      const bad = res.find((r) => !r.ok);
-      if (bad) {
-        const data = await bad.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to save row");
-      }
-
-      await loadData();
-      // clear editing state
-      setRowDrafts((prev) => {
-        const { [templateId]: _, ...rest } = prev;
-        return rest;
-      });
-      setEditingTemplateId(null);
-      toast.success(t("common.success"));
-    } catch (e) {
-      console.error(e);
-      toast.error(t("common.error"));
-    }
-  };
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -731,7 +602,7 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [departmentId, startDate, endDate, t, selectedTemplateId]);
+  }, [departmentId, startDate, endDate, t]);
 
   // Load data
   useEffect(() => {
@@ -906,7 +777,7 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-8 text-center">
+            <div className="p-8 flex items-center justify-center">
               <Loader />
               <p className="mt-2 text-muted-foreground">
                 {t("demands.loading")}
@@ -949,9 +820,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
 
                 <tbody>
                   {filteredTemplates.map((template) => {
-                    const isEditing = editingTemplateId === template.id;
-                    const row = isEditing ? rowDrafts[template.id] : undefined;
-
                     return (
                       <tr
                         key={template.id}
@@ -1012,7 +880,9 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                                     }))
                                   }
                                   className="w-16 text-center px-2 py-1 border border-gray-300 rounded text-sm"
-                                  aria-label={`${template.code} ${t("demands.required")}`}
+                                  aria-label={`${template.code} ${t(
+                                    "demands.required"
+                                  )}`}
                                 />
                                 <Button
                                   size="sm"
@@ -1152,7 +1022,9 @@ function ShiftTemplateRow({
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}`;
+    return `${hours.toString().padStart(2, "0")}:${mins
+      .toString()
+      .padStart(2, "0")}`;
   };
 
   const parseTime = (timeStr: string) => {
@@ -1261,7 +1133,7 @@ function ShiftTemplateRow({
           <Button size="sm" variant="outline" onClick={onEdit}>
             {t("templates.edit")}
           </Button>
-          <Button size="sm" variant="destructive" onClick={onDelete}>
+          <Button size="sm" variant="outline" onClick={onDelete}>
             {t("templates.delete")}
           </Button>
         </div>
@@ -1293,7 +1165,9 @@ function CreateTemplateDialog({
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}`;
+    return `${hours.toString().padStart(2, "0")}:${mins
+      .toString()
+      .padStart(2, "0")}`;
   };
 
   const parseTime = (timeStr: string) => {
