@@ -25,3 +25,27 @@ export async function GET(
 
   return NextResponse.json({ success: true, data: schedule });
 }
+
+export async function DELETE(
+  req: NextRequest,
+  context: { params: { id: string } }
+) {
+  const { id } = context.params;
+
+  try {
+    // OPTIONAL: add hospital/department authorization checks here
+
+    await prisma.schedule.delete({
+      where: { id },
+    });
+
+    return NextResponse.json({ success: true });
+  } catch (err) {
+    console.error("Failed to delete schedule:", err);
+
+    return NextResponse.json(
+      { success: false, error: "Failed to delete schedule" },
+      { status: 500 }
+    );
+  }
+}

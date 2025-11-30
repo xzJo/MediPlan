@@ -741,5 +741,60 @@
       "approveError": "Failed to approve request",
       "rejectError": "Failed to reject request"
     }
+  },
+
+  "ScheduleList": {
+    "title": "Schedules",
+    "buttons": {
+      "create": "Create schedule",
+      "creating": "Creating…",
+      "edit": "Edit",
+      "open": "Open",
+      "exportCsv": "Export CSV",
+      "exportXlsx": "Export XLSX",
+      "delete": "Delete",
+      "moreActions": "More actions"
+    },
+    "states": {
+      "loading": "Loading schedules…",
+      "loadError": "Failed to load schedules."
+    },
+    "tabs": {
+      "drafts": "Drafts",
+      "posted": "Posted",
+      "previous": "Previous"
+    },
+    "empty": {
+      "drafts": "No drafts found.",
+      "posted": "No posted upcoming schedules found.",
+      "previous": "No previous schedules found."
+    },
+    "labels": {
+      "lastEdited": "Last edited:",
+      "postedOn": "Posted on"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "QUEUED": "Queued",
+      "SOLVING": "Solving",
+      "SOLVED": "Solved",
+      "INFEASIBLE": "Infeasible",
+      "POSTED": "Posted",
+      "ERROR": "Error"
+    },
+    "dialog": {
+      "title": "Delete this schedule?",
+      "description": "This action cannot be undone. This will permanently delete the schedule and all of its versions and related data.",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleting": "Deleting…"
+    },
+    "errors": {
+      "deleteFailed": "Failed to delete schedule. See console for details.",
+      "noHospitalOrDepartment": "Hospital or department not found",
+      "noIdOnCreate": "Created schedule did not include an id. Check server response (see console).",
+      "createFailed": "Failed to create schedule — check the console for details."
+    },
+    "fallbackName": "Schedule {id}"
   }
 }

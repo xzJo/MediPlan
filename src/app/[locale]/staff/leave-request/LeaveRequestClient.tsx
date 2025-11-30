@@ -117,6 +117,7 @@ export default function LeaveRequestClient() {
 
     const channel = supabase
       .channel(`leave-requests:hospital-${hospitalId}`)
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       .on("broadcast", { event: "*" }, (payload) => {
         loadRequests(); // Reload data on any change
       })
@@ -287,7 +288,7 @@ export default function LeaveRequestClient() {
   }
 
   return (
-    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
+    <div className="w-full lg:max-w-xxl lg:mx-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>

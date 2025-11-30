@@ -734,5 +734,60 @@
       "approveError": "批准申请失败",
       "rejectError": "拒绝申请失败"
     }
+  },
+
+  "ScheduleList": {
+    "title": "排班表",
+    "buttons": {
+      "create": "创建排班表",
+      "creating": "正在创建…",
+      "edit": "编辑",
+      "open": "打开",
+      "exportCsv": "导出为 CSV",
+      "exportXlsx": "导出为 Excel",
+      "delete": "删除",
+      "moreActions": "更多操作"
+    },
+    "states": {
+      "loading": "正在加载排班表…",
+      "loadError": "加载排班表失败。"
+    },
+    "tabs": {
+      "drafts": "草稿",
+      "posted": "已发布",
+      "previous": "历史记录"
+    },
+    "empty": {
+      "drafts": "暂无草稿排班表。",
+      "posted": "暂无已发布的排班表。",
+      "previous": "暂无历史排班表。"
+    },
+    "labels": {
+      "lastEdited": "上次编辑时间：",
+      "postedOn": "发布时间"
+    },
+    "status": {
+      "DRAFT": "草稿",
+      "QUEUED": "排队中",
+      "SOLVING": "正在求解",
+      "SOLVED": "已求解",
+      "INFEASIBLE": "无可行解",
+      "POSTED": "已发布",
+      "ERROR": "错误"
+    },
+    "dialog": {
+      "title": "确定要删除此排班表吗？",
+      "description": "此操作无法撤销，将永久删除该排班表及其所有版本和相关数据。",
+      "cancel": "取消",
+      "delete": "删除",
+      "deleting": "正在删除…"
+    },
+    "errors": {
+      "deleteFailed": "删除排班表失败。请查看控制台获取详细信息。",
+      "noHospitalOrDepartment": "未找到所属医院或科室。",
+      "noIdOnCreate": "新建排班表返回结果中不包含 ID。请查看控制台获取详细信息。",
+      "createFailed": "创建排班表失败。请查看控制台获取详细信息。"
+    },
+    "fallbackName": "排班表 {id}"
   }
 }

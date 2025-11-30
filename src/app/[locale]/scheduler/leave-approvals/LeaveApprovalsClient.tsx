@@ -289,7 +289,7 @@ export default function LeaveApprovalsClient() {
   }
 
   return (
-    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
+    <div className="w-full lg:max-w-xxl lg:mx-0">
       {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
