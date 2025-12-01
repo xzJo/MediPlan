@@ -1,8 +1,18 @@
 // apps/mediplan/app/schedules/[id]/draft/components/CalendarView.tsx
 "use client";
+
 import React, { useMemo, useState } from "react";
 import { apiPatch } from "@/lib/scheduleClient";
 import type { Assignment as AssignmentType } from "@/types/schedule";
+
+type CalendarLeave = {
+  id: string;
+  staffId: string;
+  kind: "FULL_DAY" | "PARTIAL";
+  startDate: string | Date;
+  endDate: string | Date | null;
+  status: string;
+};
 
 type CalendarViewProps = {
   scheduleId: string;
@@ -14,7 +24,11 @@ type CalendarViewProps = {
     endMinute?: number;
   }>;
   locked?: boolean;
+  approvedLeaves?: CalendarLeave[];
 };
+
+// Local helper type to add a normalized ISO date field
+type AssignmentWithIso = AssignmentType & { dateIso: string };
 
 /**
  * Minimal calendar grid (staff rows x dates columns).
@@ -26,21 +40,56 @@ export default function CalendarView({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   templates = [],
   locked = false,
+  approvedLeaves = [],
 }: CalendarViewProps) {
+  console.log("CalendarView assignments prop:", assignments);
+  console.log("CalendarView approvedLeaves prop:", approvedLeaves);
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
+  // Normalize Date => "YYYY-MM-DD"
+  function isoDay(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${dd}`;
+  }
+
+  // Normalize assignments so we always have a dateIso key
+  const normalizedAssignments = useMemo<AssignmentWithIso[]>(
+    () =>
+      assignments.map((a) => {
+        const raw = a.date as unknown;
+
+        let dateIso: string;
+        if (raw instanceof Date) {
+          dateIso = isoDay(raw);
+        } else if (typeof raw === "string") {
+          // Accept "2025-12-01" or "2025-12-01T..." or "2025-12-01 00:00:00"
+          dateIso = raw.split("T")[0].split(" ")[0];
+        } else {
+          // Fallback – shouldn't really happen
+          dateIso = isoDay(new Date(String(raw)));
+        }
+
+        return { ...a, dateIso };
+      }),
+    [assignments]
+  );
+
+  // Staff rows – just unique staffId + name
   const staffRows = useMemo(() => {
     const map = new Map<string, string>();
-    for (const a of assignments) {
-      if (!map.has(a.staffId)) map.set(a.staffId, a.staffName ?? a.staffId);
+    for (const a of normalizedAssignments) {
+      if (!map.has(a.staffId)) {
+        map.set(a.staffId, a.staffName ?? a.staffId);
+      }
     }
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
-  }, [assignments]);
+  }, [normalizedAssignments]);
 
   function nextMondayRange(periodDays = 14) {
     const now = new Date();
     const day = now.getDay(); // 0..6 (0 = Sunday)
-    // days until next Monday: if today is Monday (1) then 0, else compute
     const daysUntilMonday = day === 1 ? 0 : (8 - day) % 7;
     const start = new Date(now);
     start.setDate(now.getDate() + daysUntilMonday);
@@ -51,59 +100,140 @@ export default function CalendarView({
     return { start, end };
   }
 
-  const dates = useMemo(() => {
-    // If no assignments exist, show next Monday + 6 more days (1 week starting next Monday)
-    if (!assignments.length) {
+  /**
+   * dateKeys = array of "YYYY-MM-DD"
+   * Built from assignments + approved leaves, with a 7-day window.
+   */
+  const dateKeys = useMemo<string[]>(() => {
+    const hasAssignments = normalizedAssignments.length > 0;
+    const hasLeaves = approvedLeaves.length > 0;
+
+    // No data at all -> default to next Monday week
+    if (!hasAssignments && !hasLeaves) {
       const { start } = nextMondayRange(7);
-      const arr = Array.from({ length: 7 }).map((_, i) => {
+      const arr: string[] = [];
+      for (let i = 0; i < 7; i++) {
         const d = new Date(start);
         d.setDate(start.getDate() + i);
         d.setHours(0, 0, 0, 0);
-        return d;
-      });
+        arr.push(isoDay(d));
+      }
       return arr;
     }
 
-    // Otherwise compute 7-day window starting from min assignment date (existing behavior)
-    const ds = assignments.map((a) => new Date(a.date));
-    const min = new Date(Math.min(...ds.map((d) => d.getTime())));
-    min.setHours(0, 0, 0, 0);
-    const arr: Date[] = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(min);
-      d.setDate(min.getDate() + i);
-      d.setHours(0, 0, 0, 0);
-      arr.push(d);
-    }
-    return arr;
-  }, [assignments]);
+    const dateSet = new Set<string>();
 
-  function isoDay(d: Date) {
-    // normalize to YYYY-MM-DDT00:00:00.000Z-like string using local date components
-    // keep it stable for keys
-    const y = d.getFullYear();
-    const m = String(d.getMonth() + 1).padStart(2, "0");
-    const dd = String(d.getDate()).padStart(2, "0");
-    return `${y}-${m}-${dd}`; // simple YYYY-MM-DD key (no timezone suffix)
-  }
+    // Always add assignments first
+    for (const a of normalizedAssignments) {
+      dateSet.add(a.dateIso);
+    }
+
+    // Also add leaves (for highlighting), but we won't let them pull the window earlier than assignments
+    for (const lr of approvedLeaves) {
+      const start = new Date(lr.startDate);
+      const end = lr.endDate ? new Date(lr.endDate) : new Date(lr.startDate);
+      start.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
+
+      for (
+        let d = new Date(start);
+        d.getTime() <= end.getTime();
+        d.setDate(d.getDate() + 1)
+      ) {
+        dateSet.add(isoDay(d));
+      }
+    }
+
+    const allSorted = Array.from(dateSet).sort();
+
+    if (allSorted.length === 0) {
+      const { start } = nextMondayRange(7);
+      const arr: string[] = [];
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        d.setHours(0, 0, 0, 0);
+        arr.push(isoDay(d));
+      }
+      return arr;
+    }
+
+    // 👇 NEW: figure out the earliest assignment date, if any
+    let first: string;
+    if (hasAssignments) {
+      const assignmentDates = normalizedAssignments
+        .map((a) => a.dateIso)
+        .sort();
+      first = assignmentDates[0];
+    } else {
+      // no assignments, only leaves -> use earliest overall
+      first = allSorted[0];
+    }
+
+    const firstDate = new Date(first);
+    const result: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(firstDate);
+      d.setDate(firstDate.getDate() + i);
+      d.setHours(0, 0, 0, 0);
+      result.push(isoDay(d));
+    }
+    return result;
+  }, [normalizedAssignments, approvedLeaves]);
+
+  // Precompute which staff is on leave for which date (keys: "staffId:YYYY-MM-DD")
+  const leaveByStaffAndDate = useMemo(() => {
+    const map = new Map<string, CalendarLeave[]>();
+
+    for (const lr of approvedLeaves) {
+      const start = new Date(lr.startDate);
+      const end = lr.endDate ? new Date(lr.endDate) : new Date(lr.startDate);
+
+      // normalise time
+      start.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
+
+      for (
+        let d = new Date(start);
+        d.getTime() <= end.getTime();
+        d.setDate(d.getDate() + 1)
+      ) {
+        const key = `${lr.staffId}:${isoDay(d)}`;
+        const existing = map.get(key) ?? [];
+        existing.push(lr);
+        map.set(key, existing);
+      }
+    }
+
+    return map;
+  }, [approvedLeaves]);
 
   async function handleDrop(targetDateIso: string, targetStaffId: string) {
     if (!draggingId) return;
+
     if (locked) {
       alert("Schedule locked — cannot edit now.");
       setDraggingId(null);
       return;
     }
+
+    const leaveKey = `${targetStaffId}:${targetDateIso}`;
+    if (leaveByStaffAndDate.has(leaveKey)) {
+      alert("Staff has approved leave on this day. Cannot assign shift.");
+      setDraggingId(null);
+      return;
+    }
+
     try {
-      // find the dragged assignment to extract templateId
-      const dragged = assignments.find((a) => a.id === draggingId);
+      const dragged = normalizedAssignments.find((a) => a.id === draggingId);
       if (!dragged) throw new Error("Dragged assignment not found");
+
       await apiPatch(`/api/schedules/${scheduleId}/assignments/${draggingId}`, {
         date: targetDateIso,
         staffId: targetStaffId,
         templateId: dragged.templateId,
       });
-      // emit event to let hooks refresh (useSchedule will pick up job / polling)
+
       window.dispatchEvent(new CustomEvent("mediplan.assignment.updated"));
     } catch (err: unknown) {
       console.error("Failed to move assignment", err);
@@ -119,15 +249,18 @@ export default function CalendarView({
         <thead className="bg-gray-50">
           <tr>
             <th className="w-48 p-2 text-left">Staff</th>
-            {dates.map((d) => (
-              <th key={isoDay(d)} className="p-2 text-center text-sm">
-                {d.toLocaleDateString(undefined, {
-                  weekday: "short",
-                  month: "short",
-                  day: "numeric",
-                })}
-              </th>
-            ))}
+            {dateKeys.map((iso) => {
+              const d = new Date(iso); // only for display formatting
+              return (
+                <th key={iso} className="p-2 text-center text-sm">
+                  {d.toLocaleDateString(undefined, {
+                    weekday: "short",
+                    month: "short",
+                    day: "numeric",
+                  })}
+                </th>
+              );
+            })}
           </tr>
         </thead>
 
@@ -135,21 +268,37 @@ export default function CalendarView({
           {staffRows.map((row) => (
             <tr key={row.id} className="border-t">
               <td className="p-2 align-top">{row.name}</td>
-              {dates.map((d) => {
-                const iso = isoDay(d);
-                const cellAssignments = assignments.filter(
-                  (a) =>
-                    new Date(a.date).toDateString() ===
-                      new Date(iso).toDateString() && a.staffId === row.id
+              {dateKeys.map((iso) => {
+                const cellAssignments = normalizedAssignments.filter(
+                  (a) => a.dateIso === iso && a.staffId === row.id
                 );
+
+                const cellLeaves =
+                  leaveByStaffAndDate.get(`${row.id}:${iso}`) ?? [];
+
                 return (
                   <td
                     key={`${row.id}-${iso}`}
                     className="p-1 align-top h-28"
                     onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => handleDrop(iso, row.id)}
+                    onDrop={() => void handleDrop(iso, row.id)}
                   >
                     <div className="space-y-1">
+                      {/* Render leave badges first */}
+                      {cellLeaves.map((lr) => (
+                        <div
+                          key={lr.id}
+                          className="p-1 rounded text-[11px] border bg-red-50 text-red-700"
+                          title={`Approved ${lr.kind.toLowerCase()} leave`}
+                        >
+                          <div className="font-medium">On leave</div>
+                          <div className="text-[10px]">
+                            {lr.kind === "PARTIAL" ? "Partial day" : "Full day"}
+                          </div>
+                        </div>
+                      ))}
+
+                      {/* Existing shift assignments */}
                       {cellAssignments.map((a) => (
                         <div
                           key={a.id}

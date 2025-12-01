@@ -35,6 +35,14 @@ type ConstraintsQueryResult =
   | undefined
   | null;
 
+type LeaveRequest = {
+  id: string;
+  staffId: string;
+  kind: "FULL_DAY" | "PARTIAL";
+  startDate: string;
+  endDate: string | null;
+  status: string;
+};
 /** DraftSchedulePage Component */
 export default function DraftSchedulePage() {
   const params = useParams();
@@ -61,6 +69,12 @@ export default function DraftSchedulePage() {
   const [jobError, setJobError] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
 
+  // approved leaves for this hospital (for scheduler calendar)
+  const [approvedLeaves, setApprovedLeaves] = useState<LeaveRequest[]>([]);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const [loadingLeaves, setLoadingLeaves] = useState(false);
+  const [leavesError, setLeavesError] = useState<string | null>(null);
+
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
     const data = constraintsQuery.data as unknown as ConstraintsQueryResult;
@@ -83,8 +97,73 @@ export default function DraftSchedulePage() {
     [versionsQuery.data]
   );
   useEffect(() => {
-    if (versions.length > 0) setSelectedVersion((v) => v ?? versions[0]);
+    if (versions.length === 0) {
+      setSelectedVersion(null);
+      return;
+    }
+
+    setSelectedVersion((current) => {
+      if (current && versions.some((v) => v.id === current.id)) {
+        return current;
+      }
+
+      // Try to pick a version that has assignments
+      const withAssignments =
+        versions.find((v) => (v.assignments?.length ?? 0) > 0) ?? null;
+
+      if (withAssignments) {
+        return withAssignments;
+      }
+
+      // Fallback: assume last is latest
+      return versions[versions.length - 1];
+    });
   }, [versions]);
+
+  /** Fetch all APPROVED leave requests for this hospital (scheduler view) */
+  useEffect(() => {
+    if (!scheduleId) return;
+
+    let cancelled = false;
+    setLoadingLeaves(true);
+    setLeavesError(null);
+
+    const fetchLeaves = async () => {
+      try {
+        const res = await fetch(
+          `/api/leave-requests?scope=hospital&status=APPROVED`
+        );
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(body?.error ?? `Failed to load leave requests`);
+        }
+
+        const json = (await res.json()) as {
+          requests?: LeaveRequest[];
+        };
+
+        if (!cancelled) {
+          setApprovedLeaves(json.requests ?? []);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.error("Failed to fetch approved leaves", err);
+        if (!cancelled) {
+          setLeavesError(msg);
+        }
+      } finally {
+        if (!cancelled) {
+          setLoadingLeaves(false);
+        }
+      }
+    };
+
+    void fetchLeaves();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [scheduleId]);
 
   const scheduleData =
     (scheduleQuery.data as unknown as {
@@ -104,10 +183,19 @@ export default function DraftSchedulePage() {
     }) ?? {};
 
   // raw assignments from the API (may be undefined)
-  const rawAssignments = useMemo(
-    () => selectedVersion?.assignments ?? [],
-    [selectedVersion?.assignments]
-  );
+  const rawAssignments = useMemo<Assignment[]>(() => {
+    const fromVersion = (selectedVersion?.assignments ?? []) as Assignment[];
+    if (fromVersion.length > 0) {
+      return fromVersion;
+    }
+
+    const fromSchedule = (scheduleData.assignments ?? []) as Assignment[];
+    return fromSchedule;
+  }, [
+    selectedVersion?.id,
+    selectedVersion?.assignments,
+    scheduleData.assignments,
+  ]);
 
   // Debug logs
   console.log("DraftPage debug - scheduleData:", scheduleData);
@@ -396,22 +484,19 @@ export default function DraftSchedulePage() {
                   }
                   setGenerating(false);
 
-                  // // Read scheduleVersionId from job result (worker should have written it)
-                  // const svId: string | null =
-                  //   jobJson?.result?.scheduleVersionId ??
-                  //   jobJson?.resultPath ??
-                  //   null;
-
-                  // Refetch the main queries so UI picks up new version/assignments.
-                  // The assignments endpoint is used as a fallback if hooks do not include assignments.
-                  await scheduleQuery.refetch?.();
-                  await versionsQuery.refetch?.();
+                  // Refetch all main queries
+                  const scheduleResult = await scheduleQuery.refetch?.();
+                  const versionsResult = await versionsQuery.refetch?.();
                   await constraintsQuery.refetch?.();
 
-                  // Optional: if you have an assignments endpoint and want immediate fresh data:
-                  // await fetch(`/api/schedules/${scheduleId}/assignments`);
+                  // Make sure we switch to the new version (assuming latest is at index 0)
+                  const freshVersions =
+                    (versionsResult?.data as ScheduleVersion[] | undefined) ??
+                    [];
+                  if (freshVersions.length > 0) {
+                    setSelectedVersion(freshVersions[0]);
+                  }
 
-                  // Done
                   return;
                 }
 
@@ -859,11 +944,10 @@ export default function DraftSchedulePage() {
             <Button onClick={handleGenerateBaseline} disabled={generating}>
               {generating
                 ? jobId
-                  ? `Queued (${jobId})`
+                  ? `Queued`
                   : "Generating..."
                 : "Generate Baseline"}
             </Button>
-            <Button variant="outline">Generate Full</Button>
           </div>
 
           {jobError && (
@@ -871,12 +955,20 @@ export default function DraftSchedulePage() {
           )}
 
           <div className="border rounded p-4 max-h-[600px] overflow-y-auto bg-card text-card-foreground shadow-sm">
-            {/* Use CalendarView and pass normalized assignments */}
+            {/* Optional: small indicator if leave loading failed */}
+            {leavesError && (
+              <div className="mb-2 text-xs text-red-600">
+                Failed to load approved leaves: {leavesError}
+              </div>
+            )}
+
+            {/* Use CalendarView and pass normalized assignments + approved leaves */}
             <CalendarView
               scheduleId={scheduleId!}
               assignments={normalizedAssignments}
               templates={templatesFromServer}
               locked={scheduleData.locked || scheduleData.status === "POSTED"}
+              approvedLeaves={approvedLeaves}
             />
           </div>
         </div>

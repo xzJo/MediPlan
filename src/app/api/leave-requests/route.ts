@@ -124,13 +124,42 @@ export async function GET(req: NextRequest) {
     const cursor = searchParams.get("cursor");
     const limit = Math.min(parseInt(searchParams.get("limit") || "20"), 100);
 
+    // NEW: scope + status filters
+    const scope = searchParams.get("scope") ?? "self"; // "self" | "hospital"
+    const statusParam = searchParams.get("status"); // e.g. "APPROVED" or "PENDING,APPROVED"
+
     const where: Record<string, unknown> = {
-      staffId: userContext.staff.id,
       hospitalId: userContext.hospitalId,
     };
 
+    // If scope=self (default), only show the current staff's leave
+    if (scope === "self") {
+      where.staffId = userContext.staff.id;
+    }
+
+    // Only allow hospital-wide view for non-STAFF roles (e.g. SCHEDULER/ADMIN etc.)
+    if (scope === "hospital" && userContext.role === AppRole.staff) {
+      return NextResponse.json(
+        { error: "Forbidden: hospital scope requires elevated role" },
+        { status: 403 }
+      );
+    }
+
+    // Optional filtering by status (one or more, comma-separated)
+    if (statusParam) {
+      const statuses = statusParam
+        .split(",")
+        .map((s) => s.trim())
+        .filter(Boolean);
+
+      if (statuses.length > 0) {
+        where.status = { in: statuses };
+      }
+    }
+
     if (cursor) {
-      where.id = { gt: cursor };
+      // keep cursor behaviour
+      where.id = { ...(where.id as object), gt: cursor };
     }
 
     const requests = await prisma.leaveRequest.findMany({
