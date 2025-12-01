@@ -72,6 +72,7 @@ export default function DraftSchedulePage() {
 
   // Generate baseline UI state
   const [generating, setGenerating] = useState(false);
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
   const pollRef = useRef<number | null>(null);
@@ -198,6 +199,7 @@ export default function DraftSchedulePage() {
 
     const fromSchedule = (scheduleData.assignments ?? []) as Assignment[];
     return fromSchedule;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [
     selectedVersion?.id,
     selectedVersion?.assignments,
@@ -492,6 +494,7 @@ export default function DraftSchedulePage() {
                   setGenerating(false);
 
                   // Refetch all main queries
+                  // eslint-disable-next-line @typescript-eslint/no-unused-vars
                   const scheduleResult = await scheduleQuery.refetch?.();
                   const versionsResult = await versionsQuery.refetch?.();
                   await constraintsQuery.refetch?.();
@@ -618,6 +621,7 @@ export default function DraftSchedulePage() {
 
     hasTriggeredAutoBaselineRef.current = true;
     void handleGenerateBaseline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [scheduleId, autoGenerateFlag]);
 
   /** Verify Constraints: call API and poll for updates */
@@ -913,7 +917,7 @@ export default function DraftSchedulePage() {
       {/* Main Panels */}
       <div className="flex gap-6">
         {/* Left Panel: Constraints */}
-        <div className="w-2/5 space-y-4">
+        <div className="w-3/10 space-y-4">
           <h2 className="text-xl font-semibold flex items-center gap-2">
             <span>Constraints</span>
           </h2>
@@ -963,7 +967,7 @@ export default function DraftSchedulePage() {
         </div>
 
         {/* Right Panel: Assignments (CALENDAR) */}
-        <div className="w-3/5 space-y-4">
+        <div className="w-7/10 space-y-4">
           {jobError && (
             <div className="text-sm text-red-600 mt-2">{jobError}</div>
           )}
@@ -983,9 +987,11 @@ export default function DraftSchedulePage() {
               templates={templatesFromServer}
               locked={scheduleData.locked || scheduleData.status === "POSTED"}
               approvedLeaves={approvedLeaves}
+              scheduleStartDate={scheduleData.startDate}
+              scheduleEndDate={scheduleData.endDate}
             />
             {generating && (
-              <div className="text-xs text-muted-foreground flex items-center gap-2">
+              <div className="text-xs text-muted-foreground flex items-center gap-2 mt-2">
                 <Loader />
               </div>
             )}

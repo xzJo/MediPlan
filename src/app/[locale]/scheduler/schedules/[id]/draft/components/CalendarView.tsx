@@ -1,7 +1,7 @@
 // apps/mediplan/app/schedules/[id]/draft/components/CalendarView.tsx
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useRef } from "react";
 import { apiPatch } from "@/lib/scheduleClient";
 import type { Assignment as AssignmentType } from "@/types/schedule";
 
@@ -25,6 +25,8 @@ type CalendarViewProps = {
   }>;
   locked?: boolean;
   approvedLeaves?: CalendarLeave[];
+  scheduleStartDate?: string | Date | null;
+  scheduleEndDate?: string | Date | null;
 };
 
 // Local helper type to add a normalized ISO date field
@@ -41,9 +43,28 @@ export default function CalendarView({
   templates = [],
   locked = false,
   approvedLeaves = [],
+  scheduleStartDate,
+  scheduleEndDate,
 }: CalendarViewProps) {
   console.log("CalendarView assignments prop:", assignments);
   console.log("CalendarView approvedLeaves prop:", approvedLeaves);
+
+  const scheduleRangeRef = useRef<{
+    start?: string | Date | null;
+    end?: string | Date | null;
+  }>({
+    start: scheduleStartDate ?? null,
+    end: scheduleEndDate ?? null,
+  });
+
+  // Whenever we get a non-null start/end, store it in the ref
+  if (scheduleStartDate) {
+    scheduleRangeRef.current.start = scheduleStartDate;
+  }
+  if (scheduleEndDate) {
+    scheduleRangeRef.current.end = scheduleEndDate;
+  }
+
   const [draggingId, setDraggingId] = useState<string | null>(null);
 
   // Normalize Date => "YYYY-MM-DD"
@@ -104,82 +125,77 @@ export default function CalendarView({
    * dateKeys = array of "YYYY-MM-DD"
    * Built from assignments + approved leaves, with a 7-day window.
    */
+  /**
+   * dateKeys = array of "YYYY-MM-DD"
+   * Built from assignments + approved leaves, with a 7-day window.
+   */
   const dateKeys = useMemo<string[]>(() => {
     const hasAssignments = normalizedAssignments.length > 0;
-    const hasLeaves = approvedLeaves.length > 0;
 
-    // No data at all -> default to next Monday week
-    if (!hasAssignments && !hasLeaves) {
-      const { start } = nextMondayRange(7);
-      const arr: string[] = [];
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(start);
-        d.setDate(start.getDate() + i);
-        d.setHours(0, 0, 0, 0);
-        arr.push(isoDay(d));
-      }
-      return arr;
-    }
+    const parseToDate = (value: string | Date): Date =>
+      value instanceof Date ? value : new Date(value);
 
-    const dateSet = new Set<string>();
+    const effectiveStart = scheduleRangeRef.current.start ?? null;
+    const effectiveEnd = scheduleRangeRef.current.end ?? null;
 
-    // Always add assignments first
-    for (const a of normalizedAssignments) {
-      dateSet.add(a.dateIso);
-    }
-
-    // Also add leaves (for highlighting), but we won't let them pull the window earlier than assignments
-    for (const lr of approvedLeaves) {
-      const start = new Date(lr.startDate);
-      const end = lr.endDate ? new Date(lr.endDate) : new Date(lr.startDate);
-      start.setHours(0, 0, 0, 0);
-      end.setHours(0, 0, 0, 0);
-
-      for (
-        let d = new Date(start);
-        d.getTime() <= end.getTime();
-        d.setDate(d.getDate() + 1)
-      ) {
-        dateSet.add(isoDay(d));
-      }
-    }
-
-    const allSorted = Array.from(dateSet).sort();
-
-    if (allSorted.length === 0) {
-      const { start } = nextMondayRange(7);
-      const arr: string[] = [];
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(start);
-        d.setDate(start.getDate() + i);
-        d.setHours(0, 0, 0, 0);
-        arr.push(isoDay(d));
-      }
-      return arr;
-    }
-
-    // 👇 NEW: figure out the earliest assignment date, if any
-    let first: string;
+    // 1) If we have assignments, anchor the window to earliest assignment date
     if (hasAssignments) {
       const assignmentDates = normalizedAssignments
         .map((a) => a.dateIso)
-        .sort();
-      first = assignmentDates[0];
-    } else {
-      // no assignments, only leaves -> use earliest overall
-      first = allSorted[0];
+        .sort(); // "YYYY-MM-DD" sorts lexicographically
+
+      const first = assignmentDates[0];
+      const firstDate = new Date(first);
+      const result: string[] = [];
+
+      for (let i = 0; i < 7; i++) {
+        const d = new Date(firstDate);
+        d.setDate(firstDate.getDate() + i);
+        d.setHours(0, 0, 0, 0);
+        result.push(isoDay(d));
+      }
+
+      return result;
     }
 
-    const firstDate = new Date(first);
-    const result: string[] = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(firstDate);
-      d.setDate(firstDate.getDate() + i);
-      d.setHours(0, 0, 0, 0);
-      result.push(isoDay(d));
+    // 2) No assignments yet, but we know (or remember) the schedule range
+    if (effectiveStart) {
+      const start = parseToDate(effectiveStart);
+      start.setHours(0, 0, 0, 0);
+
+      let days = 7;
+
+      if (effectiveEnd) {
+        const end = parseToDate(effectiveEnd);
+        end.setHours(0, 0, 0, 0);
+        const diffMs = end.getTime() - start.getTime();
+        const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1;
+        days = Math.min(7, Math.max(1, diffDays));
+      }
+
+      const arr: string[] = [];
+      for (let i = 0; i < days; i++) {
+        const d = new Date(start);
+        d.setDate(start.getDate() + i);
+        d.setHours(0, 0, 0, 0);
+        arr.push(isoDay(d));
+      }
+      return arr;
     }
-    return result;
-  }, [normalizedAssignments, approvedLeaves]);
+
+    // 3) Fallback: nothing known – default to next Monday week
+    const { start } = nextMondayRange(7);
+    const arr: string[] = [];
+    for (let i = 0; i < 7; i++) {
+      const d = new Date(start);
+      d.setDate(start.getDate() + i);
+      d.setHours(0, 0, 0, 0);
+      arr.push(isoDay(d));
+    }
+    return arr;
+  }, [normalizedAssignments, scheduleStartDate, scheduleEndDate]);
+  // 👆 we track scheduleStartDate/End in deps so if the parent ever updates them
+  //   (and the ref is updated), we recompute the header window.
 
   // Precompute which staff is on leave for which date (keys: "staffId:YYYY-MM-DD")
   const leaveByStaffAndDate = useMemo(() => {
@@ -292,9 +308,9 @@ export default function CalendarView({
                           title={`Approved ${lr.kind.toLowerCase()} leave`}
                         >
                           <div className="font-medium">On leave</div>
-                          <div className="text-[10px]">
+                          {/* <div className="text-[10px]">
                             {lr.kind === "PARTIAL" ? "Partial day" : "Full day"}
-                          </div>
+                          </div> */}
                         </div>
                       ))}
 
