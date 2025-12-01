@@ -193,9 +193,8 @@ export default function CalendarView({
       arr.push(isoDay(d));
     }
     return arr;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [normalizedAssignments, scheduleStartDate, scheduleEndDate]);
-  // 👆 we track scheduleStartDate/End in deps so if the parent ever updates them
-  //   (and the ref is updated), we recompute the header window.
 
   // Precompute which staff is on leave for which date (keys: "staffId:YYYY-MM-DD")
   const leaveByStaffAndDate = useMemo(() => {
