@@ -14,7 +14,6 @@ import {
   ConstraintFulfillmentStatus,
 } from "@/types/schedule";
 import { useSchedule } from "@/hooks/useSchedule";
-import Loader from "@/components/Loader";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
@@ -184,127 +183,141 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
     "";
 
   return (
-    <div className="border rounded-md p-4 mb-4 bg-white shadow-sm">
-      {/* First Row: More button */}
-      <div className="flex justify-end">
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="p-1">
-              <MoreVertical size={18} />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-40">
+    <div className="border rounded-md p-4 mb-4 bg-white shadow-sm overflow-x-hidden">
+      <div className="flex gap-4 items-start">
+        {/* Left Column: Text, Priority/Status, Save/Message */}
+        <div className="flex-1 min-w-0">
+          {/* Text Input or Display (old 2nd row) */}
+          <div>
             {isEdit ? (
-              <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+              <Textarea
+                value={text}
+                onChange={(e) =>
+                  setText((e.target as HTMLTextAreaElement).value)
+                }
+                wrap="soft"
+                className="w-full resize-none overflow-y-auto overflow-x-hidden break-all"
+                rows={4}
+                placeholder="Enter constraint description..."
+              />
+            ) : (
+              <p className="mt-1 text-gray-800 whitespace-pre-wrap break-words">
+                {displayText}
+              </p>
+            )}
+          </div>
+
+          {/* Priority toggle / Status chips (old 3rd row) */}
+          <div className="mt-3 flex items-center space-x-2">
+            {isEdit ? (
+              <div className="flex items-center gap-3">
+                <span className="text-sm font-medium text-gray-700">
+                  Enforce strictly?
+                </span>
+                <Toggle
+                  pressed={priority === "HARD"}
+                  onPressedChange={togglePriority}
+                  size="sm"
+                  variant="outline"
+                  className="data-[state=on]:text-black data-[state=off]:text-gray-500"
+                >
+                  {priority === "HARD" ? "Strict" : "Flexible"}
+                </Toggle>
+              </div>
             ) : (
               <>
-                <DropdownMenuItem
-                  onClick={() => {
-                    setIsEdit(true);
-                    onEdit?.();
-                  }}
+                <Badge className="uppercase">{priority}</Badge>
+                <Badge
+                  {...statusVariant(constraint.status as ConstraintStatus)}
                 >
-                  Edit
-                </DropdownMenuItem>
-                <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+                  {constraint.status}
+                </Badge>
+                {constraint.status === "APPLIED" &&
+                  (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+                    ?.fulfillment && (
+                    <Badge
+                      {...fulfillmentVariant(
+                        (constraint.jsonPayload as ConstraintJsonPayload)
+                          .fulfillment?.status
+                      )}
+                    >
+                      {
+                        fulfillmentVariant(
+                          (constraint.jsonPayload as ConstraintJsonPayload)
+                            .fulfillment?.status
+                        ).text
+                      }
+                    </Badge>
+                  )}
+                {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+                  ?.verificationMessage && (
+                  <div className="text-sm text-gray-600 mt-1">
+                    {
+                      (constraint.jsonPayload as ConstraintJsonPayload)
+                        .verificationMessage
+                    }
+                  </div>
+                )}
               </>
             )}
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-
-      {/* Second Row: Text Input or Display */}
-      <div className="mt-3">
-        {isEdit ? (
-          <Textarea
-            value={text}
-            onChange={(e) => setText((e.target as HTMLTextAreaElement).value)}
-            className="w-full"
-            rows={4}
-            placeholder="Enter constraint description..."
-          />
-        ) : (
-          <p className="text-gray-800 whitespace-pre-wrap">{displayText}</p>
-        )}
-      </div>
-
-      {/* Third Row: Priority toggle / Status chips */}
-      <div className="mt-3 flex items-center space-x-2">
-        {isEdit ? (
-          <div className="flex items-center gap-3">
-            <span className="text-sm text-gray-700 font-medium">
-              Enforce strictly?
-            </span>
-            <Toggle
-              pressed={priority === "HARD"}
-              onPressedChange={togglePriority}
-              size="sm"
-              variant="outline"
-              className="data-[state=on]:text-black data-[state=off]:text-gray-500"
-            >
-              {priority === "HARD" ? "Strict" : "Flexible"}
-            </Toggle>
           </div>
-        ) : (
-          <>
-            <Badge className="uppercase">{priority}</Badge>
-            <Badge {...statusVariant(constraint.status as ConstraintStatus)}>
-              {constraint.status}
-            </Badge>
-            {constraint.status === "APPLIED" &&
-              (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-                ?.fulfillment && (
-                <Badge
-                  {...fulfillmentVariant(
-                    (constraint.jsonPayload as ConstraintJsonPayload)
-                      .fulfillment?.status
-                  )}
+
+          {/* Save button / Message panel (old 4th row) */}
+          <div className="mt-4 flex items-center justify-between">
+            {isEdit ? (
+              <div className="flex items-center gap-2">
+                <Button onClick={handleSave} disabled={isLoading}>
+                  {isLoading ? "Interpreting..." : "Save"}
+                </Button>
+                <Button
+                  variant="ghost"
+                  onClick={() => setIsEdit(false)}
+                  disabled={isLoading}
                 >
-                  {
-                    fulfillmentVariant(
-                      (constraint.jsonPayload as ConstraintJsonPayload)
-                        .fulfillment?.status
-                    ).text
-                  }
-                </Badge>
-              )}
-            {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-              ?.verificationMessage && (
-              <div className="text-sm text-gray-600 mt-1">
-                {
-                  (constraint.jsonPayload as ConstraintJsonPayload)
-                    .verificationMessage
-                }
+                  Cancel
+                </Button>
+              </div>
+            ) : (
+              <div className="text-gray-500 text-sm">
+                {constraintsQuery?.isFetching ? "Refreshing..." : ""}
               </div>
             )}
-          </>
-        )}
-      </div>
 
-      {/* Fourth Row: Save button / Message panel */}
-      <div className="mt-4 flex items-center justify-between">
-        {isEdit ? (
-          <div className="flex items-center gap-2">
-            <Button onClick={handleSave} disabled={isLoading}>
-              {isLoading ? <Loader size="sm" /> : "Save"}
-            </Button>
-            <Button
-              variant="ghost"
-              onClick={() => setIsEdit(false)}
-              disabled={isLoading}
-            >
-              Cancel
-            </Button>
+            {/* message panel: show error if present */}
+            <div className="text-right">
+              {error && (
+                <div className="text-red-600 text-sm">Error: {error}</div>
+              )}
+            </div>
           </div>
-        ) : (
-          <div className="text-gray-500 text-sm">
-            {constraintsQuery?.isFetching ? "Refreshing..." : ""}
-          </div>
-        )}
+        </div>
 
-        {/* message panel: show error if present */}
-        <div className="text-right">
-          {error && <div className="text-red-600 text-sm">Error: {error}</div>}
+        {/* Right Column: More button (old 1st row) */}
+        <div className="shrink-0 flex justify-end">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="icon" className="p-1">
+                <MoreVertical size={18} />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-40">
+              {isEdit ? (
+                <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+              ) : (
+                <>
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setIsEdit(true);
+                      onEdit?.();
+                    }}
+                  >
+                    Edit
+                  </DropdownMenuItem>
+                  <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+                </>
+              )}
+            </DropdownMenuContent>
+          </DropdownMenu>
         </div>
       </div>
     </div>

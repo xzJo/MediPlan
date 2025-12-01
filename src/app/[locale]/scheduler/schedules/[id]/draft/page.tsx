@@ -869,6 +869,8 @@ export default function DraftSchedulePage() {
     };
   }, []);
 
+  const showConstraintsLoader = constraintsLoading && constraints.length === 0;
+
   return (
     <div className="p-4 space-y-6">
       {/* Top Panel */}
@@ -943,7 +945,7 @@ export default function DraftSchedulePage() {
 
           {/* Constraints list */}
           <div className="space-y-2">
-            {constraintsLoading ? (
+            {showConstraintsLoader ? (
               <div className="flex items-center gap-2 text-sm text-muted-foreground">
                 <Loader />
               </div>
