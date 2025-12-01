@@ -2,7 +2,7 @@
 "use client";
 
 import React, { useEffect, useState, useRef, useMemo } from "react";
-import { useParams, useRouter } from "next/navigation";
+import { useParams, useRouter, useSearchParams } from "next/navigation";
 import { useSchedule } from "@/hooks/useSchedule";
 import {
   Assignment,
@@ -48,6 +48,9 @@ export default function DraftSchedulePage() {
   const params = useParams();
   const router = useRouter();
   const scheduleId = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const searchParams = useSearchParams();
+  const autoGenerateFlag = searchParams.get("autogen");
+  const hasTriggeredAutoBaselineRef = useRef(false);
 
   const { scheduleQuery, constraintsQuery, versionsQuery } = useSchedule(
     scheduleId!
@@ -494,7 +497,8 @@ export default function DraftSchedulePage() {
                     (versionsResult?.data as ScheduleVersion[] | undefined) ??
                     [];
                   if (freshVersions.length > 0) {
-                    setSelectedVersion(freshVersions[0]);
+                    // Assume newest version is last in the array
+                    setSelectedVersion(freshVersions[freshVersions.length - 1]);
                   }
 
                   return;
@@ -601,6 +605,16 @@ export default function DraftSchedulePage() {
       setGenerating(false);
     }
   }
+
+  // Auto-generate baseline when arriving from "create schedule" flow
+  useEffect(() => {
+    if (!scheduleId) return;
+    if (hasTriggeredAutoBaselineRef.current) return;
+    if (autoGenerateFlag !== "1") return;
+
+    hasTriggeredAutoBaselineRef.current = true;
+    void handleGenerateBaseline();
+  }, [scheduleId, autoGenerateFlag]);
 
   /** Verify Constraints: call API and poll for updates */
   async function handleVerifyConstraints() {
@@ -940,16 +954,6 @@ export default function DraftSchedulePage() {
 
         {/* Right Panel: Assignments (CALENDAR) */}
         <div className="w-3/5 space-y-4">
-          <div className="flex gap-2">
-            <Button onClick={handleGenerateBaseline} disabled={generating}>
-              {generating
-                ? jobId
-                  ? `Queued`
-                  : "Generating..."
-                : "Generate Baseline"}
-            </Button>
-          </div>
-
           {jobError && (
             <div className="text-sm text-red-600 mt-2">{jobError}</div>
           )}

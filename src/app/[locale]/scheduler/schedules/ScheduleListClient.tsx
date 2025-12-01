@@ -241,7 +241,7 @@ export default function ScheduleListClient({
 
       qc.invalidateQueries({ queryKey: ["schedules"] });
 
-      router.push(`/scheduler/schedules/${id}/draft`);
+      router.push(`/scheduler/schedules/${id}/draft?autogen=1`);
     } catch (err) {
       console.error(err);
       alert(t("errors.createFailed"));
