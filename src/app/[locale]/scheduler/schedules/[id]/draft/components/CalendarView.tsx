@@ -14,6 +14,8 @@ type CalendarLeave = {
   status: string;
 };
 
+type CalendarViewMode = "STAFF" | "SHIFT";
+
 type CalendarViewProps = {
   scheduleId: string;
   assignments: AssignmentType[];
@@ -27,27 +29,38 @@ type CalendarViewProps = {
   approvedLeaves?: CalendarLeave[];
   scheduleStartDate?: string | Date | null;
   scheduleEndDate?: string | Date | null;
+  viewMode?: CalendarViewMode; // ⬅️ NEW
 };
 
 // Local helper type to add a normalized ISO date field
 type AssignmentWithIso = AssignmentType & { dateIso: string };
 
 /**
- * Minimal calendar grid (staff rows x dates columns).
- * Drag an assignment and drop onto another date cell to move it.
+ * Minimal calendar grid.
+ *
+ * viewMode = "STAFF"
+ *   - columns: dates
+ *   - rows: staff
+ *   - cell content: shift template code
+ *
+ * viewMode = "SHIFT"
+ *   - columns: dates
+ *   - rows: shift templates
+ *   - cell content: staff names
  */
 export default function CalendarView({
   scheduleId,
   assignments,
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   templates = [],
   locked = false,
   approvedLeaves = [],
   scheduleStartDate,
   scheduleEndDate,
+  viewMode = "STAFF", // ⬅️ default
 }: CalendarViewProps) {
   console.log("CalendarView assignments prop:", assignments);
   console.log("CalendarView approvedLeaves prop:", approvedLeaves);
+  console.log("CalendarView viewMode:", viewMode);
 
   const scheduleRangeRef = useRef<{
     start?: string | Date | null;
@@ -57,7 +70,6 @@ export default function CalendarView({
     end: scheduleEndDate ?? null,
   });
 
-  // Whenever we get a non-null start/end, store it in the ref
   if (scheduleStartDate) {
     scheduleRangeRef.current.start = scheduleStartDate;
   }
@@ -88,7 +100,6 @@ export default function CalendarView({
           // Accept "2025-12-01" or "2025-12-01T..." or "2025-12-01 00:00:00"
           dateIso = raw.split("T")[0].split(" ")[0];
         } else {
-          // Fallback – shouldn't really happen
           dateIso = isoDay(new Date(String(raw)));
         }
 
@@ -97,7 +108,7 @@ export default function CalendarView({
     [assignments]
   );
 
-  // Staff rows – just unique staffId + name
+  // Staff rows – just unique staffId + name (for STAFF view)
   const staffRows = useMemo(() => {
     const map = new Map<string, string>();
     for (const a of normalizedAssignments) {
@@ -107,6 +118,31 @@ export default function CalendarView({
     }
     return Array.from(map.entries()).map(([id, name]) => ({ id, name }));
   }, [normalizedAssignments]);
+
+  // Shift rows – unique templateId + code (for SHIFT view)
+  const shiftRows = useMemo(() => {
+    const map = new Map<string, { id: string; code: string }>();
+
+    // From templates prop
+    for (const t of templates) {
+      map.set(t.id, {
+        id: t.id,
+        code: t.code ?? t.id,
+      });
+    }
+
+    // Ensure templates coming only from assignments are also included
+    for (const a of normalizedAssignments) {
+      if (!map.has(a.templateId)) {
+        map.set(a.templateId, {
+          id: a.templateId,
+          code: a.templateCode ?? a.templateId,
+        });
+      }
+    }
+
+    return Array.from(map.values());
+  }, [templates, normalizedAssignments]);
 
   function nextMondayRange(periodDays = 14) {
     const now = new Date();
@@ -121,14 +157,6 @@ export default function CalendarView({
     return { start, end };
   }
 
-  /**
-   * dateKeys = array of "YYYY-MM-DD"
-   * Built from assignments + approved leaves, with a 7-day window.
-   */
-  /**
-   * dateKeys = array of "YYYY-MM-DD"
-   * Built from assignments + approved leaves, with a 7-day window.
-   */
   const dateKeys = useMemo<string[]>(() => {
     const hasAssignments = normalizedAssignments.length > 0;
 
@@ -142,7 +170,7 @@ export default function CalendarView({
     if (hasAssignments) {
       const assignmentDates = normalizedAssignments
         .map((a) => a.dateIso)
-        .sort(); // "YYYY-MM-DD" sorts lexicographically
+        .sort();
 
       const first = assignmentDates[0];
       const firstDate = new Date(first);
@@ -196,7 +224,7 @@ export default function CalendarView({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [normalizedAssignments, scheduleStartDate, scheduleEndDate]);
 
-  // Precompute which staff is on leave for which date (keys: "staffId:YYYY-MM-DD")
+  // Precompute which staff is on leave for which date (staffId:YYYY-MM-DD)
   const leaveByStaffAndDate = useMemo(() => {
     const map = new Map<string, CalendarLeave[]>();
 
@@ -204,7 +232,6 @@ export default function CalendarView({
       const start = new Date(lr.startDate);
       const end = lr.endDate ? new Date(lr.endDate) : new Date(lr.startDate);
 
-      // normalise time
       start.setHours(0, 0, 0, 0);
       end.setHours(0, 0, 0, 0);
 
@@ -223,8 +250,19 @@ export default function CalendarView({
     return map;
   }, [approvedLeaves]);
 
-  async function handleDrop(targetDateIso: string, targetStaffId: string) {
+  // targetStaffId is used in STAFF view; targetTemplateId in SHIFT view.
+  async function handleDrop(
+    targetDateIso: string,
+    targetStaffId: string | null,
+    targetTemplateId: string | null
+  ) {
     if (!draggingId) return;
+
+    const dragged = normalizedAssignments.find((a) => a.id === draggingId);
+    if (!dragged) {
+      setDraggingId(null);
+      return;
+    }
 
     if (locked) {
       alert("Schedule locked — cannot edit now.");
@@ -232,7 +270,12 @@ export default function CalendarView({
       return;
     }
 
-    const leaveKey = `${targetStaffId}:${targetDateIso}`;
+    // In STAFF view we change staff and keep template.
+    // In SHIFT view we change template and keep staff.
+    const finalStaffId = targetStaffId ?? dragged.staffId;
+    const finalTemplateId = targetTemplateId ?? dragged.templateId;
+
+    const leaveKey = `${finalStaffId}:${targetDateIso}`;
     if (leaveByStaffAndDate.has(leaveKey)) {
       alert("Staff has approved leave on this day. Cannot assign shift.");
       setDraggingId(null);
@@ -240,13 +283,10 @@ export default function CalendarView({
     }
 
     try {
-      const dragged = normalizedAssignments.find((a) => a.id === draggingId);
-      if (!dragged) throw new Error("Dragged assignment not found");
-
       await apiPatch(`/api/schedules/${scheduleId}/assignments/${draggingId}`, {
         date: targetDateIso,
-        staffId: targetStaffId,
-        templateId: dragged.templateId,
+        staffId: finalStaffId,
+        templateId: finalTemplateId,
       });
 
       window.dispatchEvent(new CustomEvent("mediplan.assignment.updated"));
@@ -263,9 +303,11 @@ export default function CalendarView({
       <table className="w-full table-fixed">
         <thead className="bg-gray-50">
           <tr>
-            <th className="w-48 p-2 text-left">Staff</th>
+            <th className="w-48 p-2 text-left">
+              {viewMode === "STAFF" ? "Staff" : "Shift"}
+            </th>
             {dateKeys.map((iso) => {
-              const d = new Date(iso); // only for display formatting
+              const d = new Date(iso);
               return (
                 <th key={iso} className="p-2 text-center text-sm">
                   {d.toLocaleDateString(undefined, {
@@ -280,66 +322,109 @@ export default function CalendarView({
         </thead>
 
         <tbody>
-          {staffRows.map((row) => (
-            <tr key={row.id} className="border-t">
-              <td className="p-2 align-top">{row.name}</td>
-              {dateKeys.map((iso) => {
-                const cellAssignments = normalizedAssignments.filter(
-                  (a) => a.dateIso === iso && a.staffId === row.id
-                );
+          {viewMode === "STAFF"
+            ? // ----------------------- STAFF VIEW -----------------------
+              staffRows.map((row) => (
+                <tr key={row.id} className="border-t">
+                  <td className="p-2 align-top">{row.name}</td>
+                  {dateKeys.map((iso) => {
+                    const cellAssignments = normalizedAssignments.filter(
+                      (a) => a.dateIso === iso && a.staffId === row.id
+                    );
 
-                const cellLeaves =
-                  leaveByStaffAndDate.get(`${row.id}:${iso}`) ?? [];
+                    const cellLeaves =
+                      leaveByStaffAndDate.get(`${row.id}:${iso}`) ?? [];
 
-                return (
-                  <td
-                    key={`${row.id}-${iso}`}
-                    className="p-1 align-top h-28"
-                    onDragOver={(e) => e.preventDefault()}
-                    onDrop={() => void handleDrop(iso, row.id)}
-                  >
-                    <div className="space-y-1">
-                      {/* Render leave badges first */}
-                      {cellLeaves.map((lr) => (
-                        <div
-                          key={lr.id}
-                          className="p-1 rounded text-[11px] border bg-red-50 text-red-700"
-                          title={`Approved ${lr.kind.toLowerCase()} leave`}
-                        >
-                          <div className="font-medium">On leave</div>
-                          {/* <div className="text-[10px]">
-                            {lr.kind === "PARTIAL" ? "Partial day" : "Full day"}
-                          </div> */}
+                    return (
+                      <td
+                        key={`${row.id}-${iso}`}
+                        className="p-1 align-top h-28"
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() => void handleDrop(iso, row.id, null)}
+                      >
+                        <div className="space-y-1">
+                          {/* Leave badges (only make sense in STAFF view) */}
+                          {cellLeaves.map((lr) => (
+                            <div
+                              key={lr.id}
+                              className="p-1 rounded text-[11px] border bg-red-50 text-red-700"
+                              title={`Approved ${lr.kind.toLowerCase()} leave`}
+                            >
+                              <div className="font-medium">On leave</div>
+                            </div>
+                          ))}
+
+                          {/* Shift assignments – show template code */}
+                          {cellAssignments.map((a) => (
+                            <div
+                              key={a.id}
+                              draggable={!a.locked && !locked}
+                              onDragStart={() => setDraggingId(a.id)}
+                              className={`p-1 rounded text-xs border bg-white ${
+                                a.locked ? "opacity-60" : ""
+                              }`}
+                              title={`${a.staffName ?? a.staffId} • ${
+                                a.templateCode ?? a.templateId
+                              }`}
+                            >
+                              <div className="font-medium">
+                                {a.templateCode ?? a.templateId}
+                              </div>
+                              <div className="text-muted-foreground text-[11px]">
+                                {a.staffName}
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      ))}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))
+            : // ----------------------- SHIFT VIEW -----------------------
+              shiftRows.map((row) => (
+                <tr key={row.id} className="border-t">
+                  <td className="p-2 align-top">{row.code}</td>
+                  {dateKeys.map((iso) => {
+                    const cellAssignments = normalizedAssignments.filter(
+                      (a) => a.dateIso === iso && a.templateId === row.id
+                    );
 
-                      {/* Existing shift assignments */}
-                      {cellAssignments.map((a) => (
-                        <div
-                          key={a.id}
-                          draggable={!a.locked && !locked}
-                          onDragStart={() => setDraggingId(a.id)}
-                          className={`p-1 rounded text-xs border bg-white ${
-                            a.locked ? "opacity-60" : ""
-                          }`}
-                          title={`${a.staffName ?? a.staffId} • ${
-                            a.templateCode ?? a.templateId
-                          }`}
-                        >
-                          <div className="font-medium">
-                            {a.templateCode ?? a.templateId}
-                          </div>
-                          <div className="text-muted-foreground text-[11px]">
-                            {a.staffName}
-                          </div>
+                    return (
+                      <td
+                        key={`${row.id}-${iso}`}
+                        className="p-1 align-top h-28"
+                        onDragOver={(e) => e.preventDefault()}
+                        onDrop={() =>
+                          // In SHIFT view we keep dragged staff, change date + template
+                          void handleDrop(iso, null, row.id)
+                        }
+                      >
+                        <div className="space-y-1">
+                          {/* In SHIFT view, we only show staff names inside the cell */}
+                          {cellAssignments.map((a) => (
+                            <div
+                              key={a.id}
+                              draggable={!a.locked && !locked}
+                              onDragStart={() => setDraggingId(a.id)}
+                              className={`p-1 rounded text-xs border bg-white ${
+                                a.locked ? "opacity-60" : ""
+                              }`}
+                              title={`${a.staffName ?? a.staffId} • ${
+                                a.templateCode ?? row.code
+                              }`}
+                            >
+                              <div className="font-medium">
+                                {a.staffName ?? a.staffId}
+                              </div>
+                            </div>
+                          ))}
                         </div>
-                      ))}
-                    </div>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
+                      </td>
+                    );
+                  })}
+                </tr>
+              ))}
         </tbody>
       </table>
     </div>

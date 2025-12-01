@@ -22,6 +22,7 @@ import {
 import CalendarView from "./components/CalendarView";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -44,6 +45,9 @@ type LeaveRequest = {
   endDate: string | null;
   status: string;
 };
+
+type CalendarViewMode = "STAFF" | "SHIFT";
+
 /** DraftSchedulePage Component */
 export default function DraftSchedulePage() {
   const params = useParams();
@@ -82,6 +86,9 @@ export default function DraftSchedulePage() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [loadingLeaves, setLoadingLeaves] = useState(false);
   const [leavesError, setLeavesError] = useState<string | null>(null);
+
+  // Calendar view mode (by staff / by shift)
+  const [viewMode, setViewMode] = useState<CalendarViewMode>("STAFF");
 
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
@@ -974,6 +981,18 @@ export default function DraftSchedulePage() {
             <div className="text-sm text-red-600 mt-2">{jobError}</div>
           )}
 
+          <div className="flex justify-end">
+            <Tabs
+              value={viewMode}
+              onValueChange={(val) => setViewMode(val as CalendarViewMode)}
+            >
+              <TabsList>
+                <TabsTrigger value="SHIFT">By shift</TabsTrigger>
+                <TabsTrigger value="STAFF">By staff</TabsTrigger>
+              </TabsList>
+            </Tabs>
+          </div>
+
           <div className="border rounded p-4 max-h-[600px] overflow-y-auto bg-card text-card-foreground shadow-sm">
             {/* Optional: small indicator if leave loading failed */}
             {leavesError && (
@@ -991,6 +1010,7 @@ export default function DraftSchedulePage() {
               approvedLeaves={approvedLeaves}
               scheduleStartDate={scheduleData.startDate}
               scheduleEndDate={scheduleData.endDate}
+              viewMode={viewMode}
             />
             {generating && (
               <div className="text-xs text-muted-foreground flex items-center gap-2 mt-2">
