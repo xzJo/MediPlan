@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import CalendarView from "./components/CalendarView";
 import { toast } from "sonner";
+import { Loader } from "@/components/Loader";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -55,6 +56,9 @@ export default function DraftSchedulePage() {
   const { scheduleQuery, constraintsQuery, versionsQuery } = useSchedule(
     scheduleId!
   );
+
+  const constraintsLoading =
+    constraintsQuery.isLoading || constraintsQuery.isFetching;
 
   /** Local UI state */
   const [constraints, setConstraints] = useState<DynamicConstraint[]>([]);
@@ -910,7 +914,9 @@ export default function DraftSchedulePage() {
       <div className="flex gap-6">
         {/* Left Panel: Constraints */}
         <div className="w-2/5 space-y-4">
-          <h2 className="text-xl font-semibold">Constraints</h2>
+          <h2 className="text-xl font-semibold flex items-center gap-2">
+            <span>Constraints</span>
+          </h2>
           <div className="flex gap-2">
             <Button onClick={handleAddConstraint} disabled={isInterpreting}>
               Add Constraint
@@ -933,7 +939,11 @@ export default function DraftSchedulePage() {
 
           {/* Constraints list */}
           <div className="space-y-2">
-            {constraints.length === 0 ? (
+            {constraintsLoading ? (
+              <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                <Loader />
+              </div>
+            ) : constraints.length === 0 ? (
               <div className="text-sm text-muted-foreground">
                 No constraints
               </div>
@@ -974,6 +984,11 @@ export default function DraftSchedulePage() {
               locked={scheduleData.locked || scheduleData.status === "POSTED"}
               approvedLeaves={approvedLeaves}
             />
+            {generating && (
+              <div className="text-xs text-muted-foreground flex items-center gap-2">
+                <Loader />
+              </div>
+            )}
           </div>
         </div>
       </div>
