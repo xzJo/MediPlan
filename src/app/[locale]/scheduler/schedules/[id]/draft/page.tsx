@@ -79,6 +79,8 @@ export default function DraftSchedulePage() {
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
+  console.log("job error");
+  console.log(jobError);
   const pollRef = useRef<number | null>(null);
 
   // approved leaves for this hospital (for scheduler calendar)
@@ -88,7 +90,7 @@ export default function DraftSchedulePage() {
   const [leavesError, setLeavesError] = useState<string | null>(null);
 
   // Calendar view mode (by staff / by shift)
-  const [viewMode, setViewMode] = useState<CalendarViewMode>("STAFF");
+  const [viewMode, setViewMode] = useState<CalendarViewMode>("SHIFT");
 
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
@@ -118,11 +120,12 @@ export default function DraftSchedulePage() {
     }
 
     setSelectedVersion((current) => {
+      // keep current if it still exists
       if (current && versions.some((v) => v.id === current.id)) {
         return current;
       }
 
-      // Try to pick a version that has assignments
+      // Prefer a version that actually has assignments
       const withAssignments =
         versions.find((v) => (v.assignments?.length ?? 0) > 0) ?? null;
 
@@ -130,8 +133,9 @@ export default function DraftSchedulePage() {
         return withAssignments;
       }
 
-      // Fallback: assume last is latest
-      return versions[versions.length - 1];
+      // Fallback: pick the truly latest by createdAt
+      const latest = pickLatestVersion(versions);
+      return latest ?? versions[0];
     });
   }, [versions]);
 
@@ -195,8 +199,32 @@ export default function DraftSchedulePage() {
         endMinute?: number;
       }[];
       assignments?: Assignment[];
+      latestUnavailabilityUpdatedAt?: string;
     }) ?? {};
 
+  const isVersionStaleDueToUnavailability = useMemo(() => {
+    const latestUnavailabilityUpdatedAt =
+      scheduleData.latestUnavailabilityUpdatedAt;
+    const selectedVersionCreatedAt = selectedVersion?.createdAt;
+    console.log("latest", latestUnavailabilityUpdatedAt);
+    console.log("selected", selectedVersionCreatedAt);
+
+    if (!latestUnavailabilityUpdatedAt || !selectedVersionCreatedAt) {
+      console.log(
+        "no latestUnavailabilityUpdatedAt or selectedVersionCreatedAt"
+      );
+      return false;
+    }
+
+    const latestDate = new Date(latestUnavailabilityUpdatedAt);
+    const versionDate = new Date(selectedVersionCreatedAt);
+
+    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+      return false;
+    }
+
+    return latestDate > versionDate;
+  }, [scheduleData.latestUnavailabilityUpdatedAt, selectedVersion?.createdAt]);
   // raw assignments from the API (may be undefined)
   const rawAssignments = useMemo<Assignment[]>(() => {
     const fromVersion = (selectedVersion?.assignments ?? []) as Assignment[];
@@ -432,192 +460,222 @@ export default function DraftSchedulePage() {
       .catch(() => {});
   }
 
+  function pickLatestVersion(
+    list: ScheduleVersion[] | undefined | null
+  ): ScheduleVersion | null {
+    if (!list || list.length === 0) return null;
+    return list.reduce((latest, v) =>
+      new Date(v.createdAt) > new Date(latest.createdAt) ? v : latest
+    );
+  }
+
   /** Version selection */
   function handleVersionChange(value: string) {
     const v = versions.find((vv) => vv.id === value) ?? null;
     setSelectedVersion(v);
   }
+  /** Internal function to generate baseline and wait for completion */
+  async function generateBaselineAndWait(): Promise<void> {
+    console.log("generate baseline and await");
+    return new Promise(async (resolve, reject) => {
+      setGenerating(true);
+      setJobError(null);
+      setJobId(null);
 
-  /** Generate Baseline: call API and poll schedule for updates */
-  /** Generate Baseline: call API and poll job status (/api/jobs/:jobId) */
-  async function handleGenerateBaseline() {
-    if (!scheduleId) return;
-    setGenerating(true);
-    setJobError(null);
-    setJobId(null);
-
-    try {
-      const res = await fetch(
-        `/api/schedules/${scheduleId}/generate-baseline`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ scheduleId }),
-        }
-      );
-
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok) {
-        const errMsg = body?.error ?? `Failed to enqueue (HTTP ${res.status})`;
-        setJobError(errMsg);
-        setGenerating(false);
-        return;
-      }
-
-      const returnedJobId = body.jobId ?? null;
-      setJobId(returnedJobId);
-
-      // Start polling job status
-      const startTime = Date.now();
-      const timeoutMs = 120_000; // 2 minutes
-      const pollInterval = 2000; // 2s
-
-      // capture current state to detect increases if needed (fallback)
-      const initialAssignmentCount = (rawAssignments ?? []).length;
-      const initialVersionCount = versions.length;
-
-      // clear prior poll if any
-      if (pollRef.current) {
-        window.clearInterval(pollRef.current);
-        pollRef.current = null;
-      }
-
-      pollRef.current = window.setInterval(async () => {
-        try {
-          // 1) If we have a job id, poll job status endpoint
-          if (returnedJobId) {
-            try {
-              const jobRes = await fetch(`/api/jobs/${returnedJobId}`);
-              if (jobRes.ok) {
-                const jobJson = await jobRes.json();
-                const status: string | undefined = jobJson?.status;
-
-                if (status === "SUCCESS") {
-                  // Stop polling
-                  if (pollRef.current) {
-                    window.clearInterval(pollRef.current);
-                    pollRef.current = null;
-                  }
-                  setGenerating(false);
-
-                  // Refetch all main queries
-                  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-                  const scheduleResult = await scheduleQuery.refetch?.();
-                  const versionsResult = await versionsQuery.refetch?.();
-                  await constraintsQuery.refetch?.();
-
-                  // Make sure we switch to the new version (assuming latest is at index 0)
-                  const freshVersions =
-                    (versionsResult?.data as ScheduleVersion[] | undefined) ??
-                    [];
-                  if (freshVersions.length > 0) {
-                    // Assume newest version is last in the array
-                    setSelectedVersion(freshVersions[freshVersions.length - 1]);
-                  }
-
-                  return;
-                }
-
-                if (status === "FAILED") {
-                  if (pollRef.current) {
-                    window.clearInterval(pollRef.current);
-                    pollRef.current = null;
-                  }
-                  setGenerating(false);
-                  const errMsg = jobJson?.error ?? "Job failed";
-                  setJobError(errMsg);
-                  return;
-                }
-
-                // status is QUEUED or RUNNING -> continue polling
-              } else {
-                // non-200 from job endpoint: ignore for now, continue to fallback check
-                console.warn(
-                  "job status endpoint returned non-OK",
-                  jobRes.status
-                );
-              }
-            } catch (jobPollErr) {
-              // ignore transient job endpoint errors — fallback to assignments check below
-              console.warn("job poll error", jobPollErr);
-            }
+      try {
+        const res = await fetch(
+          `/api/schedules/${scheduleId}/generate-baseline`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ scheduleId }),
           }
+        );
 
-          // 2) Fallback: check assignments directly to catch cases where job result isn't yet parsed
+        const body = await res.json().catch(() => ({}));
+        if (!res.ok) {
+          const errMsg =
+            body?.error ?? `Failed to enqueue (HTTP ${res.status})`;
+
+          setJobError(errMsg);
+          setGenerating(false);
+          reject(new Error(errMsg));
+          return;
+        }
+
+        const returnedJobId = body.jobId ?? null;
+        setJobId(returnedJobId);
+
+        // Start polling job status
+        const startTime = Date.now();
+        const timeoutMs = 120_000; // 2 minutes
+        const pollInterval = 2000; // 2s
+
+        // capture current state to detect increases if needed (fallback)
+        const initialAssignmentCount = (rawAssignments ?? []).length;
+        const initialVersionCount = versions.length;
+
+        // clear prior poll if any
+        if (pollRef.current) {
+          window.clearInterval(pollRef.current);
+          pollRef.current = null;
+        }
+
+        pollRef.current = window.setInterval(async () => {
           try {
-            const aRes = await fetch(
-              `/api/schedules/${scheduleId}/assignments`
-            );
-            console.log(
-              "Polling debug - assignments fetch response:",
-              aRes.status,
-              aRes.ok
-            );
-            if (aRes.ok) {
-              const aJson = await aRes.json();
-              console.log("Polling debug - assignments JSON:", aJson);
-              const latestAssignments = Array.isArray(aJson.assignments)
-                ? aJson.assignments
-                : [];
-              console.log(
-                "Polling debug - latestAssignments count:",
-                latestAssignments.length,
-                "initial:",
-                initialAssignmentCount
+            // 1) If we have a job id, poll job status endpoint
+            if (returnedJobId) {
+              try {
+                const jobRes = await fetch(`/api/jobs/${returnedJobId}`);
+                if (jobRes.ok) {
+                  const jobJson = await jobRes.json();
+                  const status: string | undefined = jobJson?.status;
+
+                  if (status === "SUCCESS") {
+                    // Stop polling
+                    if (pollRef.current) {
+                      window.clearInterval(pollRef.current);
+                      pollRef.current = null;
+                    }
+                    setGenerating(false);
+
+                    // Refetch all main queries
+                    // eslint-disable-next-line @typescript-eslint/no-unused-vars
+                    const scheduleResult = await scheduleQuery.refetch?.();
+                    const versionsResult = await versionsQuery.refetch?.();
+                    await constraintsQuery.refetch?.();
+
+                    // Make sure we switch to the new version (assuming latest is at index 0)
+                    const freshVersions =
+                      (versionsResult?.data as ScheduleVersion[] | undefined) ??
+                      [];
+
+                    const latest = pickLatestVersion(freshVersions);
+                    if (latest) {
+                      setSelectedVersion(latest);
+                    }
+
+                    resolve();
+                    return;
+                  }
+
+                  if (status === "FAILED") {
+                    if (pollRef.current) {
+                      window.clearInterval(pollRef.current);
+                      pollRef.current = null;
+                    }
+                    setGenerating(false);
+                    const errMsg = jobJson?.error ?? "Job failed";
+                    setJobError(errMsg);
+                    reject(new Error(errMsg));
+                    return;
+                  }
+
+                  // status is QUEUED or RUNNING -> continue polling
+                } else {
+                  // non-200 from job endpoint: ignore for now, continue to fallback check
+                  console.warn(
+                    "job status endpoint returned non-OK",
+                    jobRes.status
+                  );
+                }
+              } catch (jobPollErr) {
+                // ignore transient job endpoint errors — fallback to assignments check below
+                console.warn("job poll error", jobPollErr);
+              }
+            }
+
+            // 2) Fallback: check assignments directly to catch cases where job result isn't yet parsed
+            try {
+              const aRes = await fetch(
+                `/api/schedules/${scheduleId}/assignments`
               );
-              if (latestAssignments.length > initialAssignmentCount) {
+              console.log(
+                "Polling debug - assignments fetch response:",
+                aRes.status,
+                aRes.ok
+              );
+              if (aRes.ok) {
+                const aJson = await aRes.json();
+                console.log("Polling debug - assignments JSON:", aJson);
+                const latestAssignments = Array.isArray(aJson.assignments)
+                  ? aJson.assignments
+                  : [];
+                console.log(
+                  "Polling debug - latestAssignments count:",
+                  latestAssignments.length,
+                  "initial:",
+                  initialAssignmentCount
+                );
+                if (latestAssignments.length > initialAssignmentCount) {
+                  if (pollRef.current) {
+                    window.clearInterval(pollRef.current);
+                    pollRef.current = null;
+                  }
+                  setGenerating(false);
+                  await scheduleQuery.refetch?.();
+                  await versionsQuery.refetch?.();
+                  await constraintsQuery.refetch?.();
+                  resolve();
+                  return;
+                }
+              }
+            } catch (fallbackErr) {
+              // ignore fallback errors
+              console.warn("assignments fallback check failed", fallbackErr);
+            }
+
+            // 3) Additional fallback: detect new versions if assignments endpoint isn't available
+            {
+              const latestVersions =
+                (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
+              if (latestVersions.length > initialVersionCount) {
                 if (pollRef.current) {
                   window.clearInterval(pollRef.current);
                   pollRef.current = null;
                 }
                 setGenerating(false);
                 await scheduleQuery.refetch?.();
-                await versionsQuery.refetch?.();
                 await constraintsQuery.refetch?.();
+                resolve();
                 return;
               }
             }
-          } catch (fallbackErr) {
-            // ignore fallback errors
-            console.warn("assignments fallback check failed", fallbackErr);
-          }
 
-          // 3) Additional fallback: detect new versions if assignments endpoint isn't available
-          {
-            const latestVersions =
-              (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
-            if (latestVersions.length > initialVersionCount) {
+            // 4) Timeout handling
+            if (Date.now() - startTime > timeoutMs) {
               if (pollRef.current) {
                 window.clearInterval(pollRef.current);
                 pollRef.current = null;
               }
+              setJobError(
+                "Generate baseline timed out. It may still be running in background."
+              );
               setGenerating(false);
-              await scheduleQuery.refetch?.();
-              await constraintsQuery.refetch?.();
+              reject(
+                new Error(
+                  "Generate baseline timed out. It may still be running in background."
+                )
+              );
               return;
             }
+          } catch (pollErr) {
+            console.error("poll error", pollErr);
           }
+        }, pollInterval);
+      } catch (err) {
+        setJobError(err instanceof Error ? err.message : String(err));
+        setGenerating(false);
+        reject(err);
+      }
+    });
+  }
 
-          // 4) Timeout handling
-          if (Date.now() - startTime > timeoutMs) {
-            if (pollRef.current) {
-              window.clearInterval(pollRef.current);
-              pollRef.current = null;
-            }
-            setJobError(
-              "Generate baseline timed out. It may still be running in background."
-            );
-            setGenerating(false);
-            return;
-          }
-        } catch (pollErr) {
-          console.error("poll error", pollErr);
-        }
-      }, pollInterval);
-    } catch (err) {
-      setJobError(err instanceof Error ? err.message : String(err));
-      setGenerating(false);
-    }
+  /** Generate Baseline: call API and poll schedule for updates */
+  /** Generate Baseline: call API and poll job status (/api/jobs/:jobId) */
+  async function handleGenerateBaseline(): Promise<void> {
+    if (!scheduleId) return;
+    await generateBaselineAndWait();
   }
 
   // Auto-generate baseline when arriving from "create schedule" flow
@@ -720,121 +778,160 @@ export default function DraftSchedulePage() {
     }
   }
 
+  /** Internal function to apply constraints and wait for completion */
+  async function applyConstraintsAndWait(): Promise<void> {
+    console.log("apply constraints and wait");
+    return new Promise(async (resolve, reject) => {
+      const verifiedConstraints = constraints.filter(
+        (c) => c.status === "VERIFIED"
+      );
+
+      if (verifiedConstraints.length === 0) {
+        console.log(
+          "applyConstraintsAndWait: no VERIFIED constraints, skipping apply step."
+        );
+        // make sure UI state is not stuck in 'applying'
+        setIsApplying(false);
+        resolve();
+        return;
+      }
+
+      const constraintIds = verifiedConstraints.map((c) => c.id);
+
+      setIsApplying(true);
+
+      try {
+        const res = await fetch(
+          `/api/schedules/${scheduleId}/constraints/apply`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ constraintIds }),
+          }
+        );
+
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          const errMsg =
+            body?.error ?? `Failed to start apply (HTTP ${res.status})`;
+          setIsApplying(false);
+          reject(new Error(errMsg));
+          return;
+        }
+
+        // Start polling
+        const pollInterval = 2000; // 2s
+        const timeoutMs = 120_000; // 2 minutes
+        const startTime = Date.now();
+
+        // clear prior poll if any
+        if (pollRef.current) {
+          window.clearInterval(pollRef.current);
+          pollRef.current = null;
+        }
+
+        pollRef.current = window.setInterval(async () => {
+          try {
+            // Refetch constraints and versions
+            const result = await constraintsQuery.refetch?.();
+            const versionsResult = await versionsQuery.refetch?.();
+
+            const data =
+              (result?.data as ConstraintsQueryResult) ??
+              (constraintsQuery.data as ConstraintsQueryResult);
+
+            let latest: DynamicConstraint[] = [];
+
+            if (!data) latest = [];
+            else if (Array.isArray(data)) latest = data;
+            else if (typeof data === "object" && "constraints" in data) {
+              latest = Object.values(
+                (data as { constraints: DynamicConstraint[] }).constraints ?? []
+              );
+            }
+
+            // Only look at the constraints we attempted to apply
+            const relevant = latest.filter((c) => constraintIds.includes(c.id));
+
+            const selectNewestVersion = () => {
+              const freshVersions =
+                (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
+              const latest = pickLatestVersion(freshVersions);
+              if (latest) {
+                setSelectedVersion(latest);
+              }
+            };
+
+            // If for some reason we can't find them anymore, just stop polling
+            if (relevant.length === 0) {
+              if (pollRef.current) {
+                window.clearInterval(pollRef.current);
+                pollRef.current = null;
+              }
+              setIsApplying(false);
+              selectNewestVersion();
+              resolve();
+              return;
+            }
+
+            // Check if all those constraints have left VERIFIED status
+            // (e.g. APPLIED or ERROR/whatever you decide)
+            const allNoLongerVerified = relevant.every(
+              (c) => c.status !== "VERIFIED"
+            );
+
+            if (allNoLongerVerified) {
+              if (pollRef.current) {
+                window.clearInterval(pollRef.current);
+                pollRef.current = null;
+              }
+              setIsApplying(false);
+              selectNewestVersion();
+              resolve();
+              return;
+            }
+
+            // Timeout handling
+            if (Date.now() - startTime >= timeoutMs) {
+              if (pollRef.current) {
+                window.clearInterval(pollRef.current);
+                pollRef.current = null;
+              }
+              setIsApplying(false);
+              reject(
+                new Error(
+                  "Apply timed out. It may still be running in background."
+                )
+              );
+              return;
+            }
+          } catch (err) {
+            const msg = err instanceof Error ? err.message : String(err);
+            if (pollRef.current) {
+              window.clearInterval(pollRef.current);
+              pollRef.current = null;
+            }
+            setIsApplying(false);
+            reject(new Error(`Apply polling failed: ${msg}`));
+          }
+        }, pollInterval);
+      } catch (err) {
+        setIsApplying(false);
+        reject(err);
+      }
+    });
+  }
+
   /** Apply Constraints: call API and poll for updates */
   async function handleApplyConstraints() {
     if (!scheduleId) return;
     if (isApplying) return; // guard against double-clicks
 
-    // Filter VERIFIED constraints (candidates to apply)
-    const verifiedConstraints = constraints.filter(
-      (c) => c.status === "VERIFIED"
-    );
-
-    if (verifiedConstraints.length === 0) {
-      toast.error("No VERIFIED constraints to apply.");
-      return;
-    }
-
-    const constraintIds = verifiedConstraints.map((c) => c.id);
-
-    setIsApplying(true);
-
     try {
-      const res = await fetch(
-        `/api/schedules/${scheduleId}/constraints/apply`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ constraintIds }),
-        }
-      );
-
-      if (!res.ok) {
-        const body = await res.json().catch(() => ({}));
-        const errMsg =
-          body?.error ?? `Failed to start apply (HTTP ${res.status})`;
-        toast.error(errMsg);
-        setIsApplying(false);
-        return;
-      }
-
-      // Poll backend for constraint status updates (only for the ones we applied)
-      const pollInterval = 2000; // 2s
-      const timeoutMs = 120_000; // 2 minutes
-      const startTime = Date.now();
-
-      const poll = async () => {
-        try {
-          // Refetch constraints and versions
-          const result = await constraintsQuery.refetch?.();
-          await versionsQuery.refetch?.();
-
-          const data =
-            (result?.data as ConstraintsQueryResult) ??
-            (constraintsQuery.data as ConstraintsQueryResult);
-
-          let latest: DynamicConstraint[] = [];
-
-          if (!data) latest = [];
-          else if (Array.isArray(data)) latest = data;
-          else if (typeof data === "object" && "constraints" in data) {
-            latest = Object.values(
-              (data as { constraints: DynamicConstraint[] }).constraints ?? []
-            );
-          }
-
-          // Only look at the constraints we attempted to apply
-          const relevant = latest.filter((c) => constraintIds.includes(c.id));
-
-          // If for some reason we can't find them anymore, just stop polling
-          if (relevant.length === 0) {
-            setIsApplying(false);
-            toast.success("Apply completed.");
-            return;
-          }
-
-          // Check if all those constraints have left VERIFIED status
-          // (e.g. APPLIED or ERROR/whatever you decide)
-          const allNoLongerVerified = relevant.every(
-            (c) => c.status !== "VERIFIED"
-          );
-
-          if (allNoLongerVerified) {
-            const appliedCount = relevant.filter(
-              (c) => c.status === "APPLIED"
-            ).length;
-
-            setIsApplying(false);
-            toast.success(
-              `Apply completed: ${appliedCount} constraint(s) applied.`
-            );
-            return;
-          }
-
-          // Timeout handling
-          if (Date.now() - startTime >= timeoutMs) {
-            setIsApplying(false);
-            toast.error(
-              "Apply timed out. It may still be running in background."
-            );
-            return;
-          }
-
-          // Continue polling
-          setTimeout(poll, pollInterval);
-        } catch (err) {
-          const msg = err instanceof Error ? err.message : String(err);
-          setIsApplying(false);
-          toast.error(`Apply polling failed: ${msg}`);
-        }
-      };
-
-      // Kick off the polling loop
-      setTimeout(poll, pollInterval);
+      await applyConstraintsAndWait();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(`Apply failed: ${msg}`);
-      setIsApplying(false);
+      toast.error(msg);
     }
   }
 
@@ -877,6 +974,32 @@ export default function DraftSchedulePage() {
   }, []);
 
   const showConstraintsLoader = constraintsLoading && constraints.length === 0;
+
+  const currentVersionLabel = selectedVersion
+    ? `Version ${
+        versions.length - versions.findIndex((v) => v.id === selectedVersion.id)
+      }`
+    : "";
+
+  async function handleRegenerateWithNewUnavailability() {
+    console.log("handle regenerate with new unavailability");
+    if (!scheduleId) return;
+    try {
+      // 1. Generate a new baseline version
+      await generateBaselineAndWait();
+
+      // 2. After a successful baseline generation, re-apply constraints
+      await applyConstraintsAndWait();
+
+      // 3. Optionally, show a toast
+      toast.success(
+        "New version generated with updated unavailability and constraints applied."
+      );
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`Failed to regenerate schedule: ${msg}`);
+    }
+  }
 
   return (
     <div className="p-4 space-y-6">
@@ -922,6 +1045,24 @@ export default function DraftSchedulePage() {
           </Button>
         </div>
       </div>
+
+      {isVersionStaleDueToUnavailability && (
+        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md px-4 py-2 text-sm flex items-center justify-between gap-3">
+          <div>
+            There are new approved leaves that were not considered in{" "}
+            <span className="font-semibold"> {currentVersionLabel}</span>.
+            Regenerate the schedule to take them into account.
+          </div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleRegenerateWithNewUnavailability}
+            disabled={generating || isApplying || isVerifying || isInterpreting}
+          >
+            Regenerate schedule
+          </Button>
+        </div>
+      )}
 
       {/* Main Panels */}
       <div className="flex gap-6">
@@ -981,7 +1122,7 @@ export default function DraftSchedulePage() {
             <div className="text-sm text-red-600 mt-2">{jobError}</div>
           )}
 
-          <div className="flex justify-end">
+          <div className="flex justify-start">
             <Tabs
               value={viewMode}
               onValueChange={(val) => setViewMode(val as CalendarViewMode)}

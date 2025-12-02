@@ -108,6 +108,8 @@ export interface Schedule {
   createdBy?: string | null;
   createdAt: string;
   updatedAt: string;
+  latestUnavailabilityUpdatedAt?: string;
+  latestVersionCreatedAt?: string;
   // optional relations provided by the API
   constraints?: DynamicConstraint[] | null;
   jobs?: Job[] | null;

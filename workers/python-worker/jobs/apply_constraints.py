@@ -5,6 +5,8 @@ from solver.constraint_checker import evaluate_constraints_on_assignments
 from datetime import datetime
 from loguru import logger
 from typing import Any, Dict, List
+from jobs.generate_baseline import build_unavailability_index
+from solver.greedy_sim import is_staff_available
 
 
 def _build_solver_constraints(raw_constraints: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -116,6 +118,22 @@ def apply_constraints_job(job_meta: dict):
         len(all_constraints),
     )
 
+    unavailabilities = db.get_unavailabilities_for_schedule(schedule_id)
+    logger.info(
+        "Unavailabilities for apply_constraints: %d",
+        len(unavailabilities),
+    )
+    if unavailabilities:
+        logger.info("Sample unavailabilities: %s", unavailabilities[:3])
+
+    unavailability_index = build_unavailability_index(unavailabilities)
+    logger.info("Built unavailability index: size=%d", len(unavailability_index))
+    if unavailability_index:
+        sample_keys = list(unavailability_index.keys())[:3]
+        for key in sample_keys:
+            val = unavailability_index[key]
+            logger.info("Sample index entry: staff_id=%s, date=%s, full_day=%s, template_ids=%s", key[0], key[1].isoformat(), val['full_day'], list(val['template_ids']))
+
     # Get current active version (latest)
     current_version = db.get_current_schedule_version(schedule_id)
     if not current_version:
@@ -200,6 +218,7 @@ def apply_constraints_job(job_meta: dict):
         shift_demands,
         solver_constraints,
         time_limit_sec=30,
+        unavailability_index=unavailability_index,
     )
 
     logger.info(
@@ -237,6 +256,19 @@ def apply_constraints_job(job_meta: dict):
                     "departmentId": department_id,
                 }
             )
+            day = datetime.fromisoformat(date_str).date()
+            if not is_staff_available(staff_id, day, template_id, unavailability_index):
+                logger.error("ERROR: Solver assigned unavailable staff %s to shift on %s for template %s", staff_id, date_str, template_id)
+
+    # Safety check: remove any assignments where staff is unavailable
+    filtered_assignments = []
+    for a in assignments:
+        day = datetime.fromisoformat(a['date']).date()
+        if is_staff_available(a['staffId'], day, a['templateId'], unavailability_index):
+            filtered_assignments.append(a)
+        else:
+            logger.warning("Removed unavailable assignment: staff %s on %s for %s", a['staffId'], a['date'], a['templateId'])
+    assignments = filtered_assignments
 
     logger.info(
         "Creating new schedule version for schedule %s with %d assignments",

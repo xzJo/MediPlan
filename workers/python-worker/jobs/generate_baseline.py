@@ -6,22 +6,38 @@ from solver.greedy_sim import greedy_assign
 from loguru import logger
 from datetime import datetime, date
 from collections import defaultdict
+from typing import Dict, Tuple, Any
+
+UnavailabilityIndexKey = Tuple[str, date]  # (staff_id, date object)
+UnavailabilityIndexVal = Dict[str, Any]
+
+def _normalize_to_date(raw: Any) -> date:
+    """
+    Normalize various date representations to a date object.
+    Supports date, datetime, and ISO strings.
+    """
+    if isinstance(raw, date) and not isinstance(raw, datetime):
+        return raw
+    if isinstance(raw, datetime):
+        return raw.date()
+    # string or something else
+    return datetime.fromisoformat(str(raw).split("T")[0]).date()
 
 
-def build_unavailability_index(unavailabilities: list[dict]) -> dict:
+def build_unavailability_index(unavailabilities: list[dict]) -> Dict[UnavailabilityIndexKey, UnavailabilityIndexVal]:
     """
     Build index for quick lookup of unavailabilities.
     Key: (staff_id, date) -> {"full_day": bool, "template_ids": set[str]}
     """
-    index = defaultdict(lambda: {"full_day": False, "template_ids": set()})
+    index: Dict[UnavailabilityIndexKey, UnavailabilityIndexVal] = defaultdict(
+        lambda: {"full_day": False, "template_ids": set()}
+    )
+
     for u in unavailabilities:
         staff_id = u["staff_id"]
-        date_obj = u["date"]
-        if isinstance(date_obj, str):
-            date_obj = datetime.fromisoformat(date_obj).date()
-        elif isinstance(date_obj, datetime):
-            date_obj = date_obj.date()
-        key = (staff_id, date_obj)
+        day = _normalize_to_date(u["date"])
+        key = (staff_id, day)
+
         template_id = u["template_id"]
         leave_kind = u["leave_kind"]
 
@@ -34,10 +50,16 @@ def build_unavailability_index(unavailabilities: list[dict]) -> dict:
             if not index[key]["full_day"]:  # Don't add if already full day
                 index[key]["template_ids"].add(template_id)
         else:
-            # Unknown case, log warning
-            logger.warning(f"Unknown unavailability kind for staff {staff_id} on {date_obj}: kind={leave_kind}, template_id={template_id}")
-    return dict(index)
+            logger.warning(
+                "Unknown unavailability kind for staff %s on %s: kind=%s, template_id=%s",
+                staff_id,
+                day.isoformat(),
+                leave_kind,
+                template_id,
+            )
 
+    # Convert defaultdict to plain dict to avoid surprises when logging/serializing
+    return {k: {"full_day": v["full_day"], "template_ids": set(v["template_ids"])} for k, v in index.items()}
 
 def generate_baseline_job(job_meta: dict):
     schedule_id = job_meta.get("scheduleId")
@@ -50,12 +72,20 @@ def generate_baseline_job(job_meta: dict):
     shift_demands = payload["shift_demands"]
     constraints = payload["constraints"]
 
-    # fetch approved unavailabilities
-    approved_unavailabilities = db.get_approved_unavailabilities_for_schedule(schedule_id)
-    logger.info("Approved unavailabilities count: %d", len(approved_unavailabilities))
+    # fetch unavailabilities
+    unavailabilities = db.get_unavailabilities_for_schedule(schedule_id)
+    logger.info("Unavailabilities count: %d", len(unavailabilities))
+    if unavailabilities:
+        logger.info("Sample unavailabilities: %s", unavailabilities[:3])
 
     # build unavailability index
-    unavailability_index = build_unavailability_index(approved_unavailabilities)
+    unavailability_index = build_unavailability_index(unavailabilities)
+    logger.info("Built unavailability index: size=%d", len(unavailability_index))
+    if unavailability_index:
+        sample_keys = list(unavailability_index.keys())[:3]
+        for key in sample_keys:
+            val = unavailability_index[key]
+            logger.info("Sample index entry: staff_id=%s, date=%s, full_day=%s, template_ids=%s", key[0], key[1].isoformat(), val['full_day'], list(val['template_ids']))
 
     assignments, feasible, logs = greedy_assign(staff_list, shift_demands, constraints, payload["schedule"], unavailability_index=unavailability_index)
 

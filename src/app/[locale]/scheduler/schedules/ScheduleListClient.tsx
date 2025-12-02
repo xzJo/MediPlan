@@ -302,6 +302,14 @@ export default function ScheduleListClient({
                   <div className="min-w-0">
                     <div className="font-medium break-words">
                       {s.name ?? t("fallbackName", { id: s.id })}
+                      {s.latestUnavailabilityUpdatedAt &&
+                        s.latestVersionCreatedAt &&
+                        new Date(s.latestUnavailabilityUpdatedAt) >
+                          new Date(s.latestVersionCreatedAt) && (
+                          <span className="text-amber-900 text-xs ml-2">
+                            ⚠️ New unavailability
+                          </span>
+                        )}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
                       {t("labels.lastEdited")}{" "}

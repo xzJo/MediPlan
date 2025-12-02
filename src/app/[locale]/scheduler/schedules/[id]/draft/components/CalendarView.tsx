@@ -56,7 +56,7 @@ export default function CalendarView({
   approvedLeaves = [],
   scheduleStartDate,
   scheduleEndDate,
-  viewMode = "STAFF", // ⬅️ default
+  viewMode = "SHIFT",
 }: CalendarViewProps) {
   console.log("CalendarView assignments prop:", assignments);
   console.log("CalendarView approvedLeaves prop:", approvedLeaves);
