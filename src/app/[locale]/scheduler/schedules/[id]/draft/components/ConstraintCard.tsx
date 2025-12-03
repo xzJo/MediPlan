@@ -182,6 +182,13 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
     constraint?.constraintKey ||
     "";
 
+  const isUnsupportedConstraint = (constraint: DynamicConstraint) => {
+    const desc =
+      (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+        ?.description || "";
+    return desc.includes("Unsupported constraint type");
+  };
+
   return (
     <div className="border rounded-md p-4 mb-4 bg-white shadow-sm overflow-x-hidden">
       <div className="flex gap-4 items-start">
@@ -228,9 +235,13 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
               <>
                 <Badge className="uppercase">{priority}</Badge>
                 <Badge
-                  {...statusVariant(constraint.status as ConstraintStatus)}
+                  {...(isUnsupportedConstraint(constraint)
+                    ? statusVariant("ERROR")
+                    : statusVariant(constraint.status as ConstraintStatus))}
                 >
-                  {constraint.status}
+                  {isUnsupportedConstraint(constraint)
+                    ? "ERROR"
+                    : constraint.status}
                 </Badge>
                 {constraint.status === "APPLIED" &&
                   (constraint?.jsonPayload as ConstraintJsonPayload | undefined)

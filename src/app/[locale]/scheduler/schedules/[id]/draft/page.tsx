@@ -1225,7 +1225,7 @@ export default function DraftSchedulePage() {
             onClick={handleRegenerateWithNewUnavailability}
             disabled={generating || isApplying || isVerifying || isInterpreting}
           >
-            Regenerate schedule
+            {generating ? "Regenerating schedule..." : "Regenerate schedule"}
           </Button>
         </div>
       )}

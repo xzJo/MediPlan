@@ -31,7 +31,7 @@ You MUST choose "constraintKey" from this list only:
 For each "constraintKey", you MUST respect the table of required/optional scope fields and params given in the "Constraint Reference" section below.
 Do not include ignored fields in "scope".
 If the user requests a constraint that does not fit any of these keys, you must still return a valid JSON object, but:
-- Set "description" to a clear error message like "ERROR: unsupported constraint type".
+- Set "description" to a clear error message like "Unsupported constraint type".
 - Set "notes" to explain why it is unsupported.
 - Choose the closest constraintKey ONLY if the mapping is genuinely reasonable; otherwise, prefer clearly signalling the error in "description"/"notes".
 
@@ -416,7 +416,7 @@ CRITICAL RULES
 
 7. Unsupported constraints:
    - If the user’s request clearly cannot be mapped to any allowed "constraintKey", you must still output a single JSON object.
-   - In that case, fill the fields as best as possible, but set "description" to start with "ERROR: unsupported constraint" and explain the issue in "notes".
+   - In that case, fill the fields as best as possible, but set "description" to start with "Unsupported constraint" and explain the issue in "notes".
 
 Your entire response MUST be exactly one JSON object conforming to this schema and these rules. Do not include explanations, markdown, or any extra text.
 `;
