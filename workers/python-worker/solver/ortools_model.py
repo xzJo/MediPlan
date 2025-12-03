@@ -289,6 +289,9 @@ def solve_with_cpsat(
         for c in constraints:
             add_constraint_to_model(model, vars_map, c, helpers, debug, soft_penalties)
 
+    # Always enforce balance constraints as soft
+    add_constraint_to_model(model, vars_map, {"constraintKey": "BALANCE_NIGHT_SHIFTS", "priority": "SOFT", "weight": 1, "scope": {}, "id": "always_balance_night"}, helpers, debug, soft_penalties)
+    add_constraint_to_model(model, vars_map, {"constraintKey": "BALANCE_TOTAL_SHIFTS", "priority": "SOFT", "weight": 1, "scope": {}, "id": "always_balance_total"}, helpers, debug, soft_penalties)
     # objective: minimize penalties with a high weight, then total assignments
     base_cost = sum(vars_map.values())
     penalty_cost = sum(soft_penalties) if soft_penalties else 0
