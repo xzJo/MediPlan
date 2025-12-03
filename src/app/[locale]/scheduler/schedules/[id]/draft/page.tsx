@@ -66,6 +66,9 @@ export default function DraftSchedulePage() {
 
   /** Local UI state */
   const [constraints, setConstraints] = useState<DynamicConstraint[]>([]);
+  const [originalConstraints, setOriginalConstraints] = useState<
+    DynamicConstraint[]
+  >([]);
   const [editingConstraints, setEditingConstraints] = useState<string[]>([]);
   const [selectedVersion, setSelectedVersion] =
     useState<ScheduleVersion | null>(null);
@@ -111,6 +114,7 @@ export default function DraftSchedulePage() {
     else array = [];
 
     setConstraints(array);
+    setOriginalConstraints(array);
   }, [constraintsQuery.data]);
 
   /** Keep selectedVersion in sync */
@@ -348,6 +352,50 @@ export default function DraftSchedulePage() {
     }
     return map;
   }, [approvedLeaves]);
+
+  // Computed values for button enable conditions
+  const hasPendingConstraints = useMemo(
+    () => constraints.some((c) => c.status === "PENDING"),
+    [constraints]
+  );
+  const hasVerifiedConstraints = useMemo(
+    () => constraints.some((c) => c.status === "VERIFIED"),
+    [constraints]
+  );
+  const hasConstraintChanges = useMemo(() => {
+    // Check for temp constraints (newly added)
+    if (constraints.some((c) => c.id.startsWith("temp-"))) return true;
+
+    // Check for editing state (unsaved edits)
+    if (editingConstraints.length > 0) return true;
+
+    // Check count difference (added or deleted constraints)
+    if (constraints.length !== originalConstraints.length) return true;
+
+    // Check for edited constraints by comparing with original
+    for (const c of constraints) {
+      const orig = originalConstraints.find((o) => o.id === c.id);
+      if (!orig || JSON.stringify(c) !== JSON.stringify(orig)) return true;
+    }
+
+    return false;
+  }, [constraints, originalConstraints, editingConstraints]);
+  const hasCalendarChanges = useMemo(() => {
+    if (!selectedVersion?.assignments) return currentAssignments.length > 0;
+    if (currentAssignments.length !== selectedVersion.assignments.length)
+      return true;
+    // Sort and compare assignments
+    const sortedCurrent = [...currentAssignments].sort((a, b) =>
+      a.id.localeCompare(b.id)
+    );
+    const sortedVersion = [...selectedVersion.assignments].sort((a, b) =>
+      a.id.localeCompare(b.id)
+    );
+    return sortedCurrent.some(
+      (a, i) => JSON.stringify(a) !== JSON.stringify(sortedVersion[i])
+    );
+  }, [currentAssignments, selectedVersion]);
+  const canPublish = selectedVersion && !selectedVersion.isPublished;
 
   /** Add new temporary constraint */
   function handleAddConstraint() {
@@ -1146,13 +1194,14 @@ export default function DraftSchedulePage() {
             variant="outline"
             className="mr-2"
             onClick={handleSaveVersion}
+            disabled={!hasConstraintChanges && !hasCalendarChanges}
           >
             Save Version
           </Button>
           <Button
-            variant="default"
+            variant="outline"
             onClick={handlePublish}
-            disabled={isPublishing}
+            disabled={isPublishing || !canPublish}
           >
             {scheduleData.status === "POSTED"
               ? "Republish"
@@ -1195,14 +1244,14 @@ export default function DraftSchedulePage() {
             <Button
               variant="outline"
               onClick={handleVerifyConstraints}
-              disabled={isInterpreting || isVerifying}
+              disabled={isInterpreting || isVerifying || !hasPendingConstraints}
             >
               {isVerifying ? "Verifying..." : "Verify"}
             </Button>
             <Button
               variant="outline"
               onClick={handleApplyConstraints}
-              disabled={isInterpreting || isApplying}
+              disabled={isInterpreting || isApplying || !hasVerifiedConstraints}
             >
               {isApplying ? "Applying..." : "Apply"}
             </Button>
