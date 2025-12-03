@@ -16,6 +16,13 @@ const getCurrentWeekMonday = (): Date => {
   return monday;
 };
 
+const toLocalYMD = (d: Date): string => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
 const formatWeekRange = (start: Date): string => {
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
@@ -35,14 +42,17 @@ const fetchAssignments = async (
   start: Date,
   end: Date
 ): Promise<Assignment[]> => {
-  const startStr = start.toISOString().split("T")[0];
-  const endStr = end.toISOString().split("T")[0];
+  const startStr = toLocalYMD(start);
+  const endStr = toLocalYMD(end);
+
   const res = await fetch(
     `/api/staff/schedules?start=${startStr}&end=${endStr}`
   );
+
   if (!res.ok) {
     throw new Error("Failed to fetch assignments");
   }
+
   const data: { assignments: Assignment[] } = await res.json();
   return data.assignments;
 };
