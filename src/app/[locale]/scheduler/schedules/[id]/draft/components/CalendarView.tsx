@@ -2,7 +2,6 @@
 "use client";
 
 import React, { useMemo, useState, useRef } from "react";
-import { apiPatch } from "@/lib/scheduleClient";
 import type { Assignment as AssignmentType } from "@/types/schedule";
 
 type CalendarLeave = {
@@ -30,6 +29,12 @@ type CalendarViewProps = {
   scheduleStartDate?: string | Date | null;
   scheduleEndDate?: string | Date | null;
   viewMode?: CalendarViewMode; // ⬅️ NEW
+  onAssignmentUpdate?: (
+    draggedId: string,
+    targetDateIso: string,
+    targetStaffId: string | null,
+    targetTemplateId: string | null
+  ) => void;
 };
 
 // Local helper type to add a normalized ISO date field
@@ -57,6 +62,7 @@ export default function CalendarView({
   scheduleStartDate,
   scheduleEndDate,
   viewMode = "SHIFT",
+  onAssignmentUpdate,
 }: CalendarViewProps) {
   console.log("CalendarView assignments prop:", assignments);
   console.log("CalendarView approvedLeaves prop:", approvedLeaves);
@@ -251,12 +257,12 @@ export default function CalendarView({
   }, [approvedLeaves]);
 
   // targetStaffId is used in STAFF view; targetTemplateId in SHIFT view.
-  async function handleDrop(
+  function handleDrop(
     targetDateIso: string,
     targetStaffId: string | null,
     targetTemplateId: string | null
   ) {
-    if (!draggingId) return;
+    if (!draggingId || !onAssignmentUpdate) return;
 
     const dragged = normalizedAssignments.find((a) => a.id === draggingId);
     if (!dragged) {
@@ -264,8 +270,8 @@ export default function CalendarView({
       return;
     }
 
-    if (locked) {
-      alert("Schedule locked — cannot edit now.");
+    // In STAFF view, restrict drops to same staff row
+    if (viewMode === "STAFF" && dragged.staffId !== targetStaffId) {
       setDraggingId(null);
       return;
     }
@@ -275,27 +281,13 @@ export default function CalendarView({
     const finalStaffId = targetStaffId ?? dragged.staffId;
     const finalTemplateId = targetTemplateId ?? dragged.templateId;
 
-    const leaveKey = `${finalStaffId}:${targetDateIso}`;
-    if (leaveByStaffAndDate.has(leaveKey)) {
-      alert("Staff has approved leave on this day. Cannot assign shift.");
-      setDraggingId(null);
-      return;
-    }
-
-    try {
-      await apiPatch(`/api/schedules/${scheduleId}/assignments/${draggingId}`, {
-        date: targetDateIso,
-        staffId: finalStaffId,
-        templateId: finalTemplateId,
-      });
-
-      window.dispatchEvent(new CustomEvent("mediplan.assignment.updated"));
-    } catch (err: unknown) {
-      console.error("Failed to move assignment", err);
-      alert("Failed to move assignment");
-    } finally {
-      setDraggingId(null);
-    }
+    onAssignmentUpdate(
+      draggingId,
+      targetDateIso,
+      finalStaffId,
+      finalTemplateId
+    );
+    setDraggingId(null);
   }
 
   return (

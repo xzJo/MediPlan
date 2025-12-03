@@ -92,6 +92,11 @@ export default function DraftSchedulePage() {
   // Calendar view mode (by staff / by shift)
   const [viewMode, setViewMode] = useState<CalendarViewMode>("SHIFT");
 
+  // Local state for current assignments
+  const [currentAssignments, setCurrentAssignments] = useState<Assignment[]>(
+    []
+  );
+
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
     const data = constraintsQuery.data as unknown as ConstraintsQueryResult;
@@ -308,6 +313,41 @@ export default function DraftSchedulePage() {
     console.log("DraftPage debug - normalizedAssignments:", normalized);
     return normalized;
   }, [rawAssignments, templatesMap, staffMap]);
+
+  // Initialize currentAssignments from normalizedAssignments
+  useEffect(() => {
+    setCurrentAssignments(normalizedAssignments);
+  }, [normalizedAssignments]);
+
+  // Helper function to normalize date to YYYY-MM-DD
+  function isoDay(d: Date): string {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, "0");
+    const dd = String(d.getDate()).padStart(2, "0");
+    return `${y}-${m}-${dd}`;
+  }
+
+  // Precompute which staff is on leave for which date (staffId:YYYY-MM-DD)
+  const leaveByStaffAndDate = useMemo(() => {
+    const map = new Map<string, LeaveRequest[]>();
+    for (const lr of approvedLeaves) {
+      const start = new Date(lr.startDate);
+      const end = lr.endDate ? new Date(lr.endDate) : new Date(lr.startDate);
+      start.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
+      for (
+        let d = new Date(start);
+        d.getTime() <= end.getTime();
+        d.setDate(d.getDate() + 1)
+      ) {
+        const key = `${lr.staffId}:${isoDay(d)}`;
+        const existing = map.get(key) ?? [];
+        existing.push(lr);
+        map.set(key, existing);
+      }
+    }
+    return map;
+  }, [approvedLeaves]);
 
   /** Add new temporary constraint */
   function handleAddConstraint() {
@@ -1000,6 +1040,85 @@ export default function DraftSchedulePage() {
     }
   }
 
+  /** Handle assignment updates from drag and drop */
+  function handleAssignmentUpdate(
+    draggedId: string,
+    targetDateIso: string,
+    targetStaffId: string | null,
+    targetTemplateId: string | null
+  ) {
+    const assignment = currentAssignments.find((a) => a.id === draggedId);
+    if (!assignment) return;
+
+    if (scheduleData.locked) {
+      toast.error("Schedule is locked — cannot edit assignments.");
+      return;
+    }
+
+    const finalStaffId =
+      viewMode === "STAFF"
+        ? targetStaffId ?? assignment.staffId
+        : assignment.staffId;
+    const finalTemplateId =
+      viewMode === "SHIFT"
+        ? targetTemplateId ?? assignment.templateId
+        : assignment.templateId;
+
+    const leaveKey = `${finalStaffId}:${targetDateIso}`;
+    if (leaveByStaffAndDate.has(leaveKey)) {
+      toast.error("Staff has approved leave on this day. Cannot assign shift.");
+      return;
+    }
+
+    const updated = currentAssignments.map((a) =>
+      a.id === draggedId
+        ? {
+            ...a,
+            staffId: finalStaffId,
+            templateId: finalTemplateId,
+            date: targetDateIso,
+          }
+        : a
+    );
+    setCurrentAssignments(updated);
+  }
+
+  /** Save current assignments as a new version */
+  async function handleSaveVersion() {
+    if (!scheduleId) return;
+
+    try {
+      const res = await fetch(`/api/schedules/${scheduleId}/versions`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assignments: currentAssignments }),
+      });
+
+      if (!res.ok) {
+        const body = await res.json().catch(() => ({}));
+        const errMsg =
+          body?.error ?? `Failed to save version (HTTP ${res.status})`;
+        toast.error(errMsg);
+        return;
+      }
+
+      const newVersion = await res.json();
+      toast.success("Version saved successfully");
+
+      // Refetch versions and select the new one
+      const versionsResult = await versionsQuery.refetch?.();
+      const freshVersions =
+        (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
+      const latest = pickLatestVersion(freshVersions);
+      if (latest) {
+        setSelectedVersion(latest);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      toast.error(`Save failed: ${msg}`);
+    }
+  }
+
   return (
     <div className="p-4 space-y-6">
       {/* Top Panel */}
@@ -1028,7 +1147,11 @@ export default function DraftSchedulePage() {
           {/* <span className="mr-2 text-sm text-muted-foreground">
             {scheduleData?.startDate ?? ""} - {scheduleData?.endDate ?? ""}
           </span> */}
-          <Button variant="outline" className="mr-2">
+          <Button
+            variant="outline"
+            className="mr-2"
+            onClick={handleSaveVersion}
+          >
             Save Version
           </Button>
           <Button
@@ -1144,13 +1267,14 @@ export default function DraftSchedulePage() {
             {/* Use CalendarView and pass normalized assignments + approved leaves */}
             <CalendarView
               scheduleId={scheduleId!}
-              assignments={normalizedAssignments}
+              assignments={currentAssignments}
               templates={templatesFromServer}
               locked={scheduleData.locked}
               approvedLeaves={approvedLeaves}
               scheduleStartDate={scheduleData.startDate}
               scheduleEndDate={scheduleData.endDate}
               viewMode={viewMode}
+              onAssignmentUpdate={handleAssignmentUpdate}
             />
             {generating && (
               <div className="text-xs text-muted-foreground flex items-center gap-2 mt-2">
