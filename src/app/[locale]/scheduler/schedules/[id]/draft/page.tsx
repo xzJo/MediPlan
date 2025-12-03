@@ -671,7 +671,6 @@ export default function DraftSchedulePage() {
     });
   }
 
-  /** Generate Baseline: call API and poll schedule for updates */
   /** Generate Baseline: call API and poll job status (/api/jobs/:jobId) */
   async function handleGenerateBaseline(): Promise<void> {
     if (!scheduleId) return;
@@ -1035,10 +1034,10 @@ export default function DraftSchedulePage() {
           <Button
             variant="default"
             onClick={handlePublish}
-            disabled={isPublishing || scheduleData.status === "POSTED"}
+            disabled={isPublishing}
           >
             {scheduleData.status === "POSTED"
-              ? "Published"
+              ? "Republish"
               : isPublishing
               ? "Publishing..."
               : "Publish"}
@@ -1147,7 +1146,7 @@ export default function DraftSchedulePage() {
               scheduleId={scheduleId!}
               assignments={normalizedAssignments}
               templates={templatesFromServer}
-              locked={scheduleData.locked || scheduleData.status === "POSTED"}
+              locked={scheduleData.locked}
               approvedLeaves={approvedLeaves}
               scheduleStartDate={scheduleData.startDate}
               scheduleEndDate={scheduleData.endDate}

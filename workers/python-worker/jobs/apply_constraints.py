@@ -308,6 +308,25 @@ def apply_constraints_job(job_meta: dict):
         evaluation_results,
     )
 
+    # Insert constraint verifications for this schedule version
+    for cid, result in evaluation_results.items():
+        feasible = result.get("fulfilled", False)
+        violation_count = result.get("violation_count", 0)
+        reason = f"Violations: {violation_count}" if violation_count > 0 else None
+        db.insert_constraint_verification(
+            dynamic_constraint_id=cid,
+            schedule_version_id=new_version_id,
+            feasible=feasible,
+            reason=reason,
+            details=result,
+        )
+
+    logger.info(
+        "Inserted %d constraint verifications for schedule version %s",
+        len(evaluation_results),
+        new_version_id,
+    )
+
     # Update constraints to APPLIED and link to new version
     now = datetime.utcnow().isoformat()
     updates = []

@@ -289,10 +289,12 @@ def create_schedule_version(schedule_id: str, assignments: list, objective: floa
 def insert_constraint_verification(dynamic_constraint_id: str, schedule_version_id: str, feasible: bool, reason: str = None, details: dict = None):
     with get_conn() as conn:
         with conn.cursor() as cur:
+            verification_id = uuid.uuid4().hex
             cur.execute("""
-                INSERT INTO constraint_verifications ("dynamicConstraintId", "scheduleVersionId", feasible, reason, details, "checkedAt")
-                VALUES (%s, %s, %s, %s, %s, now())
+                INSERT INTO constraint_verifications (id, "dynamicConstraintId", "scheduleVersionId", feasible, reason, details, "checkedAt")
+                VALUES (%s, %s, %s, %s, %s, %s, now())
             """, (
+                verification_id,
                 dynamic_constraint_id,
                 schedule_version_id,
                 feasible,
