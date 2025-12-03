@@ -833,7 +833,7 @@ export default function DraftSchedulePage() {
 
             setIsVerifying(false);
             toast.success(
-              `Verification completed: ${verifiedCount} VERIFIED, ${notFeasibleCount} NOT_FEASIBLE.`
+              `Verification completed: ${verifiedCount} verified, ${notFeasibleCount} not feasible.`
             );
             return;
           }
