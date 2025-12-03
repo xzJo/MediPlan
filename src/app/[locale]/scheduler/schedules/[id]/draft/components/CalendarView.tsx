@@ -350,7 +350,7 @@ export default function CalendarView({
                           {cellAssignments.map((a) => (
                             <div
                               key={a.id}
-                              draggable={!a.locked && !locked}
+                              draggable={!a.locked}
                               onDragStart={() => setDraggingId(a.id)}
                               className={`p-1 rounded text-xs border bg-white ${
                                 a.locked ? "opacity-60" : ""
@@ -397,7 +397,7 @@ export default function CalendarView({
                           {cellAssignments.map((a) => (
                             <div
                               key={a.id}
-                              draggable={!a.locked && !locked}
+                              draggable={!a.locked}
                               onDragStart={() => setDraggingId(a.id)}
                               className={`p-1 rounded text-xs border bg-white ${
                                 a.locked ? "opacity-60" : ""

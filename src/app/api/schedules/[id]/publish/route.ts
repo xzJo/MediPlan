@@ -144,10 +144,10 @@ export async function POST(
         data: { isPublished: true },
       });
 
-      // Lock assignments for the published version
+      // Ensure assignments for the published version remain unlocked
       await tx.assignment.updateMany({
         where: { scheduleVersionId: latestVersion.id },
-        data: { locked: true },
+        data: { locked: false },
       });
 
       return latestVersion.id;

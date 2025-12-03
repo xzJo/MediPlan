@@ -1050,11 +1050,6 @@ export default function DraftSchedulePage() {
     const assignment = currentAssignments.find((a) => a.id === draggedId);
     if (!assignment) return;
 
-    if (scheduleData.locked) {
-      toast.error("Schedule is locked — cannot edit assignments.");
-      return;
-    }
-
     const finalStaffId =
       viewMode === "STAFF"
         ? targetStaffId ?? assignment.staffId
