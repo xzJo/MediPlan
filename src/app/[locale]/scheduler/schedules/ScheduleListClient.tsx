@@ -25,6 +25,13 @@ import {
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 /* ---------- Props ---------- */
 type ScheduleListClientProps = {
@@ -69,6 +76,8 @@ export default function ScheduleListClient({
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [selectedRange, setSelectedRange] = useState<string | null>(null);
 
   // React Query with server-provided initial data
   const schedulesQuery = useQuery<Schedule[], Error>({
@@ -124,20 +133,6 @@ export default function ScheduleListClient({
       setDeletingId(null);
       setConfirmingId((current) => (current === id ? null : current));
     }
-  }
-
-  // Helpers
-  function nextMondayRange(periodDays = 14) {
-    const now = new Date();
-    const day = now.getDay(); // 0..6
-    const daysUntilMonday = day === 1 ? 0 : (8 - day) % 7;
-    const start = new Date(now);
-    start.setDate(now.getDate() + daysUntilMonday);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(start.getDate() + (periodDays - 1));
-    end.setHours(23, 59, 59, 999);
-    return { start, end };
   }
 
   // a small runtime extractor that is type-safe
@@ -196,58 +191,39 @@ export default function ScheduleListClient({
     return `${base} (${counter})`;
   }
 
-  async function onCreateSchedule() {
-    setCreating(true);
-    try {
-      const whoami = await apiGet<{
-        hospitalId?: string;
-        departmentId?: string;
-        user?: { id?: string };
-      }>("/api/whoami");
-
-      if (!whoami?.hospitalId || !whoami?.departmentId) {
-        alert(t("errors.noHospitalOrDepartment"));
-        setCreating(false);
-        return;
-      }
-
-      const { start, end } = nextMondayRange(7);
-      const name = await generateUniqueScheduleName(start, end);
-
-      const payload = {
-        name,
-        hospitalId: whoami.hospitalId,
-        departmentId: whoami.departmentId,
-        startDate: start.toISOString(),
-        endDate: end.toISOString(),
-        createdBy: whoami.user?.id,
-      };
-
-      // keep unknown and narrow it safely
-      const createdRaw = (await apiPost<unknown>(
-        "/api/schedules",
-        payload
-      )) as unknown;
-
-      console.log("create schedule response (raw):", createdRaw);
-
-      const id = extractIdFromCreateResponse(createdRaw);
-
-      if (!id) {
-        alert(t("errors.noIdOnCreate"));
-        setCreating(false);
-        return;
-      }
-
-      qc.invalidateQueries({ queryKey: ["schedules"] });
-
-      router.push(`/scheduler/schedules/${id}/draft?autogen=1`);
-    } catch (err) {
-      console.error(err);
-      alert(t("errors.createFailed"));
-    } finally {
-      setCreating(false);
+  function getAvailableRanges(
+    schedules: Schedule[],
+    numWeeks: number = 4
+  ): { start: Date; end: Date }[] {
+    const now = new Date();
+    const ranges: { start: Date; end: Date }[] = [];
+    for (let i = 0; i < numWeeks; i++) {
+      const day = now.getDay();
+      const daysUntilMonday = day === 1 ? 7 * i : ((8 - day) % 7) + 7 * i;
+      const start = new Date(now);
+      start.setDate(now.getDate() + daysUntilMonday);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+      ranges.push({ start, end });
     }
+    // Filter out used ranges
+    const used = new Set(
+      schedules.map(
+        (s) =>
+          `${formatDate(new Date(s.startDate!))}~${formatDate(
+            new Date(s.endDate!)
+          )}`
+      )
+    );
+    return ranges.filter(
+      (r) => !used.has(`${formatDate(r.start)}~${formatDate(r.end)}`)
+    );
+  }
+
+  function onCreateSchedule() {
+    setCreateDialogOpen(true);
   }
 
   // Edit or Export
@@ -265,7 +241,7 @@ export default function ScheduleListClient({
         <h1 className="text-2xl font-semibold break-words">{t("title")}</h1>
         <Button
           onClick={onCreateSchedule}
-          disabled={creating}
+          disabled={creating || createDialogOpen}
           aria-busy={creating}
           className="w-full sm:w-auto"
         >
@@ -566,6 +542,139 @@ export default function ScheduleListClient({
           )}
         </TabsContent>
       </Tabs>
+
+      <Dialog
+        open={createDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCreateDialogOpen(false);
+            setSelectedRange(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Select Schedule Range</DialogTitle>
+            <DialogDescription>
+              Choose a date range for the new schedule.
+            </DialogDescription>
+          </DialogHeader>
+          {(() => {
+            const availableRanges = getAvailableRanges(schedules);
+            return availableRanges.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                No available ranges
+              </div>
+            ) : (
+              <Select
+                value={selectedRange ?? ""}
+                onValueChange={setSelectedRange}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a date range" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableRanges.map((range, index) => (
+                    <SelectItem key={index} value={index.toString()}>
+                      <ClientDateTime
+                        date={range.start}
+                        options={{ weekday: "short", day: "numeric" }}
+                      />{" "}
+                      -{" "}
+                      <ClientDateTime
+                        date={range.end}
+                        options={{ weekday: "short", day: "numeric" }}
+                      />
+                      ,{" "}
+                      <ClientDateTime
+                        date={range.start}
+                        options={{ year: "numeric" }}
+                      />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            );
+          })()}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCreateDialogOpen(false);
+                setSelectedRange(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={async () => {
+                if (!selectedRange) return;
+
+                const index = Number.parseInt(selectedRange, 10);
+                if (Number.isNaN(index)) return;
+
+                const availableRanges = getAvailableRanges(schedules);
+                const range = availableRanges[index];
+                if (!range) return;
+
+                setCreating(true);
+                try {
+                  const whoami = await apiGet<{
+                    hospitalId?: string;
+                    departmentId?: string;
+                    user?: { id?: string };
+                  }>("/api/whoami");
+
+                  if (!whoami?.hospitalId || !whoami?.departmentId) {
+                    alert(t("errors.noHospitalOrDepartment"));
+                    return;
+                  }
+
+                  const name = await generateUniqueScheduleName(
+                    range.start,
+                    range.end
+                  );
+
+                  const payload = {
+                    name,
+                    hospitalId: whoami.hospitalId,
+                    departmentId: whoami.departmentId,
+                    startDate: range.start.toISOString(),
+                    endDate: range.end.toISOString(),
+                    createdBy: whoami.user?.id,
+                  };
+
+                  const createdRaw = await apiPost<unknown>(
+                    "/api/schedules",
+                    payload
+                  );
+
+                  const id = extractIdFromCreateResponse(createdRaw);
+
+                  if (!id) {
+                    alert(t("errors.noIdOnCreate"));
+                    return;
+                  }
+
+                  qc.invalidateQueries({ queryKey: ["schedules"] });
+
+                  router.push(`/scheduler/schedules/${id}/draft?autogen=1`);
+                } catch (err) {
+                  console.error(err);
+                  alert(t("errors.createFailed"));
+                } finally {
+                  setCreating(false);
+                  setCreateDialogOpen(false);
+                  setSelectedRange(null);
+                }
+              }}
+              disabled={!selectedRange || creating}
+            >
+              {creating ? t("buttons.creating") : t("buttons.create")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog
         open={confirmingId !== null}
