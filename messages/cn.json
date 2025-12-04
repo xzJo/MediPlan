@@ -888,5 +888,40 @@
     "tooltips": {
       "approvedLeave": "已批准的{kind}请假"
     }
+  },
+
+  "ConstraintCard": {
+    "placeholder": {
+      "description": "请输入约束描述…"
+    },
+    "labels": {
+      "enforceStrictly": "是否强制执行？"
+    },
+    "toggle": {
+      "strict": "严格",
+      "flexible": "弹性"
+    },
+    "fulfillment": {
+      "fulfilled": "已满足",
+      "unfulfilled": "未满足",
+      "notEvaluated": "未评估"
+    },
+    "buttons": {
+      "interpreting": "正在解析…",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "status": {
+      "refreshing": "正在刷新…"
+    },
+    "menu": {
+      "edit": "编辑",
+      "delete": "删除"
+    },
+    "errors": {
+      "prefix": "错误：",
+      "createFailed": "创建约束失败",
+      "saveFailed": "保存失败"
+    }
   }
 }

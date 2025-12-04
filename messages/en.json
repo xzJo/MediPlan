@@ -895,5 +895,40 @@
     "tooltips": {
       "approvedLeave": "Approved {kind} leave"
     }
+  },
+
+  "ConstraintCard": {
+    "placeholder": {
+      "description": "Enter constraint description..."
+    },
+    "labels": {
+      "enforceStrictly": "Enforce strictly?"
+    },
+    "toggle": {
+      "strict": "Strict",
+      "flexible": "Flexible"
+    },
+    "fulfillment": {
+      "fulfilled": "Fulfilled",
+      "unfulfilled": "Unfulfilled",
+      "notEvaluated": "Not evaluated"
+    },
+    "buttons": {
+      "interpreting": "Interpreting...",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "status": {
+      "refreshing": "Refreshing..."
+    },
+    "menu": {
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "errors": {
+      "prefix": "Error:",
+      "createFailed": "Failed to create constraint",
+      "saveFailed": "Failed to save"
+    }
   }
 }

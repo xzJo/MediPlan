@@ -18,6 +18,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Toggle } from "@/components/ui/toggle";
+import { useTranslations } from "next-intl";
 
 // --- Types ---
 export type ConstraintPriority = "HARD" | "SOFT";
@@ -70,17 +71,44 @@ const statusVariant = (status?: ConstraintStatus) => {
 };
 
 const fulfillmentVariant = (
-  fulfillmentStatus?: ConstraintFulfillmentStatus
+  fulfillmentStatus?: ConstraintFulfillmentStatus,
+  t?: ReturnType<typeof useTranslations>
 ) => {
+  if (!t) {
+    // fallback if called without t (shouldn't happen in our usage)
+    switch (fulfillmentStatus) {
+      case "FULFILLED":
+        return { className: "bg-green-100 text-green-800", text: "Fulfilled" };
+      case "UNFULFILLED":
+      case "PARTIALLY_FULFILLED":
+        return { className: "bg-red-100 text-red-800", text: "Unfulfilled" };
+      case "UNKNOWN":
+      default:
+        return {
+          className: "bg-gray-100 text-gray-800",
+          text: "Not evaluated",
+        };
+    }
+  }
+
   switch (fulfillmentStatus) {
     case "FULFILLED":
-      return { className: "bg-green-100 text-green-800", text: "Fulfilled" };
+      return {
+        className: "bg-green-100 text-green-800",
+        text: t("fulfillment.fulfilled"),
+      };
     case "UNFULFILLED":
     case "PARTIALLY_FULFILLED":
-      return { className: "bg-red-100 text-red-800", text: "Unfulfilled" };
+      return {
+        className: "bg-red-100 text-red-800",
+        text: t("fulfillment.unfulfilled"),
+      };
     case "UNKNOWN":
     default:
-      return { className: "bg-gray-100 text-gray-800", text: "Not evaluated" };
+      return {
+        className: "bg-gray-100 text-gray-800",
+        text: t("fulfillment.notEvaluated"),
+      };
   }
 };
 
@@ -92,6 +120,7 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
   onDelete,
   onEdit,
 }) => {
+  const t = useTranslations("ConstraintCard");
   const { constraintsQuery } = useSchedule(scheduleId);
   const [isEdit, setIsEdit] = useState(editing);
 
@@ -135,7 +164,7 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
 
       if (!res.ok) {
         const payload = await res.json().catch(() => null);
-        throw new Error(payload?.error || "Failed to create constraint");
+        throw new Error(payload?.error || t("errors.createFailed"));
       }
 
       const payload = await res.json();
@@ -162,7 +191,7 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
 
       setIsEdit(false);
     } catch (err) {
-      setError((err as Error)?.message || "Failed to save");
+      setError((err as Error)?.message || t("errors.saveFailed"));
     } finally {
       setIsLoading(false);
     }
@@ -182,19 +211,24 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
     constraint?.constraintKey ||
     "";
 
-  const isUnsupportedConstraint = (constraint: DynamicConstraint) => {
+  const isUnsupportedConstraint = (c: DynamicConstraint) => {
     const desc =
-      (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-        ?.description || "";
+      (c?.jsonPayload as ConstraintJsonPayload | undefined)?.description || "";
     return desc.includes("Unsupported constraint type");
   };
+
+  const fulfillmentData = fulfillmentVariant(
+    (constraint.jsonPayload as ConstraintJsonPayload | undefined)?.fulfillment
+      ?.status,
+    t
+  );
 
   return (
     <div className="border rounded-md p-4 mb-4 bg-white shadow-sm overflow-x-hidden">
       <div className="flex gap-4 items-start">
         {/* Left Column: Text, Priority/Status, Save/Message */}
         <div className="flex-1 min-w-0">
-          {/* Text Input or Display (old 2nd row) */}
+          {/* Text Input or Display */}
           <div>
             {isEdit ? (
               <Textarea
@@ -205,7 +239,7 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                 wrap="soft"
                 className="w-full resize-none overflow-y-auto overflow-x-hidden break-all"
                 rows={4}
-                placeholder="Enter constraint description..."
+                placeholder={t("placeholder.description")}
               />
             ) : (
               <p className="mt-1 text-gray-800 whitespace-pre-wrap break-words">
@@ -214,12 +248,12 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
             )}
           </div>
 
-          {/* Priority toggle / Status chips (old 3rd row) */}
+          {/* Priority toggle / Status chips */}
           <div className="mt-3 flex items-center space-x-2">
             {isEdit ? (
               <div className="flex items-center gap-3">
                 <span className="text-sm font-medium text-gray-700">
-                  Enforce strictly?
+                  {t("labels.enforceStrictly")}
                 </span>
                 <Toggle
                   pressed={priority === "HARD"}
@@ -228,38 +262,32 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                   variant="outline"
                   className="data-[state=on]:text-black data-[state=off]:text-gray-500"
                 >
-                  {priority === "HARD" ? "Strict" : "Flexible"}
+                  {priority === "HARD"
+                    ? t("toggle.strict")
+                    : t("toggle.flexible")}
                 </Toggle>
               </div>
             ) : (
               <>
+                {/* Priority badge – keep raw HARD/SOFT text for now */}
                 <Badge className="uppercase">{priority}</Badge>
+
                 <Badge
                   {...(isUnsupportedConstraint(constraint)
                     ? statusVariant("ERROR")
                     : statusVariant(constraint.status as ConstraintStatus))}
                 >
                   {isUnsupportedConstraint(constraint)
-                    ? "ERROR"
+                    ? ConstraintStatusEnum.ERROR
                     : constraint.status}
                 </Badge>
+
                 {constraint.status === "APPLIED" &&
                   (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
                     ?.fulfillment && (
-                    <Badge
-                      {...fulfillmentVariant(
-                        (constraint.jsonPayload as ConstraintJsonPayload)
-                          .fulfillment?.status
-                      )}
-                    >
-                      {
-                        fulfillmentVariant(
-                          (constraint.jsonPayload as ConstraintJsonPayload)
-                            .fulfillment?.status
-                        ).text
-                      }
-                    </Badge>
+                    <Badge {...fulfillmentData}>{fulfillmentData.text}</Badge>
                   )}
+
                 {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
                   ?.verificationMessage && (
                   <div className="text-sm text-gray-600 mt-1">
@@ -273,37 +301,39 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
             )}
           </div>
 
-          {/* Save button / Message panel (old 4th row) */}
+          {/* Save button / Message panel */}
           <div className="mt-4 flex items-center justify-between">
             {isEdit ? (
               <div className="flex items-center gap-2">
                 <Button onClick={handleSave} disabled={isLoading}>
-                  {isLoading ? "Interpreting..." : "Save"}
+                  {isLoading ? t("buttons.interpreting") : t("buttons.save")}
                 </Button>
                 <Button
                   variant="ghost"
                   onClick={() => setIsEdit(false)}
                   disabled={isLoading}
                 >
-                  Cancel
+                  {t("buttons.cancel")}
                 </Button>
               </div>
             ) : (
               <div className="text-gray-500 text-sm">
-                {constraintsQuery?.isFetching ? "Refreshing..." : ""}
+                {constraintsQuery?.isFetching ? t("status.refreshing") : ""}
               </div>
             )}
 
             {/* message panel: show error if present */}
             <div className="text-right">
               {error && (
-                <div className="text-red-600 text-sm">Error: {error}</div>
+                <div className="text-red-600 text-sm">
+                  {t("errors.prefix")} {error}
+                </div>
               )}
             </div>
           </div>
         </div>
 
-        {/* Right Column: More button (old 1st row) */}
+        {/* Right Column: More button */}
         <div className="shrink-0 flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -313,7 +343,9 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-40">
               {isEdit ? (
-                <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+                <DropdownMenuItem onClick={onDelete}>
+                  {t("menu.delete")}
+                </DropdownMenuItem>
               ) : (
                 <>
                   <DropdownMenuItem
@@ -322,9 +354,11 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                       onEdit?.();
                     }}
                   >
-                    Edit
+                    {t("menu.edit")}
                   </DropdownMenuItem>
-                  <DropdownMenuItem onClick={onDelete}>Delete</DropdownMenuItem>
+                  <DropdownMenuItem onClick={onDelete}>
+                    {t("menu.delete")}
+                  </DropdownMenuItem>
                 </>
               )}
             </DropdownMenuContent>
