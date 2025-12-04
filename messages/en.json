@@ -930,5 +930,11 @@
       "createFailed": "Failed to create constraint",
       "saveFailed": "Failed to save"
     }
+  },
+
+  "StaffSchedules": {
+    "title": "Schedules",
+    "loading": "Loading...",
+    "noAssignments": "No assignments for this week"
   }
 }

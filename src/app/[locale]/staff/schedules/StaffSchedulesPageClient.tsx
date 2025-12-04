@@ -1,0 +1,166 @@
+"use client";
+
+import React, { useState, useEffect } from "react";
+import CalendarView from "@/app/[locale]/scheduler/schedules/[id]/draft/components/CalendarView";
+import type { Assignment } from "@/types/schedule";
+import { Button } from "@/components/ui/button";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useTranslations } from "next-intl";
+
+const getCurrentWeekMonday = (): Date => {
+  const now = new Date();
+  const day = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  const diff = day === 0 ? -6 : 1 - day;
+  const monday = new Date(now);
+  monday.setDate(now.getDate() + diff);
+  monday.setHours(0, 0, 0, 0);
+  return monday;
+};
+
+const toLocalYMD = (d: Date): string => {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+};
+
+const formatWeekRange = (start: Date): string => {
+  const end = new Date(start);
+  end.setDate(start.getDate() + 6);
+  const startStr = start.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  const endStr = end.toLocaleDateString(undefined, {
+    month: "short",
+    day: "numeric",
+  });
+  const year = start.getFullYear();
+  return `${startStr} – ${endStr}, ${year}`;
+};
+
+const fetchAssignments = async (
+  start: Date,
+  end: Date
+): Promise<Assignment[]> => {
+  const startStr = toLocalYMD(start);
+  const endStr = toLocalYMD(end);
+
+  const res = await fetch(
+    `/api/staff/schedules?start=${startStr}&end=${endStr}`
+  );
+
+  if (!res.ok) {
+    throw new Error("Failed to fetch assignments");
+  }
+
+  const data: { assignments: Assignment[] } = await res.json();
+  return data.assignments;
+};
+
+export default function StaffSchedulesPageClient() {
+  const t = useTranslations("StaffSchedules");
+
+  const [weekStart, setWeekStart] = useState<Date>(getCurrentWeekMonday);
+  const [assignments, setAssignments] = useState<Assignment[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadAssignments = async () => {
+      setLoading(true);
+      try {
+        const start = weekStart;
+        const end = new Date(weekStart);
+        end.setDate(weekStart.getDate() + 6);
+        const data = await fetchAssignments(start, end);
+        setAssignments(data);
+      } catch (error) {
+        console.error("Error fetching assignments:", error);
+        setAssignments([]);
+      } finally {
+        setLoading(false);
+      }
+    };
+    void loadAssignments();
+  }, [weekStart]);
+
+  const goPrevWeek = () => {
+    setWeekStart((prev) => {
+      const newDate = new Date(prev);
+      newDate.setDate(prev.getDate() - 7);
+      return newDate;
+    });
+  };
+
+  const goNextWeek = () => {
+    setWeekStart((prev) => {
+      const newDate = new Date(prev);
+      newDate.setDate(prev.getDate() + 7);
+      return newDate;
+    });
+  };
+
+  const templates: Array<{
+    id: string;
+    code?: string | null;
+    startMinute?: number;
+    endMinute?: number;
+  }> = []; // Not needed for read-only view
+
+  return (
+    <div className="w-full lg:max-w-xxl lg:mx-0 px-3 sm:px-4 md:px-0">
+      {/* Title */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mt-2 mb-4">
+        <h1 className="text-xl sm:text-2xl font-bold text-center sm:text-left">
+          {t("title")}
+        </h1>
+      </div>
+
+      {/* Week Navigation Row */}
+      <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 sm:gap-4 mb-4">
+        <div className="flex items-center gap-2 sm:gap-3">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={goPrevWeek}
+            className="h-8 w-8 sm:h-9 sm:w-9"
+          >
+            <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+          </Button>
+
+          <div className="text-base sm:text-lg font-medium min-w-[180px] sm:min-w-[220px] text-center">
+            {formatWeekRange(weekStart)}
+          </div>
+
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={goNextWeek}
+            className="h-8 w-8 sm:h-9 sm:w-9"
+          >
+            <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
+          </Button>
+        </div>
+      </div>
+
+      {loading ? (
+        <div className="text-center py-6 sm:py-8 text-sm sm:text-base text-muted-foreground">
+          {t("loading")}
+        </div>
+      ) : assignments.length === 0 ? (
+        <div className="text-center py-6 sm:py-8 text-sm sm:text-base text-muted-foreground">
+          {t("noAssignments")}
+        </div>
+      ) : (
+        <div className="mt-2 sm:mt-4">
+          <CalendarView
+            scheduleId=""
+            assignments={assignments}
+            templates={templates}
+            locked={true}
+          />
+        </div>
+      )}
+    </div>
+  );
+}

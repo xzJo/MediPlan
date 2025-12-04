@@ -164,7 +164,7 @@
     "manageShifts": "班次管理",
     "schedules": "排班表",
     "leaveRequest": "请假申请",
-    "mySchedules": "我的排班",
+    "mySchedules": "排班表",
 
     "role": {
       "admin": "管理员",
@@ -923,5 +923,11 @@
       "createFailed": "创建约束失败",
       "saveFailed": "保存失败"
     }
+  },
+
+  "StaffSchedules": {
+    "title": "排班表",
+    "loading": "正在加载…",
+    "noAssignments": "本周没有排班"
   }
 }
