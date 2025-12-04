@@ -816,5 +816,84 @@
       "createFailed": "Failed to create schedule — check the console for details."
     },
     "fallbackName": "Schedule {id}"
+  },
+
+  "DraftSchedule": {
+    "labels": {
+      "versionLabel": "Version:",
+      "versionWithNumber": "Version {number}"
+    },
+    "placeholders": {
+      "selectVersion": "Select a version"
+    },
+    "buttons": {
+      "saveVersion": "Save Version",
+      "publish": "Publish",
+      "republish": "Republish",
+      "publishing": "Publishing...",
+      "addConstraint": "Add Constraint",
+      "verify": "Verify",
+      "verifying": "Verifying...",
+      "apply": "Apply",
+      "applying": "Applying..."
+    },
+    "headings": {
+      "constraints": "Constraints"
+    },
+    "tabs": {
+      "byShift": "By shift",
+      "byStaff": "By staff"
+    },
+    "alerts": {
+      "unavailability": {
+        "message": "There are new approved leaves that were not considered in",
+        "buttonIdle": "Regenerate schedule",
+        "buttonBusy": "Regenerating schedule..."
+      }
+    },
+    "messages": {
+      "noConstraints": "No constraints",
+      "verificationCompleted": "Verification completed: {verifiedCount} verified, {notFeasibleCount} not feasible.",
+      "publishSuccess": "Schedule published successfully",
+      "saveVersionSuccess": "Version saved successfully",
+      "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied."
+    },
+    "errors": {
+      "createConstraintHttp": "Failed to create constraint (HTTP {status})",
+      "generateBaselineHttp": "Failed to enqueue generate baseline (HTTP {status})",
+      "generateBaselineJobFailed": "Generate baseline job failed.",
+      "generateBaselineTimeout": "Generate baseline timed out. It may still be running in background.",
+      "verifyStartHttp": "Failed to start verification (HTTP {status})",
+      "verificationTimeout": "Verification timed out. It may still be running in background.",
+      "verificationPollingFailed": "Verification polling failed: {message}",
+      "verificationFailed": "Verification failed: {message}",
+      "applyStartHttp": "Failed to start apply (HTTP {status})",
+      "applyTimeout": "Apply timed out. It may still be running in background.",
+      "applyPollingFailed": "Apply polling failed: {message}",
+      "publishHttp": "Failed to publish (HTTP {status})",
+      "publishFailed": "Publish failed: {message}",
+      "regenerateWithUnavailabilityFailed": "Failed to regenerate schedule: {message}",
+      "leaveConflict": "Staff has approved leave on this day. Cannot assign shift.",
+      "saveVersionHttp": "Failed to save version (HTTP {status})",
+      "saveVersionFailed": "Save failed: {message}",
+      "leavesLoadFailed": "Failed to load approved leaves:"
+    }
+  },
+
+  "CalendarView": {
+    "headers": {
+      "staff": "Staff",
+      "shift": "Shift"
+    },
+    "labels": {
+      "onLeave": "On leave"
+    },
+    "leaveKinds": {
+      "fullDay": "full-day",
+      "partial": "partial"
+    },
+    "tooltips": {
+      "approvedLeave": "Approved {kind} leave"
+    }
   }
 }

@@ -809,5 +809,84 @@
       "createFailed": "创建排班表失败。请查看控制台获取详细信息。"
     },
     "fallbackName": "排班表 {id}"
+  },
+
+  "DraftSchedule": {
+    "labels": {
+      "versionLabel": "版本：",
+      "versionWithNumber": "版本 {number}"
+    },
+    "placeholders": {
+      "selectVersion": "选择一个版本"
+    },
+    "buttons": {
+      "saveVersion": "保存版本",
+      "publish": "发布",
+      "republish": "重新发布",
+      "publishing": "正在发布…",
+      "addConstraint": "新增约束",
+      "verify": "校验",
+      "verifying": "正在校验…",
+      "apply": "应用",
+      "applying": "正在应用…"
+    },
+    "headings": {
+      "constraints": "约束"
+    },
+    "tabs": {
+      "byShift": "按班次",
+      "byStaff": "按人员"
+    },
+    "alerts": {
+      "unavailability": {
+        "message": "有新的已批准请假未纳入",
+        "buttonIdle": "重新生成排班",
+        "buttonBusy": "正在重新生成排班…"
+      }
+    },
+    "messages": {
+      "noConstraints": "暂无约束",
+      "verificationCompleted": "校验完成：{verifiedCount} 条通过，{notFeasibleCount} 条不可行。",
+      "publishSuccess": "排班发布成功",
+      "saveVersionSuccess": "版本保存成功",
+      "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。"
+    },
+    "errors": {
+      "createConstraintHttp": "创建约束失败（HTTP {status}）",
+      "generateBaselineHttp": "生成基线任务入队失败（HTTP {status}）",
+      "generateBaselineJobFailed": "生成基线任务失败。",
+      "generateBaselineTimeout": "生成基线超时，任务可能仍在后台运行。",
+      "verifyStartHttp": "启动校验失败（HTTP {status}）",
+      "verificationTimeout": "校验超时，任务可能仍在后台运行。",
+      "verificationPollingFailed": "校验轮询失败：{message}",
+      "verificationFailed": "校验失败：{message}",
+      "applyStartHttp": "启动应用约束失败（HTTP {status}）",
+      "applyTimeout": "应用约束超时，任务可能仍在后台运行。",
+      "applyPollingFailed": "应用约束轮询失败：{message}",
+      "publishHttp": "发布失败（HTTP {status}）",
+      "publishFailed": "发布失败：{message}",
+      "regenerateWithUnavailabilityFailed": "重新生成排班失败：{message}",
+      "leaveConflict": "该员工当天已有批准的请假，无法安排班次。",
+      "saveVersionHttp": "保存版本失败（HTTP {status}）",
+      "saveVersionFailed": "保存失败：{message}",
+      "leavesLoadFailed": "加载已批准请假失败："
+    }
+  },
+
+  "CalendarView": {
+    "headers": {
+      "staff": "人员",
+      "shift": "班次"
+    },
+    "labels": {
+      "onLeave": "请假"
+    },
+    "leaveKinds": {
+      "fullDay": "全天",
+      "partial": "部分时间"
+    },
+    "tooltips": {
+      "approvedLeave": "已批准的{kind}请假"
+    }
   }
 }

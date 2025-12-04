@@ -23,6 +23,7 @@ import CalendarView from "./components/CalendarView";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useTranslations } from "next-intl";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -63,6 +64,8 @@ export default function DraftScheduleClient({
 
   const { scheduleQuery, constraintsQuery, versionsQuery } =
     useSchedule(scheduleId);
+
+  const t = useTranslations("DraftSchedule");
 
   const constraintsLoading =
     constraintsQuery.isLoading || constraintsQuery.isFetching;
@@ -125,6 +128,12 @@ export default function DraftScheduleClient({
     () => (versionsQuery.data as ScheduleVersion[] | undefined) ?? [],
     [versionsQuery.data]
   );
+
+  const getVersionNumber = (versionId: string): number => {
+    const index = versions.findIndex((v) => v.id === versionId);
+    if (index === -1) return versions.length;
+    return versions.length - index;
+  };
 
   useEffect(() => {
     if (versions.length === 0) {
@@ -272,11 +281,11 @@ export default function DraftScheduleClient({
       string,
       { code?: string; startMinute?: number; endMinute?: number }
     >();
-    for (const t of templatesFromServer) {
-      m.set(t.id, {
-        code: t.code,
-        startMinute: t.startMinute,
-        endMinute: t.endMinute,
+    for (const tTemplate of templatesFromServer) {
+      m.set(tTemplate.id, {
+        code: tTemplate.code,
+        startMinute: tTemplate.startMinute,
+        endMinute: tTemplate.endMinute,
       });
     }
     return m;
@@ -476,11 +485,14 @@ export default function DraftScheduleClient({
                 ? ({
                     ...c,
                     jsonPayload: {
-                      ...((c.jsonPayload as Record<string, unknown>) ?? {}),
+                      ...((c.jsonPayload as Record<string, unknown> | null) ??
+                        {}),
                       _status: "ERROR",
                       _error:
                         payload.error ??
-                        `Failed to create constraint (HTTP ${res.status})`,
+                        t("errors.createConstraintHttp", {
+                          status: res.status,
+                        }),
                     },
                   } as DynamicConstraint)
                 : c
@@ -591,7 +603,8 @@ export default function DraftScheduleClient({
         const body = await res.json().catch(() => ({}));
         if (!res.ok) {
           const errMsg =
-            body?.error ?? `Failed to enqueue (HTTP ${res.status})`;
+            body?.error ??
+            t("errors.generateBaselineHttp", { status: res.status });
 
           setJobError(errMsg);
           setGenerating(false);
@@ -641,7 +654,7 @@ export default function DraftScheduleClient({
                     const versionsResult = await versionsQuery.refetch?.();
                     await constraintsQuery.refetch?.();
 
-                    // Make sure we switch to the new version (assuming latest is at index 0)
+                    // Make sure we switch to the new version
                     const freshVersions =
                       (versionsResult?.data as ScheduleVersion[] | undefined) ??
                       [];
@@ -661,7 +674,8 @@ export default function DraftScheduleClient({
                       pollRef.current = null;
                     }
                     setGenerating(false);
-                    const errMsg = jobJson?.error ?? "Job failed";
+                    const errMsg: string =
+                      jobJson?.error ?? t("errors.generateBaselineJobFailed");
                     setJobError(errMsg);
                     reject(new Error(errMsg));
                     return;
@@ -681,7 +695,7 @@ export default function DraftScheduleClient({
               }
             }
 
-            // 2) Fallback: check assignments directly to catch cases where job result isn't yet parsed
+            // 2) Fallback: check assignments directly
             try {
               const aRes = await fetch(
                 `/api/schedules/${scheduleId}/assignments`
@@ -717,11 +731,10 @@ export default function DraftScheduleClient({
                 }
               }
             } catch (fallbackErr) {
-              // ignore fallback errors
               console.warn("assignments fallback check failed", fallbackErr);
             }
 
-            // 3) Additional fallback: detect new versions if assignments endpoint isn't available
+            // 3) Additional fallback: detect new versions
             {
               const latestVersions =
                 (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
@@ -744,15 +757,10 @@ export default function DraftScheduleClient({
                 window.clearInterval(pollRef.current);
                 pollRef.current = null;
               }
-              setJobError(
-                "Generate baseline timed out. It may still be running in background."
-              );
+              const timeoutMsg = t("errors.generateBaselineTimeout");
+              setJobError(timeoutMsg);
               setGenerating(false);
-              reject(
-                new Error(
-                  "Generate baseline timed out. It may still be running in background."
-                )
-              );
+              reject(new Error(timeoutMsg));
               return;
             }
           } catch (pollErr) {
@@ -760,7 +768,8 @@ export default function DraftScheduleClient({
           }
         }, pollInterval);
       } catch (err) {
-        setJobError(err instanceof Error ? err.message : String(err));
+        const msg = err instanceof Error ? err.message : String(err);
+        setJobError(msg);
         setGenerating(false);
         reject(err);
       }
@@ -801,7 +810,7 @@ export default function DraftScheduleClient({
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         const errMsg =
-          body?.error ?? `Failed to start verification (HTTP ${res.status})`;
+          body?.error ?? t("errors.verifyStartHttp", { status: res.status });
         toast.error(errMsg);
         setIsVerifying(false);
         return;
@@ -841,7 +850,10 @@ export default function DraftScheduleClient({
 
             setIsVerifying(false);
             toast.success(
-              `Verification completed: ${verifiedCount} verified, ${notFeasibleCount} not feasible.`
+              t("messages.verificationCompleted", {
+                verifiedCount,
+                notFeasibleCount,
+              })
             );
             return;
           }
@@ -849,9 +861,7 @@ export default function DraftScheduleClient({
           // Timeout handling
           if (Date.now() - startTime >= timeoutMs) {
             setIsVerifying(false);
-            toast.error(
-              "Verification timed out. It may still be running in background."
-            );
+            toast.error(t("errors.verificationTimeout"));
             return;
           }
 
@@ -860,7 +870,7 @@ export default function DraftScheduleClient({
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           setIsVerifying(false);
-          toast.error(`Verification polling failed: ${msg}`);
+          toast.error(t("errors.verificationPollingFailed", { message: msg }));
         }
       };
 
@@ -868,7 +878,7 @@ export default function DraftScheduleClient({
       setTimeout(poll, pollInterval);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(`Verification failed: ${msg}`);
+      toast.error(t("errors.verificationFailed", { message: msg }));
       setIsVerifying(false);
     }
   }
@@ -908,7 +918,7 @@ export default function DraftScheduleClient({
         if (!res.ok) {
           const body = await res.json().catch(() => ({}));
           const errMsg =
-            body?.error ?? `Failed to start apply (HTTP ${res.status})`;
+            body?.error ?? t("errors.applyStartHttp", { status: res.status });
           setIsApplying(false);
           reject(new Error(errMsg));
           return;
@@ -951,9 +961,9 @@ export default function DraftScheduleClient({
             const selectNewestVersion = () => {
               const freshVersions =
                 (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
-              const latest = pickLatestVersion(freshVersions);
-              if (latest) {
-                setSelectedVersion(latest);
+              const latestVersion = pickLatestVersion(freshVersions);
+              if (latestVersion) {
+                setSelectedVersion(latestVersion);
               }
             };
 
@@ -970,7 +980,6 @@ export default function DraftScheduleClient({
             }
 
             // Check if all those constraints have left VERIFIED status
-            // (e.g. APPLIED or ERROR/whatever you decide)
             const allNoLongerVerified = relevant.every(
               (c) => c.status !== "VERIFIED"
             );
@@ -993,11 +1002,7 @@ export default function DraftScheduleClient({
                 pollRef.current = null;
               }
               setIsApplying(false);
-              reject(
-                new Error(
-                  "Apply timed out. It may still be running in background."
-                )
-              );
+              reject(new Error(t("errors.applyTimeout")));
               return;
             }
           } catch (err) {
@@ -1007,7 +1012,13 @@ export default function DraftScheduleClient({
               pollRef.current = null;
             }
             setIsApplying(false);
-            reject(new Error(`Apply polling failed: ${msg}`));
+            reject(
+              new Error(
+                t("errors.applyPollingFailed", {
+                  message: msg,
+                })
+              )
+            );
           }
         }, pollInterval);
       } catch (err) {
@@ -1043,16 +1054,20 @@ export default function DraftScheduleClient({
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        const errMsg = body?.error ?? `Failed to publish (HTTP ${res.status})`;
+        const errMsg =
+          body?.error ??
+          t("errors.publishHttp", {
+            status: res.status,
+          });
         toast.error(errMsg);
       } else {
-        toast.success("Schedule published successfully");
+        toast.success(t("messages.publishSuccess"));
         router.refresh();
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       console.error("Publish error:", err);
-      toast.error(`Publish failed: ${msg}`);
+      toast.error(t("errors.publishFailed", { message: msg }));
     } finally {
       setIsPublishing(false);
     }
@@ -1071,9 +1086,9 @@ export default function DraftScheduleClient({
   const showConstraintsLoader = constraintsLoading && constraints.length === 0;
 
   const currentVersionLabel = selectedVersion
-    ? `Version ${
-        versions.length - versions.findIndex((v) => v.id === selectedVersion.id)
-      }`
+    ? t("labels.versionWithNumber", {
+        number: getVersionNumber(selectedVersion.id),
+      })
     : "";
 
   async function handleRegenerateWithNewUnavailability() {
@@ -1086,13 +1101,13 @@ export default function DraftScheduleClient({
       // 2. After a successful baseline generation, re-apply constraints
       await applyConstraintsAndWait();
 
-      // 3. Optionally, show a toast
-      toast.success(
-        "New version generated with updated unavailability and constraints applied."
-      );
+      // 3. Toast
+      toast.success(t("messages.regenerateWithUnavailabilitySuccess"));
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(`Failed to regenerate schedule: ${msg}`);
+      toast.error(
+        t("errors.regenerateWithUnavailabilityFailed", { message: msg })
+      );
     }
   }
 
@@ -1117,7 +1132,7 @@ export default function DraftScheduleClient({
 
     const leaveKey = `${finalStaffId}:${targetDateIso}`;
     if (leaveByStaffAndDate.has(leaveKey)) {
-      toast.error("Staff has approved leave on this day. Cannot assign shift.");
+      toast.error(t("errors.leaveConflict"));
       return;
     }
 
@@ -1148,14 +1163,17 @@ export default function DraftScheduleClient({
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         const errMsg =
-          body?.error ?? `Failed to save version (HTTP ${res.status})`;
+          body?.error ??
+          t("errors.saveVersionHttp", {
+            status: res.status,
+          });
         toast.error(errMsg);
         return;
       }
 
       const newVersion = await res.json();
       console.log("Saved version:", newVersion);
-      toast.success("Version saved successfully");
+      toast.success(t("messages.saveVersionSuccess"));
 
       // Refetch versions and select the new one
       const versionsResult = await versionsQuery.refetch?.();
@@ -1167,7 +1185,7 @@ export default function DraftScheduleClient({
       }
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(`Save failed: ${msg}`);
+      toast.error(t("errors.saveVersionFailed", { message: msg }));
     }
   }
 
@@ -1176,20 +1194,25 @@ export default function DraftScheduleClient({
       {/* Top Panel */}
       <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <label className="text-sm font-medium">Version:</label>
+          <label className="text-sm font-medium">
+            {t("labels.versionLabel")}
+          </label>
           <Select
             value={selectedVersion?.id}
             onValueChange={handleVersionChange}
             disabled={versions.length === 0}
           >
             <SelectTrigger className="w-full sm:w-[180px]">
-              <SelectValue placeholder="Select a version" />
+              <SelectValue
+                placeholder={t("placeholders.selectVersion") as string}
+              />
             </SelectTrigger>
             <SelectContent>
               {versions.map((v, idx) => (
-                // Label so latest (index 0) becomes the highest number: Version {versions.length - idx}
                 <SelectItem key={v.id} value={v.id}>
-                  {`Version ${versions.length - idx}`}
+                  {t("labels.versionWithNumber", {
+                    number: versions.length - idx,
+                  })}
                 </SelectItem>
               ))}
             </SelectContent>
@@ -1203,7 +1226,7 @@ export default function DraftScheduleClient({
             disabled={!hasConstraintChanges && !hasCalendarChanges}
             size="sm"
           >
-            Save Version
+            {t("buttons.saveVersion")}
           </Button>
           <Button
             variant="outline"
@@ -1212,10 +1235,10 @@ export default function DraftScheduleClient({
             size="sm"
           >
             {scheduleData.status === "POSTED"
-              ? "Republish"
+              ? t("buttons.republish")
               : isPublishing
-              ? "Publishing..."
-              : "Publish"}
+              ? t("buttons.publishing")
+              : t("buttons.publish")}
           </Button>
         </div>
       </div>
@@ -1223,9 +1246,8 @@ export default function DraftScheduleClient({
       {isVersionStaleDueToUnavailability && (
         <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            There are new approved leaves that were not considered in{" "}
-            <span className="font-semibold"> {currentVersionLabel}</span>.
-            Regenerate the schedule to take them into account.
+            {t("alerts.unavailability.message")}{" "}
+            <span className="font-semibold"> {currentVersionLabel}</span>
           </div>
           <Button
             size="sm"
@@ -1233,7 +1255,9 @@ export default function DraftScheduleClient({
             onClick={handleRegenerateWithNewUnavailability}
             disabled={generating || isApplying || isVerifying || isInterpreting}
           >
-            {generating ? "Regenerating schedule..." : "Regenerate schedule"}
+            {generating
+              ? t("alerts.unavailability.buttonBusy")
+              : t("alerts.unavailability.buttonIdle")}
           </Button>
         </div>
       )}
@@ -1243,7 +1267,7 @@ export default function DraftScheduleClient({
         {/* Left Panel: Constraints */}
         <div className="w-full xl:w-1/3 space-y-4 min-w-0">
           <h2 className="text-lg md:text-xl font-semibold flex items-center gap-2">
-            <span>Constraints</span>
+            <span>{t("headings.constraints")}</span>
           </h2>
           <div className="flex flex-wrap gap-2">
             <Button
@@ -1251,7 +1275,7 @@ export default function DraftScheduleClient({
               disabled={isInterpreting}
               size="sm"
             >
-              Add Constraint
+              {t("buttons.addConstraint")}
             </Button>
             <Button
               variant="outline"
@@ -1259,7 +1283,7 @@ export default function DraftScheduleClient({
               disabled={isInterpreting || isVerifying || !hasPendingConstraints}
               size="sm"
             >
-              {isVerifying ? "Verifying..." : "Verify"}
+              {isVerifying ? t("buttons.verifying") : t("buttons.verify")}
             </Button>
             <Button
               variant="outline"
@@ -1267,7 +1291,7 @@ export default function DraftScheduleClient({
               disabled={isInterpreting || isApplying || !hasVerifiedConstraints}
               size="sm"
             >
-              {isApplying ? "Applying..." : "Apply"}
+              {isApplying ? t("buttons.applying") : t("buttons.apply")}
             </Button>
           </div>
 
@@ -1279,7 +1303,7 @@ export default function DraftScheduleClient({
               </div>
             ) : constraints.length === 0 ? (
               <div className="text-sm text-muted-foreground">
-                No constraints
+                {t("messages.noConstraints")}
               </div>
             ) : (
               constraints.map((c) => (
@@ -1310,8 +1334,8 @@ export default function DraftScheduleClient({
               onValueChange={(val) => setViewMode(val as CalendarViewMode)}
             >
               <TabsList className="flex flex-wrap">
-                <TabsTrigger value="SHIFT">By shift</TabsTrigger>
-                <TabsTrigger value="STAFF">By staff</TabsTrigger>
+                <TabsTrigger value="SHIFT">{t("tabs.byShift")}</TabsTrigger>
+                <TabsTrigger value="STAFF">{t("tabs.byStaff")}</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
@@ -1320,7 +1344,7 @@ export default function DraftScheduleClient({
             {/* Optional: small indicator if leave loading failed */}
             {leavesError && (
               <div className="mb-2 text-xs text-red-600">
-                Failed to load approved leaves: {leavesError}
+                {t("errors.leavesLoadFailed")} {leavesError}
               </div>
             )}
 

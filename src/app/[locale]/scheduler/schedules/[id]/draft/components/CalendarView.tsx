@@ -3,6 +3,7 @@
 
 import React, { useMemo, useState, useRef } from "react";
 import type { Assignment as AssignmentType } from "@/types/schedule";
+import { useTranslations } from "next-intl";
 
 type CalendarLeave = {
   id: string;
@@ -51,6 +52,8 @@ export default function CalendarView({
   viewMode = "SHIFT",
   onAssignmentUpdate,
 }: CalendarViewProps) {
+  const t = useTranslations("CalendarView");
+
   console.log("CalendarView assignments prop:", assignments);
   console.log("CalendarView approvedLeaves prop:", approvedLeaves);
   console.log("CalendarView viewMode:", viewMode);
@@ -117,10 +120,10 @@ export default function CalendarView({
     const map = new Map<string, { id: string; code: string }>();
 
     // From templates prop
-    for (const t of templates) {
-      map.set(t.id, {
-        id: t.id,
-        code: t.code ?? t.id,
+    for (const tTemplate of templates) {
+      map.set(tTemplate.id, {
+        id: tTemplate.id,
+        code: tTemplate.code ?? tTemplate.id,
       });
     }
 
@@ -274,13 +277,20 @@ export default function CalendarView({
     setDraggingId(null);
   }
 
+  const getLeaveKindLabel = (kind: CalendarLeave["kind"]): string => {
+    if (kind === "FULL_DAY") {
+      return t("leaveKinds.fullDay");
+    }
+    return t("leaveKinds.partial");
+  };
+
   return (
     <div className="w-full max-w-full overflow-x-auto overflow-y-auto border rounded">
       <table className="min-w-[640px] md:min-w-full w-full table-auto border-collapse">
         <thead className="bg-gray-50">
           <tr>
             <th className="w-24 sm:w-40 md:w-52 p-2 text-left text-xs sm:text-sm">
-              {viewMode === "STAFF" ? "Staff" : "Shift"}
+              {viewMode === "STAFF" ? t("headers.staff") : t("headers.shift")}
             </th>
             {dateKeys.map((iso) => {
               const d = new Date(iso);
@@ -327,10 +337,12 @@ export default function CalendarView({
                             <div
                               key={lr.id}
                               className="p-1 rounded text-[10px] sm:text-[11px] border bg-red-50 text-red-700"
-                              title={`Approved ${lr.kind.toLowerCase()} leave`}
+                              title={t("tooltips.approvedLeave", {
+                                kind: getLeaveKindLabel(lr.kind),
+                              })}
                             >
                               <div className="font-medium leading-tight">
-                                On leave
+                                {t("labels.onLeave")}
                               </div>
                             </div>
                           ))}
