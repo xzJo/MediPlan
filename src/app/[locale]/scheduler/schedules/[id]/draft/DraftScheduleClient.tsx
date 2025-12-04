@@ -1172,17 +1172,17 @@ export default function DraftScheduleClient({
   }
 
   return (
-    <div className="p-4 space-y-6">
+    <div className="w-full lg:max-w-xxl lg:mx-0">
       {/* Top Panel */}
-      <div className="flex justify-between items-center gap-4">
-        <div className="flex items-center gap-2">
+      <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
           <label className="text-sm font-medium">Version:</label>
           <Select
             value={selectedVersion?.id}
             onValueChange={handleVersionChange}
             disabled={versions.length === 0}
           >
-            <SelectTrigger className="w-[180px]">
+            <SelectTrigger className="w-full sm:w-[180px]">
               <SelectValue placeholder="Select a version" />
             </SelectTrigger>
             <SelectContent>
@@ -1195,12 +1195,13 @@ export default function DraftScheduleClient({
             </SelectContent>
           </Select>
         </div>
-        <div>
+        <div className="flex flex-wrap gap-2 justify-end">
           <Button
             variant="outline"
-            className="mr-2"
+            className="mr-0 md:mr-2"
             onClick={handleSaveVersion}
             disabled={!hasConstraintChanges && !hasCalendarChanges}
+            size="sm"
           >
             Save Version
           </Button>
@@ -1208,6 +1209,7 @@ export default function DraftScheduleClient({
             variant="outline"
             onClick={handlePublish}
             disabled={isPublishing || !canPublish}
+            size="sm"
           >
             {scheduleData.status === "POSTED"
               ? "Republish"
@@ -1219,7 +1221,7 @@ export default function DraftScheduleClient({
       </div>
 
       {isVersionStaleDueToUnavailability && (
-        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md px-4 py-2 text-sm flex items-center justify-between gap-3">
+        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
             There are new approved leaves that were not considered in{" "}
             <span className="font-semibold"> {currentVersionLabel}</span>.
@@ -1237,20 +1239,25 @@ export default function DraftScheduleClient({
       )}
 
       {/* Main Panels */}
-      <div className="flex gap-6">
+      <div className="flex flex-col gap-6 xl:flex-row mt-4">
         {/* Left Panel: Constraints */}
-        <div className="w-3/10 space-y-4">
-          <h2 className="text-xl font-semibold flex items-center gap-2">
+        <div className="w-full xl:w-1/3 space-y-4 min-w-0">
+          <h2 className="text-lg md:text-xl font-semibold flex items-center gap-2">
             <span>Constraints</span>
           </h2>
-          <div className="flex gap-2">
-            <Button onClick={handleAddConstraint} disabled={isInterpreting}>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              onClick={handleAddConstraint}
+              disabled={isInterpreting}
+              size="sm"
+            >
               Add Constraint
             </Button>
             <Button
               variant="outline"
               onClick={handleVerifyConstraints}
               disabled={isInterpreting || isVerifying || !hasPendingConstraints}
+              size="sm"
             >
               {isVerifying ? "Verifying..." : "Verify"}
             </Button>
@@ -1258,6 +1265,7 @@ export default function DraftScheduleClient({
               variant="outline"
               onClick={handleApplyConstraints}
               disabled={isInterpreting || isApplying || !hasVerifiedConstraints}
+              size="sm"
             >
               {isApplying ? "Applying..." : "Apply"}
             </Button>
@@ -1289,9 +1297,11 @@ export default function DraftScheduleClient({
         </div>
 
         {/* Right Panel: Assignments (CALENDAR) */}
-        <div className="w-7/10 space-y-4">
+        <div className="w-full xl:w-2/3 space-y-4 min-w-0">
           {jobError && (
-            <div className="text-sm text-red-600 mt-2">{jobError}</div>
+            <div className="text-sm text-red-600 mt-2 break-words">
+              {jobError}
+            </div>
           )}
 
           <div className="flex justify-start">
@@ -1299,14 +1309,14 @@ export default function DraftScheduleClient({
               value={viewMode}
               onValueChange={(val) => setViewMode(val as CalendarViewMode)}
             >
-              <TabsList>
+              <TabsList className="flex flex-wrap">
                 <TabsTrigger value="SHIFT">By shift</TabsTrigger>
                 <TabsTrigger value="STAFF">By staff</TabsTrigger>
               </TabsList>
             </Tabs>
           </div>
 
-          <div className="border rounded p-4 max-h-[600px] overflow-y-auto bg-card text-card-foreground shadow-sm">
+          <div className="border rounded p-3 md:p-4 max-h-[420px] md:max-h-[600px] overflow-y-auto overflow-x-auto bg-card text-card-foreground shadow-sm">
             {/* Optional: small indicator if leave loading failed */}
             {leavesError && (
               <div className="mb-2 text-xs text-red-600">

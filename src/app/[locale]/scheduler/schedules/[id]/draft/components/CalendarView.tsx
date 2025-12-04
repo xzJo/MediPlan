@@ -28,7 +28,7 @@ type CalendarViewProps = {
   approvedLeaves?: CalendarLeave[];
   scheduleStartDate?: string | Date | null;
   scheduleEndDate?: string | Date | null;
-  viewMode?: CalendarViewMode; // ⬅️ NEW
+  viewMode?: CalendarViewMode;
   onAssignmentUpdate?: (
     draggedId: string,
     targetDateIso: string,
@@ -40,19 +40,6 @@ type CalendarViewProps = {
 // Local helper type to add a normalized ISO date field
 type AssignmentWithIso = AssignmentType & { dateIso: string };
 
-/**
- * Minimal calendar grid.
- *
- * viewMode = "STAFF"
- *   - columns: dates
- *   - rows: staff
- *   - cell content: shift template code
- *
- * viewMode = "SHIFT"
- *   - columns: dates
- *   - rows: shift templates
- *   - cell content: staff names
- */
 export default function CalendarView({
   scheduleId,
   assignments,
@@ -256,7 +243,6 @@ export default function CalendarView({
     return map;
   }, [approvedLeaves]);
 
-  // targetStaffId is used in STAFF view; targetTemplateId in SHIFT view.
   function handleDrop(
     targetDateIso: string,
     targetStaffId: string | null,
@@ -276,8 +262,6 @@ export default function CalendarView({
       return;
     }
 
-    // In STAFF view we change staff and keep template.
-    // In SHIFT view we change template and keep staff.
     const finalStaffId = targetStaffId ?? dragged.staffId;
     const finalTemplateId = targetTemplateId ?? dragged.templateId;
 
@@ -291,17 +275,20 @@ export default function CalendarView({
   }
 
   return (
-    <div className="overflow-auto border rounded">
-      <table className="w-full table-fixed">
+    <div className="w-full max-w-full overflow-x-auto overflow-y-auto border rounded">
+      <table className="min-w-[640px] md:min-w-full w-full table-auto border-collapse">
         <thead className="bg-gray-50">
           <tr>
-            <th className="w-48 p-2 text-left">
+            <th className="w-24 sm:w-40 md:w-52 p-2 text-left text-xs sm:text-sm">
               {viewMode === "STAFF" ? "Staff" : "Shift"}
             </th>
             {dateKeys.map((iso) => {
               const d = new Date(iso);
               return (
-                <th key={iso} className="p-2 text-center text-sm">
+                <th
+                  key={iso}
+                  className="p-1.5 sm:p-2 text-center text-[10px] sm:text-xs md:text-sm"
+                >
                   {d.toLocaleDateString(undefined, {
                     weekday: "short",
                     month: "short",
@@ -315,10 +302,11 @@ export default function CalendarView({
 
         <tbody>
           {viewMode === "STAFF"
-            ? // ----------------------- STAFF VIEW -----------------------
-              staffRows.map((row) => (
+            ? staffRows.map((row) => (
                 <tr key={row.id} className="border-t">
-                  <td className="p-2 align-top">{row.name}</td>
+                  <td className="p-2 align-top text-xs sm:text-sm break-words">
+                    {row.name}
+                  </td>
                   {dateKeys.map((iso) => {
                     const cellAssignments = normalizedAssignments.filter(
                       (a) => a.dateIso === iso && a.staffId === row.id
@@ -330,39 +318,39 @@ export default function CalendarView({
                     return (
                       <td
                         key={`${row.id}-${iso}`}
-                        className="p-1 align-top h-28"
+                        className="p-1 sm:p-1.5 align-top h-20 sm:h-24 md:h-28"
                         onDragOver={(e) => e.preventDefault()}
                         onDrop={() => void handleDrop(iso, row.id, null)}
                       >
                         <div className="space-y-1">
-                          {/* Leave badges (only make sense in STAFF view) */}
                           {cellLeaves.map((lr) => (
                             <div
                               key={lr.id}
-                              className="p-1 rounded text-[11px] border bg-red-50 text-red-700"
+                              className="p-1 rounded text-[10px] sm:text-[11px] border bg-red-50 text-red-700"
                               title={`Approved ${lr.kind.toLowerCase()} leave`}
                             >
-                              <div className="font-medium">On leave</div>
+                              <div className="font-medium leading-tight">
+                                On leave
+                              </div>
                             </div>
                           ))}
 
-                          {/* Shift assignments – show template code */}
                           {cellAssignments.map((a) => (
                             <div
                               key={a.id}
                               draggable={!a.locked}
                               onDragStart={() => setDraggingId(a.id)}
-                              className={`p-1 rounded text-xs border bg-white ${
+                              className={`p-1 rounded text-[10px] sm:text-xs border bg-white ${
                                 a.locked ? "opacity-60" : ""
                               }`}
                               title={`${a.staffName ?? a.staffId} • ${
                                 a.templateCode ?? a.templateId
                               }`}
                             >
-                              <div className="font-medium">
+                              <div className="font-medium leading-tight">
                                 {a.templateCode ?? a.templateId}
                               </div>
-                              <div className="text-muted-foreground text-[11px]">
+                              <div className="text-muted-foreground text-[9px] sm:text-[11px] truncate">
                                 {a.staffName}
                               </div>
                             </div>
@@ -373,10 +361,11 @@ export default function CalendarView({
                   })}
                 </tr>
               ))
-            : // ----------------------- SHIFT VIEW -----------------------
-              shiftRows.map((row) => (
+            : shiftRows.map((row) => (
                 <tr key={row.id} className="border-t">
-                  <td className="p-2 align-top">{row.code}</td>
+                  <td className="p-2 align-top text-xs sm:text-sm break-words">
+                    {row.code}
+                  </td>
                   {dateKeys.map((iso) => {
                     const cellAssignments = normalizedAssignments.filter(
                       (a) => a.dateIso === iso && a.templateId === row.id
@@ -385,28 +374,24 @@ export default function CalendarView({
                     return (
                       <td
                         key={`${row.id}-${iso}`}
-                        className="p-1 align-top h-28"
+                        className="p-1 sm:p-1.5 align-top h-20 sm:h-24 md:h-28"
                         onDragOver={(e) => e.preventDefault()}
-                        onDrop={() =>
-                          // In SHIFT view we keep dragged staff, change date + template
-                          void handleDrop(iso, null, row.id)
-                        }
+                        onDrop={() => void handleDrop(iso, null, row.id)}
                       >
                         <div className="space-y-1">
-                          {/* In SHIFT view, we only show staff names inside the cell */}
                           {cellAssignments.map((a) => (
                             <div
                               key={a.id}
                               draggable={!a.locked}
                               onDragStart={() => setDraggingId(a.id)}
-                              className={`p-1 rounded text-xs border bg-white ${
+                              className={`p-1 rounded text-[10px] sm:text-xs border bg-white ${
                                 a.locked ? "opacity-60" : ""
                               }`}
                               title={`${a.staffName ?? a.staffId} • ${
                                 a.templateCode ?? row.code
                               }`}
                             >
-                              <div className="font-medium">
+                              <div className="font-medium leading-tight truncate">
                                 {a.staffName ?? a.staffId}
                               </div>
                             </div>
