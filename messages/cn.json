@@ -85,13 +85,15 @@
     "errors": {
       "missingToken": "邀请令牌缺失或无效。",
       "loadFailed": "加载邀请信息失败。",
-      "invalidTokenGeneric": "无效的邀请令牌。"
+      "invalidTokenGeneric": "无效的邀请令牌。",
+      "requestFailed": "无法发送新的邀请，请稍后重试。"
     },
     "status": {
       "accepted": "该邀请已被接受，您现在可以登录。",
       "expired": "该邀请已过期，请联系管理员重新发送。",
       "revoked": "该邀请已被撤销，请联系管理员。"
     },
+    "expiredMessage": "此邀请已过期。您可以在下方请求新的邀请。",
     "labels": {
       "password": "新密码",
       "confirm": "确认密码"
@@ -103,14 +105,17 @@
       "setPassword": "设置密码",
       "saving": "正在保存…",
       "cancel": "取消",
-      "goToLogin": "前往登录"
+      "goToLogin": "前往登录",
+      "requestNewInvite": "请求新的邀请",
+      "requesting": "请求中..."
     },
     "toasts": {
       "passwordTooShort": "密码长度至少为 8 个字符。",
       "passwordsMismatch": "两次输入的密码不一致。",
       "successSet": "密码已设置，您现在可以登录。",
       "serverError": "无法完成邀请。",
-      "networkError": "网络错误。"
+      "networkError": "网络错误。",
+      "newInviteRequested": "新的邀请已发送到您的邮箱。"
     },
     "aria": {
       "showPassword": "显示密码",

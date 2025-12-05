@@ -56,6 +56,8 @@ export default function AcceptInviteClient({ token }: Props) {
 
   const [isSubmitting, startTransition] = useTransition();
 
+  const [isRequesting, startRequestTransition] = useTransition();
+
   useEffect(() => {
     // Uses cancelled to avoid updating state if the user navigates away before the request finishes.
     let cancelled = false;
@@ -148,6 +150,30 @@ export default function AcceptInviteClient({ token }: Props) {
     });
   };
 
+  const handleRequestNewInvite = () => {
+    startRequestTransition(async () => {
+      try {
+        const res = await fetch("/api/auth/request-new-invite", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Accept: "application/json",
+          },
+          body: JSON.stringify({ token: effectiveToken }),
+        });
+        const data = await res.json();
+
+        if (data.ok) {
+          toast.success(t("toasts.newInviteRequested"));
+        } else {
+          setErrorMsg(data.detail ?? data.error ?? t("errors.requestFailed"));
+        }
+      } catch (err) {
+        setErrorMsg((err as Error)?.message ?? t("errors.networkError"));
+      }
+    });
+  };
+
   const roleLabel = invite
     ? t(`role.${invite.role}` as const).toLowerCase()
     : "";
@@ -170,8 +196,8 @@ export default function AcceptInviteClient({ token }: Props) {
                 {loading
                   ? t("titleChecking")
                   : invite?.status === "PENDING"
-                    ? t("titleSetPassword")
-                    : t("titleStatus")}
+                  ? t("titleSetPassword")
+                  : t("titleStatus")}
               </h1>
               {!loading && invite?.status === "PENDING" && (
                 <p className="mt-2 text-sm text-muted-foreground">
@@ -298,6 +324,24 @@ export default function AcceptInviteClient({ token }: Props) {
                   {t("buttons.cancel")}
                 </Button>
               </form>
+            )}
+
+            {!loading && invite && invite.status === "EXPIRED" && (
+              <div className="space-y-6">
+                <Alert variant="destructive" className="mb-6">
+                  <AlertCircle className="h-4 w-4" />
+                  <AlertDescription>{t("expiredMessage")}</AlertDescription>
+                </Alert>
+                <Button
+                  onClick={handleRequestNewInvite}
+                  disabled={isRequesting}
+                  className="h-11 w-full bg-primary text-primary-foreground hover:bg-primary/90 disabled:opacity-60"
+                >
+                  {isRequesting
+                    ? t("buttons.requesting")
+                    : t("buttons.requestNewInvite")}
+                </Button>
+              </div>
             )}
           </div>
         </section>
