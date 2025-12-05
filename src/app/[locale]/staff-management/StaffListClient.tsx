@@ -317,6 +317,7 @@ export function StaffListClient({
           beginEdit={beginEdit}
           inviteSelected={inviteSelected}
           askDelete={() => askDelete(Array.from(selected))}
+          showInvite={tab === "NOT_INVITED"}
           t={t}
         />
       </div>
@@ -338,6 +339,7 @@ export function StaffListClient({
           beginEdit={beginEdit}
           inviteOne={inviteOne}
           askDelete={askDelete}
+          showInvite={tab === "NOT_INVITED"}
           t={t}
         />
       </div>

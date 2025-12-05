@@ -93,7 +93,7 @@ export async function fetchDepartmentsAndLevels(): Promise<{
 /** ===== Viewer perms ===== */
 export async function fetchViewerPerms() {
   const { role } = await getViewerContext();
-  return { canInvite: role === "admin" } as const;
+  return { canInvite: role === "admin" || role === "scheduler" } as const;
 }
 
 /** ===== Bulk update schema & action ===== */

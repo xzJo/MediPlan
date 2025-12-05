@@ -38,6 +38,7 @@ interface StaffTableProps {
   beginEdit: (ids?: string[]) => void;
   inviteOne: (id: string) => void;
   askDelete: (ids: string[]) => void;
+  showInvite: boolean;
   t: (key: string) => string;
 }
 
@@ -57,6 +58,7 @@ export function StaffTable({
   beginEdit,
   inviteOne,
   askDelete,
+  showInvite,
   t,
 }: StaffTableProps) {
   return (
@@ -312,9 +314,11 @@ export function StaffTable({
                           <DropdownMenuItem onClick={() => beginEdit([r.id])}>
                             {t("actions.edit")}
                           </DropdownMenuItem>
-                          <DropdownMenuItem onClick={() => inviteOne(r.id)}>
-                            {t("actions.invite")}
-                          </DropdownMenuItem>
+                          {showInvite && (
+                            <DropdownMenuItem onClick={() => inviteOne(r.id)}>
+                              {t("actions.invite")}
+                            </DropdownMenuItem>
+                          )}
                           <DropdownMenuItem
                             onClick={() => askDelete([r.id])}
                             className="text-destructive focus:text-destructive"

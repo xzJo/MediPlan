@@ -9,6 +9,7 @@ interface ActionsBarProps {
   selected: Set<string>;
   isEditing: boolean;
   canInvite: boolean;
+  showInvite: boolean;
   beginEdit: () => void;
   inviteSelected: () => void;
   askDelete: () => void;
@@ -19,6 +20,7 @@ export function ActionsBar({
   selected,
   isEditing,
   canInvite,
+  showInvite,
   beginEdit,
   inviteSelected,
   askDelete,
@@ -36,14 +38,16 @@ export function ActionsBar({
       >
         {t("actions.edit")}
       </Button>
-      <Button
-        variant="secondary"
-        className="w-auto sm:w-full md:w-auto"
-        onClick={inviteSelected}
-        disabled={!hasSelection || !canInvite}
-      >
-        {t("actions.invite")}
-      </Button>
+      {showInvite && (
+        <Button
+          variant="secondary"
+          className="w-auto sm:w-full md:w-auto"
+          onClick={inviteSelected}
+          disabled={!hasSelection || !canInvite}
+        >
+          {t("actions.invite")}
+        </Button>
+      )}
       <Button
         variant="secondary"
         className="w-auto sm:w-full md:w-auto"
