@@ -385,6 +385,12 @@
     "inviteDbFailed": "{count} 个创建失败（数据库错误）。",
     "forbiddenInvite": "您没有发送邀请的权限。",
 
+    "toasts": {
+      "inviteSuccess": "邀请发送成功",
+      "inviteFailed": "发送邀请失败",
+      "invitePartial": "部分邀请发送成功"
+    },
+
     "importDialogTitle": "导入员工",
     "importDialogHelp": "上传 CSV 或 Excel 文件（.csv、.xls、.xlsx）。下一步系统会提示您将列映射到表头。",
     "upload": "上传",

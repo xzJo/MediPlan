@@ -389,7 +389,13 @@
     "inviteAlreadyPending": "{count} already had a pending invite.",
     "inviteNoEmail": "{count} missing email address.",
     "inviteDbFailed": "{count} failed to create (database error).",
-    "forbiddenInvite": "You don’t have permission to send invites.",
+    "forbiddenInvite": "You don't have permission to send invites.",
+
+    "toasts": {
+      "inviteSuccess": "Invites sent successfully",
+      "inviteFailed": "Failed to send invites",
+      "invitePartial": "Some invites sent successfully"
+    },
 
     "importDialogTitle": "Import staff",
     "importDialogHelp": "Upload a CSV or Excel file (.csv, .xls, .xlsx). You'll be asked to map columns to headers in the next step.",

@@ -3,6 +3,7 @@
 
 import { useState, useMemo, useTransition } from "react";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 import { StaffItem, Option, EditRow, TabValue } from "./types";
 import { updateStaffBulk, deleteStaffBulk, inviteStaffBulk } from "./actions";
 import { FiltersBar } from "./components/FiltersBar";
@@ -248,13 +249,33 @@ export function StaffListClient({
     const ids = Array.from(selected);
     if (!ids.length) return;
     startTransition(async () => {
-      await inviteStaffBulk(ids);
+      const res = await inviteStaffBulk(ids);
+      if (res.ok) {
+        if (res.created > 0) {
+          toast.success(t("toasts.inviteSuccess"));
+        }
+        if (res.failed.length > 0) {
+          toast.error(t("toasts.inviteFailed"));
+        }
+      } else {
+        toast.error(res.detail || t("toasts.inviteFailed"));
+      }
     });
   };
 
   const inviteOne = (id: string) => {
     startTransition(async () => {
-      await inviteStaffBulk([id]);
+      const res = await inviteStaffBulk([id]);
+      if (res.ok) {
+        if (res.created > 0) {
+          toast.success(t("toasts.inviteSuccess"));
+        }
+        if (res.failed.length > 0) {
+          toast.error(t("toasts.inviteFailed"));
+        }
+      } else {
+        toast.error(res.detail || t("toasts.inviteFailed"));
+      }
     });
   };
 

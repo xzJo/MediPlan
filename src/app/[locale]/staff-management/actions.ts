@@ -202,7 +202,7 @@ function mapStaffRoleToInvite(role: "STAFF" | "SCHEDULER"): JobRole {
 export async function inviteStaffBulk(staffIds: string[]) {
   const { hospitalId, role: viewerRole } = await getViewerContext();
   const locale = (await getLocale().catch(() => "en")) ?? "en";
-  if (viewerRole !== "admin") {
+  if (viewerRole === "staff") {
     return {
       ok: false,
       error: "forbidden",
