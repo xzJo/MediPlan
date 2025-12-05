@@ -28,6 +28,14 @@ interface UserProfile {
   role: "admin" | "staff" | "scheduler";
 }
 
+function stripLocale(path: string) {
+  const parts = path.split("/");
+  if (parts.length > 1 && (parts[1] === "en" || parts[1] === "cn")) {
+    return "/" + parts.slice(2).join("/");
+  }
+  return path;
+}
+
 function TopNavSkeleton() {
   return (
     <nav className="bg-white border-b px-4 sm:px-6 py-3 animate-pulse">
@@ -126,7 +134,7 @@ export function TopNav() {
           {/* Desktop Links */}
           <div className="hidden md:flex gap-6">
             {links.map((link) => {
-              const isActive = pathname === link.href;
+              const isActive = stripLocale(pathname).startsWith(link.href);
               return (
                 <Link
                   key={link.href}
