@@ -7,6 +7,8 @@ import { ShiftDemandUpdateSchema } from "../schema";
 import { AppRole, JobRole } from "@/generated/prisma";
 import { z } from "zod";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;

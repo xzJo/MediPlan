@@ -5,6 +5,8 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole } from "@/generated/prisma";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;
@@ -24,8 +26,17 @@ interface UserContext {
   staff: { id: string; role: string; departmentId: string | null } | null;
 }
 
+interface RouteParams {
+  id: string;
+}
+
+interface ScheduleRouteContext {
+  params: Promise<RouteParams>;
+}
+
 async function getUserContext(): Promise<UserContext> {
-  const raw = await cookies();
+  // cookies() is synchronous
+  const raw = cookies();
   const cookieStore = raw as unknown as CookieStoreLike;
 
   const supabase = createServerClient(
@@ -71,14 +82,10 @@ async function getUserContext(): Promise<UserContext> {
   };
 }
 
-export async function GET(
-  req: NextRequest,
-  context: { params: { id: string } }
-) {
+export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
   try {
     const userContext = await getUserContext();
-    const { params } = context;
-    const scheduleId = params.id;
+    const { id: scheduleId } = await context.params;
 
     const schedule = await prisma.schedule.findUnique({
       where: { id: scheduleId },
@@ -98,7 +105,6 @@ export async function GET(
         { status: 404 }
       );
 
-    // Check if user belongs to the same hospital
     if (schedule.hospitalId !== userContext.hospitalId) {
       return NextResponse.json(
         { success: false, error: "Forbidden" },
@@ -106,7 +112,6 @@ export async function GET(
       );
     }
 
-    // Calculate latestUnavailabilityUpdatedAt
     const latestUnavailabilityUpdatedAt = await prisma.leaveRequest.aggregate({
       where: {
         hospitalId: schedule.hospitalId,
@@ -160,11 +165,8 @@ export async function GET(
   }
 }
 
-export async function DELETE(
-  req: NextRequest,
-  context: { params: { id: string } }
-) {
-  const { id } = context.params;
+export async function DELETE(_req: NextRequest, context: ScheduleRouteContext) {
+  const { id } = await context.params;
 
   try {
     // OPTIONAL: add hospital/department authorization checks here

@@ -5,6 +5,8 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabaseServer";
 
+export const runtime = "nodejs";
+
 const mockNextResponse = {
   json: jest.fn().mockReturnThis(),
   status: jest.fn().mockReturnThis(),

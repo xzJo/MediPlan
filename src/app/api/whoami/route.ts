@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { prisma } from "@/server/prisma";
 
+export const runtime = "nodejs";
+
 export async function GET() {
   const raw = await cookies();
   const store = raw as unknown as {

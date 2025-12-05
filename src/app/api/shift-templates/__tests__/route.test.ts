@@ -4,6 +4,8 @@ import { prisma } from "@/server/prisma";
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 
+export const runtime = "nodejs";
+
 const mockNextResponse = {
   json: jest.fn().mockReturnThis(),
   status: 200,

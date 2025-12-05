@@ -2,6 +2,8 @@
 import { createServerClient } from "@supabase/ssr";
 import { cookies as nextCookies } from "next/headers";
 
+export const runtime = "nodejs";
+
 export async function getServerSupabaseClient() {
   const cookieStore = await nextCookies(); // <-- await here
 

@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole } from "@/generated/prisma";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;

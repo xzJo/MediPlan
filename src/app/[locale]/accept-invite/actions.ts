@@ -1,5 +1,5 @@
 // app/[locale]/accept-invite/actions.ts
-"use server";
+("use server");
 
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
@@ -9,6 +9,8 @@ import {
   type SupabaseClient,
 } from "@supabase/supabase-js";
 import type { AppRole, JobRole } from "@/generated/prisma";
+
+export const runtime = "nodejs";
 
 function jobToApp(role: JobRole): AppRole {
   return role === "SCHEDULER" ? "scheduler" : "staff";

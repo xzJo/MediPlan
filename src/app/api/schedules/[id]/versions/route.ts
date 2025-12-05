@@ -1,7 +1,17 @@
 // mediplan/src/app/api/schedules/[id]/versions/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
-import { Assignment } from "@/types/schedule";
+import type { Assignment } from "@/types/schedule";
+
+export const runtime = "nodejs";
+
+interface RouteParams {
+  id: string;
+}
+
+interface VersionsRouteContext {
+  params: Promise<RouteParams>;
+}
 
 /**
  * Local types that mirror the `include` shape we request from Prisma.
@@ -47,15 +57,10 @@ type VersionWithRelations = {
   constraintResults?: unknown;
 };
 
-export async function GET(
-  req: NextRequest,
-  context: { params: { id: string } }
-) {
-  const { params } = context;
-  const scheduleId = params.id;
+export async function GET(_req: NextRequest, context: VersionsRouteContext) {
+  const { id: scheduleId } = await context.params;
 
   try {
-    // Keep the include as you had it
     const raw = await prisma.scheduleVersion.findMany({
       where: { scheduleId },
       include: {
@@ -82,7 +87,6 @@ export async function GET(
       orderBy: { createdAt: "desc" },
     });
 
-    // Cast the runtime result into our explicit type so TypeScript knows about assignments & constraintResults.
     const versions = raw as VersionWithRelations[];
 
     const transformedVersions = versions.map((version) => ({
@@ -130,12 +134,8 @@ export async function GET(
   }
 }
 
-export async function POST(
-  req: NextRequest,
-  context: { params: { id: string } }
-) {
-  const { params } = context;
-  const scheduleId = params.id;
+export async function POST(req: NextRequest, context: VersionsRouteContext) {
+  const { id: scheduleId } = await context.params;
 
   try {
     const body = await req.json();
@@ -148,7 +148,6 @@ export async function POST(
       );
     }
 
-    // Get schedule to ensure it exists and get hospitalId/departmentId
     const schedule = await prisma.schedule.findUnique({
       where: { id: scheduleId },
       select: { id: true, hospitalId: true, departmentId: true },
@@ -161,14 +160,12 @@ export async function POST(
       );
     }
 
-    // Create new version
     const newVersion = await prisma.scheduleVersion.create({
       data: {
         scheduleId,
       },
     });
 
-    // Bulk create assignments
     const assignmentData = assignments.map((a) => ({
       hospitalId: schedule.hospitalId,
       staffId: a.staffId,
@@ -184,7 +181,6 @@ export async function POST(
       data: assignmentData,
     });
 
-    // Fetch the created version with assignments for response
     const createdVersion = await prisma.scheduleVersion.findUnique({
       where: { id: newVersion.id },
       include: {
@@ -213,7 +209,6 @@ export async function POST(
       throw new Error("Failed to fetch created version");
     }
 
-    // Transform response similar to GET
     const transformedVersion = {
       id: createdVersion.id,
       scheduleId: createdVersion.scheduleId,

@@ -7,6 +7,8 @@ import { UpdateLeaveRequestSchema } from "@/lib/schemas/leaveRequests";
 import { AppRole, JobRole } from "@/generated/prisma";
 import { supabaseServer } from "@/lib/supabaseServer";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;

@@ -5,6 +5,8 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { supabaseServer } from "@/lib/supabaseServer";
 
+export const runtime = "nodejs";
+
 const mockNextResponse = {
   json: jest.fn().mockReturnThis(),
   status: jest.fn().mockReturnThis(),
@@ -210,6 +212,7 @@ describe("/api/leave-requests", () => {
       const request = new NextRequest(
         "http://localhost/api/leave-requests?cursor=req-1&limit=1"
       );
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const response = await GET(request);
 
       expect(prisma.leaveRequest.findMany).toHaveBeenCalledWith(

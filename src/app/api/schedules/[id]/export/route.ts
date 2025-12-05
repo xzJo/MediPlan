@@ -1,6 +1,9 @@
+// app/api/schedules/[id]/export/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import ExcelJS from "exceljs";
+
+export const runtime = "nodejs";
 
 type ExportRow = {
   date: string;
@@ -8,8 +11,11 @@ type ExportRow = {
   templateCode: string;
 };
 
+type RouteParams = {
+  id: string;
+};
+
 function toCsv(rows: ExportRow[]): string {
-  // Always return at least the header row
   const headers: (keyof ExportRow)[] = ["date", "staffName", "templateCode"];
 
   if (rows.length === 0) {
@@ -37,12 +43,18 @@ function toCsv(rows: ExportRow[]): string {
   return csvRows.join("\n");
 }
 
+// context type must match Next's RouteContext: params is a Promise
+interface ExportRouteContext {
+  params: Promise<RouteParams>;
+}
+
 export async function GET(
   request: NextRequest,
-  { params }: { params: { id: string } }
+  context: ExportRouteContext
 ): Promise<NextResponse> {
   try {
-    const { id } = params;
+    const { id } = await context.params;
+
     const { searchParams } = new URL(request.url);
     const format = (searchParams.get("format") || "csv").toLowerCase();
 

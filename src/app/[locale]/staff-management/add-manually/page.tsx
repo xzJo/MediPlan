@@ -7,10 +7,10 @@ import AddManuallyClient from "@/app/[locale]/staff-management/add-manually/AddM
 import { prisma } from "@/lib/prisma";
 import { AppRole } from "@/generated/prisma";
 
-type PageParams = {
-  params: {
-    locale: string;
-  };
+export const runtime = "nodejs";
+
+type RouteParams = {
+  locale: string;
 };
 
 type CookieStoreLike = {
@@ -24,11 +24,17 @@ function isWritable(
   return typeof store.set === "function";
 }
 
-export default async function AddStaffManuallyPage({ params }: PageParams) {
-  const { locale } = params;
+interface PageProps {
+  params: Promise<RouteParams>;
+  // Optional but matches generated type shape; we don't use it
+  searchParams?: Promise<Record<string, string | string[]>>;
+}
+
+export default async function AddStaffManuallyPage({ params }: PageProps) {
+  const { locale } = await params; // <-- await the params
 
   // 1) Build a Supabase client with the current request cookies
-  const raw = await cookies();
+  const raw = cookies(); // cookies() is sync in Next 13+/15
   const store = raw as unknown as CookieStoreLike;
 
   const supabase = createServerClient(
@@ -56,7 +62,6 @@ export default async function AddStaffManuallyPage({ params }: PageParams) {
     redirect(`/${locale}/login`);
   }
 
-  // 2) Get profile (role + hospitalId + staffId)
   const profile = await prisma.profile.findUnique({
     where: { id: user.id },
     select: {
@@ -74,12 +79,10 @@ export default async function AddStaffManuallyPage({ params }: PageParams) {
   const hospitalId = profile.hospitalId;
   const currentRole = profile.role;
 
-  // 3) Only admin and scheduler may access this page
   if (currentRole !== AppRole.admin && currentRole !== AppRole.scheduler) {
     redirect(`/${locale}/unauthorized`);
   }
 
-  // 4) Resolve departmentId for scheduler (similar to whoami)
   let departmentId: string | null = null;
 
   if (profile.staffId) {
@@ -90,7 +93,6 @@ export default async function AddStaffManuallyPage({ params }: PageParams) {
     departmentId = staff?.departmentId ?? null;
   }
 
-  // Fallback: find staff by email if no staffId
   if (!departmentId && user.email) {
     const staffByEmail = await prisma.staff.findFirst({
       where: {
@@ -102,7 +104,6 @@ export default async function AddStaffManuallyPage({ params }: PageParams) {
     departmentId = staffByEmail?.departmentId ?? null;
   }
 
-  // 5) Load departments + levels for this hospital
   const [departments, levels] = await Promise.all([
     prisma.department.findMany({
       where: { hospitalId },
@@ -116,7 +117,6 @@ export default async function AddStaffManuallyPage({ params }: PageParams) {
     }),
   ]);
 
-  // 6) For schedulers, default department to their own
   const schedulerDepartmentId =
     currentRole === AppRole.scheduler ? departmentId : null;
 

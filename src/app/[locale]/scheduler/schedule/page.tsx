@@ -8,6 +8,8 @@ import ScheduleClient from "./ScheduleClient"; // client component
 // If UnauthorizedPage is a client component, avoid importing it here.
 // Use a simple server fallback instead.
 
+export const runtime = "nodejs";
+
 export default async function SchedulePage() {
   const cookieStore = await cookies();
 

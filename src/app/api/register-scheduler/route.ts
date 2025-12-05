@@ -6,6 +6,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { prisma } from "@/lib/prisma";
 import { AppRole, JobRole } from "@/generated/prisma";
 
+export const runtime = "nodejs";
+
 type RegisterSchedulerBody = {
   email: string;
   password: string;

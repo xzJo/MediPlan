@@ -5,6 +5,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { ShiftDemandCreateSchema } from "./schema";
 import { AppRole, JobRole } from "@/generated/prisma";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;

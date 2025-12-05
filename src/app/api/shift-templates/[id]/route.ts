@@ -6,6 +6,8 @@ import { ShiftTemplateUpdateSchema } from "../schema";
 import { AppRole, JobRole } from "@/generated/prisma";
 import { PrismaClientKnownRequestError } from "@prisma/client/runtime/library";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;
@@ -407,8 +409,8 @@ export async function DELETE(
       message: cascadeAll
         ? "Template and all related records deleted successfully"
         : cascadeDemands
-          ? "Template and related demands deleted successfully"
-          : "Template deleted successfully",
+        ? "Template and related demands deleted successfully"
+        : "Template deleted successfully",
     });
   } catch (error: unknown) {
     console.error(error);
