@@ -3,6 +3,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import Redis from "ioredis";
 
+export const runtime = "nodejs"; // good practice for Redis + Prisma
+
 // ---- Types ----
 interface RouteParams {
   id: string;
@@ -27,18 +29,19 @@ if (!REDIS_URL) {
   console.warn("REDIS_URL is not set — enqueue will fail if used at runtime.");
 }
 
-// Only create a Redis client when we have a URL; otherwise keep null and handle later.
 const redis: Redis | null = REDIS_URL ? new Redis(REDIS_URL) : null;
+
+// 👇 RouteContext must match what Next generates
+interface GenerateBaselineRouteContext {
+  params: Promise<RouteParams>;
+}
 
 // ---- Route ----
 export async function POST(
   req: NextRequest,
-  context: { params: RouteParams } | { params: Promise<RouteParams> }
+  context: GenerateBaselineRouteContext
 ) {
-  // Safely await params whether it's sync or async
-  const rawParams =
-    "then" in context.params ? await context.params : context.params;
-  const scheduleId = rawParams.id;
+  const { id: scheduleId } = await context.params;
 
   try {
     // 1) Create job row in DB (QUEUED)
@@ -69,7 +72,6 @@ export async function POST(
 
     // 3) Ensure Redis is available before attempting to enqueue
     if (!redis) {
-      // Mark job failed with helpful error so operator can diagnose
       await prisma.job.update({
         where: { id: job.id },
         data: {
@@ -88,19 +90,16 @@ export async function POST(
       );
     }
 
-    // 4) Push payload to Redis queue (workers should BRPOP / BLPOP from this key)
+    // 4) Push payload to Redis queue
     const queueKey = process.env.REDIS_QUEUE ?? "schedule_jobs";
     await redis.lpush(queueKey, JSON.stringify(jobPayload));
 
     // 5) Return success
     return NextResponse.json({ success: true, jobId: job.id }, { status: 201 });
   } catch (error: unknown) {
-    // Log and update job if possible
     console.error("Failed to enqueue generate baseline job:", error);
 
-    // If a job was created but failed later, attempt to mark it failed (best-effort)
     try {
-      // try to find the last job for this schedule with QUEUED status
       const maybeJob = await prisma.job.findFirst({
         where: { scheduleId, type: "GENERATE_BASELINE" },
         orderBy: { createdAt: "desc" },

@@ -5,6 +5,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import Redis from "ioredis";
 import { prisma } from "@/server/prisma";
 
+export const runtime = "nodejs";
+
 // ---- Types ----
 interface RouteParams {
   id: string;
@@ -22,13 +24,22 @@ interface WorkerPayload {
   };
 }
 
+type CookieStoreLike = {
+  get: (name: string) => { value?: string } | undefined;
+  set?: (name: string, value: string, options?: CookieOptions) => void;
+  getAll?: () => Array<{ name: string; value: string }>;
+};
+
+function isWritable(
+  store: CookieStoreLike
+): store is Required<CookieStoreLike> {
+  return typeof store.set === "function";
+}
+
 async function getCurrentUserContext() {
-  const raw = await cookies();
-  const store = raw as unknown as {
-    get: (name: string) => { value?: string } | undefined;
-    set?: (name: string, value: string, options?: CookieOptions) => void;
-    getAll?: () => Array<{ name: string; value: string }>;
-  };
+  // cookies() is sync, no need to await
+  const raw = cookies();
+  const store = raw as unknown as CookieStoreLike;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -74,17 +85,18 @@ if (!REDIS_URL) {
   console.warn("REDIS_URL is not set — enqueue will fail if used at runtime.");
 }
 
-// Only create a Redis client when we have a URL; otherwise keep null and handle later.
 const redis: Redis | null = REDIS_URL ? new Redis(REDIS_URL) : null;
+
+interface VerifyBatchRouteContext {
+  params: Promise<RouteParams>;
+}
 
 export async function POST(
   _req: NextRequest,
-  context: { params: RouteParams } | { params: Promise<RouteParams> }
+  context: VerifyBatchRouteContext
 ) {
-  // Safely await params whether it's sync or async
-  const rawParams =
-    "then" in context.params ? await context.params : context.params;
-  const scheduleId = rawParams.id;
+  // params is a Promise, so await it directly
+  const { id: scheduleId } = await context.params;
 
   // 1) Get current user + hospitalId
   const { user, hospitalId } = await getCurrentUserContext();
@@ -108,8 +120,6 @@ export async function POST(
   }
 
   // 3) Grab all PENDING + VERIFIED + ERROR constraints for this schedule
-  // VERIFIED CONSTRAINTS WILL BE REEVALUATED ON EACH BATCH VERIFY
-  // ONLY APPLIED CONSTRAINTS ARE UNTOUCHABLE AND NOT REEVALUATED
   const candidateConstraints = await prisma.dynamicConstraint.findMany({
     where: {
       scheduleId,
@@ -195,7 +205,6 @@ export async function POST(
   } catch (error: unknown) {
     console.error("Failed to enqueue verify constraints batch job:", error);
 
-    // Best-effort: mark the latest VERIFY_CONSTRAINTS_BATCH job as FAILED
     try {
       const maybeJob = await prisma.job.findFirst({
         where: { scheduleId, type: "VERIFY_CONSTRAINTS_BATCH" },

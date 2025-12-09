@@ -1,4 +1,4 @@
-// app/[locale]/admin/settings/levels/action.ts
+// app/[locale]/admin/manage-hospital/levels/action.ts
 "use client";
 
 import { supabase } from "@/lib/supabaseClient";

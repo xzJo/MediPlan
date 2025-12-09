@@ -6,6 +6,8 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import ManageShiftsClient from "./ManageShiftsClient"; // client component
 
+export const runtime = "nodejs";
+
 export default async function ManageShiftsPage() {
   const cookieStore = await cookies();
 

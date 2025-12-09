@@ -7,12 +7,19 @@
   "Landing": {
     "title": "Welcome to MediPlan",
     "subtitle": "Smart scheduling, worry-free shifts",
-    "registerCard": {
+    "adminRegisterCard": {
       "title": "Register as Admin",
       "description": "Create an admin account and set up MediPlan for your hospital.",
       "cta": "Register your hospital",
       "loadingCta": "Redirecting...",
       "ctaAria": "Register your hospital as admin"
+    },
+    "schedulerRegisterCard": {
+      "title": "Register as Scheduler",
+      "description": "Create a scheduler account and set up MediPlan for your department.",
+      "cta": "Register your department",
+      "loadingCta": "Redirecting...",
+      "ctaAria": "Register your department as scheduler"
     },
     "loginCard": {
       "title": "Log in",
@@ -41,6 +48,23 @@
     "passwordInvalid": "Please meet all password requirements."
   },
 
+  "RegisterScheduler": {
+    "title": "Welcome to MediPlan",
+    "subtitle": "Create your scheduler account",
+    "workEmail": "Work email*",
+    "password": "Password*",
+    "passwordReqChar": "At least 8 characters long",
+    "passwordReqUppercase": "At least one lowercase letter",
+    "passwordReqLowercase": "At least one uppercase letter",
+    "passwordReqNum": "At least one number",
+    "hospitalName": "Hospital name*",
+    "departmentName": "Department name*",
+    "registerButton": "Register Scheduler",
+    "registeringButton": "Registering...",
+    "adminRegistered": "Scheduler registered! Please verify your email.",
+    "passwordInvalid": "Please meet all password requirements."
+  },
+
   "Login": {
     "title": "Welcome back",
     "subtitle": "Sign in to your account",
@@ -61,13 +85,15 @@
     "errors": {
       "missingToken": "Missing or invalid invite token.",
       "loadFailed": "Failed to load invite.",
-      "invalidTokenGeneric": "Invalid invite token."
+      "invalidTokenGeneric": "Invalid invite token.",
+      "requestFailed": "Failed to request new invite. Please try again."
     },
     "status": {
       "accepted": "This invite was already accepted. You can sign in.",
       "expired": "This invite has expired. Please contact your admin for a new invite.",
       "revoked": "This invite was revoked. Please contact your admin."
     },
+    "expiredMessage": "This invite has expired. You can request a new invite below.",
     "labels": {
       "password": "New password",
       "confirm": "Confirm password"
@@ -79,14 +105,17 @@
       "setPassword": "Set password",
       "saving": "Saving…",
       "cancel": "Cancel",
-      "goToLogin": "Go to login"
+      "goToLogin": "Go to login",
+      "requestNewInvite": "Request New Invite",
+      "requesting": "Requesting..."
     },
     "toasts": {
       "passwordTooShort": "Password must be at least 8 characters.",
       "passwordsMismatch": "Passwords do not match.",
       "successSet": "Your password has been set. You can now sign in.",
       "serverError": "Could not complete invite.",
-      "networkError": "Network error."
+      "networkError": "Network error.",
+      "newInviteRequested": "A new invite has been sent to your email."
     },
     "aria": {
       "showPassword": "Show password",
@@ -135,13 +164,24 @@
   },
 
   "TopNav": {
-    "admin": "Admin",
-    "scheduler": "Scheduler",
     "staff": "Staff",
+    "leaveApprovals": "Leave approvals",
+    "manageShifts": "Manage shifts",
+    "schedules": "Schedules",
+    "leaveRequest": "Leave request",
+    "mySchedules": "Schedules",
+
+    "role": {
+      "admin": "Admin",
+      "staff": "Staff",
+      "scheduler": "Scheduler"
+    },
+
     "myAccount": "My Account",
+    "manageHospital": "Manage hospital",
+    "manageDepartment": "Manage department",
     "settings": "Settings",
-    "logOut": "Log out",
-    "manageHospital": "Manage hospital"
+    "logOut": "Log out"
   },
 
   "ManageHospital": {
@@ -158,6 +198,16 @@
       "shiftTypes": {
         "title": "Shift Types",
         "description": "Manage different shift types"
+      }
+    }
+  },
+
+  "ManageDepartment": {
+    "title": "Manage Department",
+    "options": {
+      "levels": {
+        "title": "Levels",
+        "description": "Manage staff levels"
       }
     }
   },
@@ -344,7 +394,13 @@
     "inviteAlreadyPending": "{count} already had a pending invite.",
     "inviteNoEmail": "{count} missing email address.",
     "inviteDbFailed": "{count} failed to create (database error).",
-    "forbiddenInvite": "You don’t have permission to send invites.",
+    "forbiddenInvite": "You don't have permission to send invites.",
+
+    "toasts": {
+      "inviteSuccess": "Invites sent successfully",
+      "inviteFailed": "Failed to send invites",
+      "invitePartial": "Some invites sent successfully"
+    },
 
     "importDialogTitle": "Import staff",
     "importDialogHelp": "Upload a CSV or Excel file (.csv, .xls, .xlsx). You'll be asked to map columns to headers in the next step.",
@@ -516,8 +572,8 @@
     "templates": {
       "title": "Shift Templates",
       "code": "Code",
-      "startTime": "Start (HH:mm)",
-      "endTime": "End (HH:mm)",
+      "startTime": "Start time",
+      "endTime": "End time",
       "isNight": "Night?",
       "actions": "Actions",
       "create": "Create Template",
@@ -577,28 +633,68 @@
   },
 
   "LeaveRequests": {
-    "kinds": {
-      "FULL_DAY": "Full Day",
-      "PARTIAL": "Partial"
+    "title": "Leave requests",
+    "newLeaveButton": "New Leave Request",
+
+    "dialog": {
+      "newTitle": "New Leave Request",
+      "editTitle": "Edit Leave Request"
     },
+
+    "fields": {
+      "startDate": "Start date",
+      "endDate": "End date",
+      "reason": "Reason"
+    },
+
+    "placeholders": {
+      "reason": "Optional reason"
+    },
+
+    "buttons": {
+      "cancel": "Cancel",
+      "submit": "Submit",
+      "submitting": "Submitting...",
+      "update": "Update"
+    },
+
+    "table": {
+      "dates": "Dates",
+      "status": "Status",
+      "reason": "Reason",
+      "empty": "No requests found"
+    },
+
+    "actions": {
+      "edit": "Edit",
+      "delete": "Delete",
+      "confirmCancel": "Are you sure you want to cancel this request?",
+      "confirmDelete": "Are you sure you want to delete this request?"
+    },
+
     "statuses": {
       "PENDING": "Pending",
       "APPROVED": "Approved",
       "REJECTED": "Rejected",
       "CANCELED": "Canceled"
     },
-    "fields": {
-      "kind": "Type",
-      "startDate": "Start Date",
-      "endDate": "End Date",
-      "reason": "Reason",
-      "status": "Status"
+
+    "loadFailed": "Failed to load requests",
+
+    "errors": {
+      "missingStartDate": "Please select a start date",
+      "missingEndDate": "Please select an end date",
+      "validationFailed": "Validation failed",
+      "submitFailed": "Failed to submit",
+      "cancelFailed": "Failed to cancel request",
+      "deleteFailed": "Failed to delete request"
     },
-    "actions": {
-      "submit": "Submit",
-      "approve": "Approve",
-      "reject": "Reject",
-      "cancel": "Cancel"
+
+    "toasts": {
+      "requestUpdated": "Request updated",
+      "requestSubmitted": "Request submitted",
+      "requestCanceled": "Request canceled",
+      "requestDeleted": "Request deleted"
     }
   },
 
@@ -621,5 +717,235 @@
     "save": "Save",
     "errorRequired": "This field is required",
     "errorMinLength": "Must be at least {min} characters"
+  },
+
+  "LeaveApprovals": {
+    "title": "Leave Approvals",
+    "loadFailed": "Failed to load leave requests",
+    "departments": {
+      "loadFailed": "Failed to load departments"
+    },
+    "filters": {
+      "status": {
+        "placeholder": "All statuses",
+        "all": "All statuses"
+      }
+    },
+    "statuses": {
+      "PENDING": "Pending",
+      "APPROVED": "Approved",
+      "REJECTED": "Rejected",
+      "CANCELED": "Canceled"
+    },
+    "emptyState": {
+      "noRequests": "No requests found"
+    },
+    "table": {
+      "staff": "Staff",
+      "department": "Department",
+      "type": "Type",
+      "dates": "Dates",
+      "status": "Status",
+      "reason": "Reason",
+      "actions": "Actions"
+    },
+    "types": {
+      "fullDay": "Full Day",
+      "partial": "Partial"
+    },
+    "dialog": {
+      "approveTitle": "Approve Request",
+      "rejectTitle": "Reject Request",
+      "reasonLabel": "Reason (optional)",
+      "reasonPlaceholder": "Optional reason for your decision"
+    },
+    "actions": {
+      "cancel": "Cancel",
+      "approve": "Approve",
+      "reject": "Reject",
+      "loading": "Loading...",
+      "loadMore": "Load More"
+    },
+    "toasts": {
+      "approveSuccess": "Request approved successfully",
+      "rejectSuccess": "Request rejected successfully",
+      "approveError": "Failed to approve request",
+      "rejectError": "Failed to reject request"
+    }
+  },
+
+  "ScheduleList": {
+    "title": "Schedules",
+    "buttons": {
+      "create": "Create schedule",
+      "creating": "Creating…",
+      "edit": "Edit",
+      "open": "Open",
+      "exportCsv": "Export CSV",
+      "exportXlsx": "Export XLSX",
+      "delete": "Delete",
+      "moreActions": "More actions"
+    },
+    "states": {
+      "loading": "Loading schedules…",
+      "loadError": "Failed to load schedules."
+    },
+    "tabs": {
+      "drafts": "Drafts",
+      "posted": "Published",
+      "previous": "Previous"
+    },
+    "empty": {
+      "drafts": "No drafts found.",
+      "posted": "No posted upcoming schedules found.",
+      "previous": "No previous schedules found."
+    },
+    "labels": {
+      "lastEdited": "Last edited:",
+      "postedOn": "Posted on"
+    },
+    "status": {
+      "DRAFT": "Draft",
+      "QUEUED": "Queued",
+      "SOLVING": "Solving",
+      "SOLVED": "Solved",
+      "INFEASIBLE": "Infeasible",
+      "POSTED": "Posted",
+      "ERROR": "Error"
+    },
+    "dialog": {
+      "title": "Delete this schedule?",
+      "description": "This action cannot be undone. This will permanently delete the schedule and all of its versions and related data.",
+      "cancel": "Cancel",
+      "delete": "Delete",
+      "deleting": "Deleting…"
+    },
+    "errors": {
+      "deleteFailed": "Failed to delete schedule. See console for details.",
+      "noHospitalOrDepartment": "Hospital or department not found",
+      "noIdOnCreate": "Created schedule did not include an id. Check server response (see console).",
+      "createFailed": "Failed to create schedule — check the console for details."
+    },
+    "fallbackName": "Schedule {id}"
+  },
+
+  "DraftSchedule": {
+    "labels": {
+      "versionLabel": "Version:",
+      "versionWithNumber": "Version {number}"
+    },
+    "placeholders": {
+      "selectVersion": "Select a version"
+    },
+    "buttons": {
+      "saveVersion": "Save Version",
+      "publish": "Publish",
+      "republish": "Republish",
+      "publishing": "Publishing...",
+      "addConstraint": "Add Constraint",
+      "verify": "Verify",
+      "verifying": "Verifying...",
+      "apply": "Apply",
+      "applying": "Applying..."
+    },
+    "headings": {
+      "constraints": "Constraints"
+    },
+    "tabs": {
+      "byShift": "By shift",
+      "byStaff": "By staff"
+    },
+    "alerts": {
+      "unavailability": {
+        "message": "There are new approved leaves that were not considered in",
+        "buttonIdle": "Regenerate schedule",
+        "buttonBusy": "Regenerating schedule..."
+      }
+    },
+    "messages": {
+      "noConstraints": "No constraints",
+      "verificationCompleted": "Verification completed: {verifiedCount} verified, {notFeasibleCount} not feasible.",
+      "publishSuccess": "Schedule published successfully",
+      "saveVersionSuccess": "Version saved successfully",
+      "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied."
+    },
+    "errors": {
+      "createConstraintHttp": "Failed to create constraint (HTTP {status})",
+      "generateBaselineHttp": "Failed to enqueue generate baseline (HTTP {status})",
+      "generateBaselineJobFailed": "Generate baseline job failed.",
+      "generateBaselineTimeout": "Generate baseline timed out. It may still be running in background.",
+      "verifyStartHttp": "Failed to start verification (HTTP {status})",
+      "verificationTimeout": "Verification timed out. It may still be running in background.",
+      "verificationPollingFailed": "Verification polling failed: {message}",
+      "verificationFailed": "Verification failed: {message}",
+      "applyStartHttp": "Failed to start apply (HTTP {status})",
+      "applyTimeout": "Apply timed out. It may still be running in background.",
+      "applyPollingFailed": "Apply polling failed: {message}",
+      "publishHttp": "Failed to publish (HTTP {status})",
+      "publishFailed": "Publish failed: {message}",
+      "regenerateWithUnavailabilityFailed": "Failed to regenerate schedule: {message}",
+      "leaveConflict": "Staff has approved leave on this day. Cannot assign shift.",
+      "saveVersionHttp": "Failed to save version (HTTP {status})",
+      "saveVersionFailed": "Save failed: {message}",
+      "leavesLoadFailed": "Failed to load approved leaves:"
+    }
+  },
+
+  "CalendarView": {
+    "headers": {
+      "staff": "Staff",
+      "shift": "Shift"
+    },
+    "labels": {
+      "onLeave": "On leave"
+    },
+    "leaveKinds": {
+      "fullDay": "full-day",
+      "partial": "partial"
+    },
+    "tooltips": {
+      "approvedLeave": "Approved {kind} leave"
+    }
+  },
+
+  "ConstraintCard": {
+    "placeholder": {
+      "description": "Enter constraint description..."
+    },
+    "labels": {
+      "enforceStrictly": "Enforce strictly?"
+    },
+    "toggle": {
+      "strict": "Strict",
+      "flexible": "Flexible"
+    },
+    "fulfillment": {
+      "fulfilled": "Fulfilled",
+      "unfulfilled": "Unfulfilled",
+      "notEvaluated": "Not evaluated"
+    },
+    "buttons": {
+      "interpreting": "Interpreting...",
+      "save": "Save",
+      "cancel": "Cancel"
+    },
+    "status": {
+      "refreshing": "Refreshing..."
+    },
+    "menu": {
+      "edit": "Edit",
+      "delete": "Delete"
+    },
+    "errors": {
+      "prefix": "Error:",
+      "createFailed": "Failed to create constraint",
+      "saveFailed": "Failed to save"
+    }
+  },
+
+  "StaffSchedules": {
+    "title": "Schedules",
+    "loading": "Loading...",
+    "noAssignments": "No assignments for this week"
   }
 }

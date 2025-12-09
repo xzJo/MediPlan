@@ -1,7 +1,7 @@
 // app/admin/page.tsx
 
-import AdminDashboardClient from "./AdminDashboardClient";
+import RoleLandingClient from "../RoleLandingClient";
 
 export default function AdminPage() {
-  return <AdminDashboardClient />;
+  return <RoleLandingClient />;
 }

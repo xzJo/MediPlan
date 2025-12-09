@@ -6,6 +6,8 @@ import { AppRole, StatusSchedule } from "@/generated/prisma";
 import { Assignment } from "@/types/schedule";
 import { Prisma } from "@/generated/prisma";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;

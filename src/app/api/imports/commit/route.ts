@@ -228,19 +228,81 @@ export async function POST(req: Request) {
       }
     );
 
-    // Hospital
+    // Who is calling?
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
+      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+    }
+
+    // Hospital + app role + staffId from profiles
     const { data: profile, error: profErr } = await supabase
       .from("profiles")
-      .select("hospitalId")
+      .select("hospitalId, role, staffId")
       .single();
-    if (profErr)
+
+    if (profErr) {
       return NextResponse.json({ error: profErr.message }, { status: 500 });
-    const hospitalId = profile?.hospitalId;
+    }
+
+    const hospitalId = profile?.hospitalId ?? null;
+    const currentRole = String(profile?.role ?? "");
+
     if (!hospitalId) {
       return NextResponse.json(
         { error: "No hospital context" },
         { status: 400 }
       );
+    }
+
+    // Only admin & scheduler can import
+    if (currentRole !== "admin" && currentRole !== "scheduler") {
+      return NextResponse.json(
+        { error: "Not allowed to import staff" },
+        { status: 403 }
+      );
+    }
+
+    // For scheduler: find their departmentId
+    let schedulerDepartmentId: string | null = null;
+
+    if (currentRole === "scheduler") {
+      // Prefer staffId from profile
+      if (profile?.staffId) {
+        const { data: staffRow } = await supabase
+          .from("staff")
+          .select("departmentId")
+          .eq("id", profile.staffId)
+          .maybeSingle();
+        schedulerDepartmentId =
+          (staffRow as { departmentId?: string } | null)?.departmentId ?? null;
+      }
+
+      // Fallback: by email + hospital
+      if (!schedulerDepartmentId && user.email) {
+        const { data: staffByEmail } = await supabase
+          .from("staff")
+          .select("departmentId")
+          .eq("hospitalId", hospitalId)
+          .eq("email", user.email)
+          .maybeSingle();
+        schedulerDepartmentId =
+          (staffByEmail as { departmentId?: string } | null)?.departmentId ??
+          null;
+      }
+
+      if (!schedulerDepartmentId) {
+        return NextResponse.json(
+          {
+            error: "scheduler_department_missing",
+            detail:
+              "Scheduler is not linked to a department; cannot import staff.",
+          },
+          { status: 400 }
+        );
+      }
     }
 
     // ---------- Handle "create new" for departments/levels ----------
@@ -350,12 +412,12 @@ export async function POST(req: Request) {
           email: null,
           staffId: getCol(row, "staffId") || null,
           phone: getCol(row, "phone") || null,
-          reasons: ["missing_required"], // means "required email missing"
+          reasons: ["missing_required"],
         });
         return;
       }
 
-      // Department
+      // Department (from file / resolve)
       let departmentId: string | null = null;
       const depIdVal = getCol(row, "departmentId");
       const depNameVal = getCol(row, "department");
@@ -379,13 +441,19 @@ export async function POST(req: Request) {
 
       const staffId = getCol(row, "staffId") || null;
       const phone = getCol(row, "phone") || null;
-      const role = roleFrom(getCol(row, "role")) ?? "STAFF";
+      let role = roleFrom(getCol(row, "role")) ?? "STAFF";
       const experience = parseExperienceInput(getCol(row, "experience"));
+
+      // 🔒 If caller is scheduler, override dept + role
+      if (currentRole === "scheduler") {
+        departmentId = schedulerDepartmentId!; // same department as scheduler
+        role = "STAFF"; // force staff role
+      }
 
       working.push({
         srcIndex: idx,
         hospitalId,
-        name: nameRaw || null, // <- store null if empty
+        name: nameRaw || null,
         departmentId,
         levelId,
         role,

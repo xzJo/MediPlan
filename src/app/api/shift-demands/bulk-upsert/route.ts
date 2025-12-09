@@ -5,7 +5,9 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { ShiftDemandBulkUpsertSchema } from "../schema";
 import { AppRole, JobRole } from "@/generated/prisma";
-import type { ShiftDemand, Prisma } from "@/generated/prisma"; // <- use your generated client
+import type { ShiftDemand, Prisma } from "@/generated/prisma";
+
+export const runtime = "nodejs";
 
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {

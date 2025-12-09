@@ -1,6 +1,6 @@
-// app/[locale]/admin/settings/page.tsx
+// app/[locale]/admin/manage-hospital/page.tsx
 import ManageHospitalClient from "./ManageHospitalClient";
 
-export default function SettingsPage() {
+export default function ManageHospitalPage() {
   return <ManageHospitalClient />;
 }

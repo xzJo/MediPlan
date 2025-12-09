@@ -1,11 +1,12 @@
 # solver/ortools_model.py
 from ortools.sat.python import cp_model
-from typing import Dict, Tuple, List
-from datetime import datetime
+from typing import Dict, Tuple, List, Any, Optional
+from datetime import datetime, date
 import logging
 
 logger = logging.getLogger(__name__)
 
+UnavailabilityIndex = Dict[Tuple[str, date], Dict[str, Any]]
 # --------- Scope helper utilities ---------
 
 def _compute_dow(date_iso: str) -> str:
@@ -19,6 +20,7 @@ def _compute_dow(date_iso: str) -> str:
     mapping = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
     return mapping[dt.weekday()]
 
+
 def _get_scoped_staff_ids(scope: dict, helpers: dict) -> List[str]:
     """
     Resolve which staff IDs this constraint applies to.
@@ -29,6 +31,7 @@ def _get_scoped_staff_ids(scope: dict, helpers: dict) -> List[str]:
     if staff_ids is not None:
         return [s for s in staff_ids if s in helpers["staff_map"]]
     return list(helpers["staff_map"].keys())
+
 
 def _get_scoped_dates(scope: dict, helpers: dict) -> List[str]:
     """
@@ -59,12 +62,107 @@ def _get_scoped_dates(scope: dict, helpers: dict) -> List[str]:
 
     return result
 
+
+def _normalize_to_date(raw: Any) -> date:
+    """
+    Normalize various date representations to a date object.
+    Supports date, datetime, and ISO strings.
+    """
+    if isinstance(raw, date) and not isinstance(raw, datetime):
+        return raw
+    if isinstance(raw, datetime):
+        return raw.date()
+    # string or something else
+    return datetime.fromisoformat(str(raw).split("T")[0]).date()
+
+# --------- Main solver entrypoint ---------
+# solver/ortools_model.py
+from ortools.sat.python import cp_model
+from typing import Dict, Tuple, List, Any, Optional
+from datetime import datetime, date
+import logging
+
+logger = logging.getLogger(__name__)
+
+UnavailabilityIndex = Dict[Tuple[str, date], Dict[str, Any]]
+
+
+# --------- Scope helper utilities ---------
+
+def _compute_dow(date_iso: str) -> str:
+    """Return weekday as 'MON'..'SUN' for an ISO date string."""
+    try:
+        # Handles "YYYY-MM-DD" and full ISO with time-part
+        base = date_iso.split("T")[0]
+        dt = datetime.fromisoformat(base)
+    except Exception:  # very defensive – if parsing fails, default to MON
+        return "MON"
+    mapping = ["MON", "TUE", "WED", "THU", "FRI", "SAT", "SUN"]
+    return mapping[dt.weekday()]
+
+
+def _get_scoped_staff_ids(scope: dict, helpers: dict) -> List[str]:
+    """
+    Resolve which staff IDs this constraint applies to.
+    If scope.staffIds is present, use those (filtered to existing staff).
+    Otherwise, apply to all staff.
+    """
+    staff_ids = scope.get("staffIds")
+    if staff_ids is not None:
+        return [s for s in staff_ids if s in helpers["staff_map"]]
+    return list(helpers["staff_map"].keys())
+
+
+def _get_scoped_dates(scope: dict, helpers: dict) -> List[str]:
+    """
+    Resolve which dates (ISO strings) this constraint applies to,
+    based on scope.startDate, scope.endDate, scope.dayOfWeek.
+    If none are provided, returns all dates in the schedule.
+    """
+    all_dates = helpers["dates"]  # already ISO strings
+
+    start = scope.get("startDate")
+    end = scope.get("endDate")
+    allowed_dow = scope.get("dayOfWeek")  # ["MON", "TUE", ...]
+
+    result: List[str] = []
+    for date_iso in all_dates:
+        # filter by date range
+        if start and date_iso < start:
+            continue
+        if end and date_iso > end:
+            continue
+
+        if allowed_dow:
+            dow = helpers["date_to_dow"].get(date_iso)
+            if not dow or dow not in allowed_dow:
+                continue
+
+        result.append(date_iso)
+
+    return result
+
+
+def _normalize_to_date(raw: Any) -> date:
+    """
+    Normalize various date representations to a date object.
+    Supports date, datetime, and ISO strings.
+    """
+    if isinstance(raw, date) and not isinstance(raw, datetime):
+        return raw
+    if isinstance(raw, datetime):
+        return raw.date()
+    # string or something else
+    return datetime.fromisoformat(str(raw).split("T")[0]).date()
+
+
 # --------- Main solver entrypoint ---------
 def solve_with_cpsat(
     staff_list: List[dict],
     shift_demands: List[dict],
-    constraints: list = None,
+    constraints: Optional[list] = None,
     time_limit_sec: int = 10,
+    unavailability_index: Optional[UnavailabilityIndex] = None,
 ) -> Tuple[dict, bool, dict]:
     """
     Build a simple CP-SAT model mapping staff x demand -> binary var.
@@ -77,17 +175,14 @@ def solve_with_cpsat(
     # create variables
     for s in staff_list:
         for d in shift_demands:
-            date_iso = (
-                d["date"].isoformat()
-                if hasattr(d["date"], "isoformat")
-                else str(d["date"])
-            )
+            day = _normalize_to_date(d["date"])
+            date_iso = day.isoformat()
             key = (s["id"], date_iso, d["templateId"])
             vars_map[key] = model.NewBoolVar(f"a_{s['id']}_{d['id']}")
 
     # build helper structures
     dates_set = set(
-        d["date"].isoformat() if hasattr(d["date"], "isoformat") else str(d["date"])
+        _normalize_to_date(d["date"]).isoformat()
         for d in shift_demands
     )
     helpers: Dict[str, dict] = {
@@ -98,11 +193,7 @@ def solve_with_cpsat(
         "date_to_dow": {},
     }
     for d in shift_demands:
-        date_iso = (
-            d["date"].isoformat()
-            if hasattr(d["date"], "isoformat")
-            else str(d["date"])
-        )
+        date_iso = _normalize_to_date(d["date"]).isoformat()
         helpers["date_to_templates"].setdefault(date_iso, []).append(d["templateId"])
         if date_iso not in helpers["date_to_dow"]:
             helpers["date_to_dow"][date_iso] = _compute_dow(date_iso)
@@ -112,32 +203,84 @@ def solve_with_cpsat(
     logger.debug(f"Derived dates: {helpers['dates']}")
     logger.debug(f"Date to templates mapping: {helpers['date_to_templates']}")
     logger.debug(f"Date to DOW mapping: {helpers['date_to_dow']}")
+    if unavailability_index is not None:
+        logger.info(f"Unavailability index size: {len(unavailability_index)}")
+        # log a couple of sample keys for sanity
+        sample_keys = list(unavailability_index.keys())[:5]
+        logger.info(f"Sample unavailability keys: {sample_keys}")
 
     # coverage constraints: for each demand, sum assigned >= required
     for d in shift_demands:
-        date_iso = (
-            d["date"].isoformat()
-            if hasattr(d["date"], "isoformat")
-            else str(d["date"])
-        )
+        date_iso = _normalize_to_date(d["date"]).isoformat()
         keys = [
             vars_map[(s["id"], date_iso, d["templateId"])]
             for s in staff_list
         ]
         model.Add(sum(keys) >= int(d["required"]))
 
-    # unavailability: if staff unavailable for date, force var == 0
+    # ---------- UNAVAILABILITY HANDLING ----------
+    logger.info("Processing unavailability constraints...")
+    unavailability_constraint_count = 0
+    # use indexed unavailability if provided, otherwise fall back
     for s in staff_list:
-        # expect s to have 'unavailabilities' list of ISO dates
-        unav = set(s.get("unavailabilities", []))
+        staff_id = s["id"]
+
+        # legacy: list of date strings on staff row
+        legacy_unav_dates = set(s.get("unavailabilities", []) or [])
+
         for d in shift_demands:
-            date_iso = (
-                d["date"].isoformat()
-                if hasattr(d["date"], "isoformat")
-                else str(d["date"])
+            day = _normalize_to_date(d["date"])
+            date_iso = day.isoformat()
+            template_id = d["templateId"]
+
+            # structured unavailability from index
+            info = (
+                unavailability_index.get((staff_id, day))
+                if unavailability_index is not None
+                else None
             )
-            if date_iso in unav:
-                model.Add(vars_map[(s["id"], date_iso, d["templateId"])] == 0)
+
+            if info is not None:
+                # full-day block
+                if info.get("full_day"):
+                    logger.debug(
+                        "Forcing unavailable full-day: staff=%s date=%s template=%s",
+                        staff_id,
+                        date_iso,
+                        template_id,
+                    )
+                    model.Add(vars_map[(staff_id, date_iso, template_id)] == 0)
+                    unavailability_constraint_count += 1
+                    continue
+
+                # partial per template
+                tmpl_ids = info.get("template_ids") or set()
+                if template_id in tmpl_ids:
+                    logger.debug(
+                        "Forcing unavailable partial: staff=%s date=%s template=%s",
+                        staff_id,
+                        date_iso,
+                        template_id,
+                    )
+                    model.Add(vars_map[(staff_id, date_iso, template_id)] == 0)
+                    unavailability_constraint_count += 1
+                    continue
+            else:
+                logger.debug("No unavailability found for staff %s on day %s", staff_id, day)
+
+
+            # fallback: date-level unavailability on staff
+            if legacy_unav_dates and date_iso in legacy_unav_dates:
+                logger.debug(
+                    "Forcing legacy unavailable: staff=%s date=%s template=%s",
+                    staff_id,
+                    date_iso,
+                    template_id,
+                )
+                model.Add(vars_map[(staff_id, date_iso, template_id)] == 0)
+                unavailability_constraint_count += 1
+
+    logger.info("Added %d unavailability constraints to the model", unavailability_constraint_count)
 
     # constraint processing
     soft_penalties: List[cp_model.IntVar] = []
@@ -146,6 +289,9 @@ def solve_with_cpsat(
         for c in constraints:
             add_constraint_to_model(model, vars_map, c, helpers, debug, soft_penalties)
 
+    # Always enforce balance constraints as soft
+    add_constraint_to_model(model, vars_map, {"constraintKey": "BALANCE_NIGHT_SHIFTS", "priority": "SOFT", "weight": 1, "scope": {}, "id": "always_balance_night"}, helpers, debug, soft_penalties)
+    add_constraint_to_model(model, vars_map, {"constraintKey": "BALANCE_TOTAL_SHIFTS", "priority": "SOFT", "weight": 1, "scope": {}, "id": "always_balance_total"}, helpers, debug, soft_penalties)
     # objective: minimize penalties with a high weight, then total assignments
     base_cost = sum(vars_map.values())
     penalty_cost = sum(soft_penalties) if soft_penalties else 0
@@ -170,14 +316,23 @@ def solve_with_cpsat(
                 "constraints_by_type": debug.get("constraints_by_type", {}),
             }
         )
-        logger.info(f"Solving completed successfully: status={solver.StatusName(status)}, objective={solver.ObjectiveValue()}")
-        logger.info(f"Constraints summary: total={len(constraints) if constraints else 0}, by_type={debug.get('constraints_by_type', {})}, soft={len(debug.get('soft_constraints', []))}, unsupported={len(debug.get('unsupported_constraints', []))}")
+        logger.info(
+            "Solving completed successfully: status=%s, objective=%s",
+            solver.StatusName(status),
+            solver.ObjectiveValue(),
+        )
+        logger.info(
+            "Constraints summary: total=%d, by_type=%s, soft=%d, unsupported=%d",
+            len(constraints) if constraints else 0,
+            debug.get("constraints_by_type", {}),
+            len(debug.get("soft_constraints", [])),
+            len(debug.get("unsupported_constraints", [])),
+        )
         return solution, True, debug
     else:
         debug.update({"status": solver.StatusName(status)})
         logger.info(f"Solving failed: status={solver.StatusName(status)}")
         return {}, False, debug
-
 
 # --------- Constraint dispatcher ---------
 

@@ -1,23 +1,10 @@
 "use client";
 
-import {
-  useEffect,
-  useState,
-  useTransition,
-  useCallback,
-  useMemo,
-} from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
-import { useRouter, useSearchParams } from "next/navigation";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { useSearchParams } from "next/navigation";
+import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   Dialog,
   DialogContent,
@@ -68,14 +55,13 @@ export default function ManageShiftsClient({
 }: {
   departmentId: string;
 }) {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const t = useTranslations("ManageShifts");
 
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
   const [loading, setLoading] = useState(true);
-  const [, startTransition] = useTransition();
 
   // Initialize selected department from URL or default
   useEffect(() => {
@@ -102,14 +88,6 @@ export default function ManageShiftsClient({
     loadDepartments();
   }, [t]);
 
-  // Update URL when department changes
-  const handleDepartmentChange = (value: string) => {
-    setSelectedDepartmentId(value);
-    const params = new URLSearchParams(searchParams.toString());
-    params.set("departmentId", value);
-    router.replace(`?${params.toString()}`, { scroll: false });
-  };
-
   if (loading) {
     return (
       <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
@@ -121,38 +99,11 @@ export default function ManageShiftsClient({
   }
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
+    <div className="w-full lg:max-w-xxl lg:mx-0">
       {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
       </div>
-
-      {/* Department Selector */}
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("selectDepartment")}</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <Select
-            value={selectedDepartmentId}
-            onValueChange={handleDepartmentChange}
-          >
-            <SelectTrigger
-              className="w-full max-w-md"
-              aria-label={t("selectDepartment")}
-            >
-              <SelectValue placeholder={t("selectDepartment")} />
-            </SelectTrigger>
-            <SelectContent>
-              {departments.map((dept) => (
-                <SelectItem key={dept.id} value={dept.id}>
-                  {dept.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
 
       {/* Content */}
       {selectedDepartmentId ? (
@@ -186,7 +137,6 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
   const t = useTranslations("ManageShifts");
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
   const [loading, setLoading] = useState(true);
-  const [searchQuery, setSearchQuery] = useState("");
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [cascadeModal, setCascadeModal] = useState<{
@@ -256,43 +206,16 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
     }
   };
 
-  const filteredTemplates = templates.filter((template) =>
-    template.code.toLowerCase().includes(searchQuery.toLowerCase())
-  );
+  const filteredTemplates = templates;
 
   return (
     <div className="space-y-4">
-      {/* Header with search and create button */}
-      <Card>
-        <CardHeader>
-          <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-            <CardTitle>{t("templates.title")}</CardTitle>
-            <div className="flex flex-col sm:flex-row gap-2">
-              <input
-                type="text"
-                placeholder={t("templates.search")}
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="px-3 py-2 border border-gray-300 rounded-md text-sm"
-                aria-label={t("templates.search")}
-              />
-              <Button onClick={() => setIsCreating(true)}>
-                {t("templates.create")}
-              </Button>
-            </div>
-          </div>
-        </CardHeader>
-      </Card>
-
       {/* Templates Table */}
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-8 text-center">
+            <div className="p-8 flex items-center justify-center">
               <Loader />
-              <p className="mt-2 text-muted-foreground">
-                {t("templates.loading")}
-              </p>
             </div>
           ) : filteredTemplates.length === 0 ? (
             <div className="p-8 text-center">
@@ -303,7 +226,7 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
           ) : (
             <div className="overflow-x-auto">
               <table
-                className="w-full text-sm border-collapse"
+                className="w-full table-fixed text-sm border-collapse"
                 role="table"
                 aria-label={t("demands.title")}
               >
@@ -444,6 +367,12 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
         </CardContent>
       </Card>
 
+      <div className="flex flex-end sm:flex-row gap-2">
+        <Button onClick={() => setIsCreating(true)}>
+          {t("templates.create")}
+        </Button>
+      </div>
+
       {/* Create Dialog */}
       {isCreating && (
         <CreateTemplateDialog
@@ -510,9 +439,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     future.setDate(future.getDate() + 6);
     return future.toISOString().split("T")[0];
   });
-  const [selectedTemplateId, setSelectedTemplateId] = useState<
-    string | undefined
-  >(undefined);
   const [optimisticUpdates, setOptimisticUpdates] = useState<
     Record<string, number>
   >({});
@@ -566,10 +492,12 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     setRowApplying((a) => ({ ...a, [templateId]: false }));
     setRowSaving((s) => ({ ...s, [templateId]: false }));
     setRowDrafts((prev) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { [templateId]: _rm, ...rest } = prev;
       return rest;
     });
     setRowValue((prev) => {
+      // eslint-disable-next-line @typescript-eslint/no-unused-vars
       const { [templateId]: _rv, ...rest } = prev;
       return rest;
     });
@@ -616,92 +544,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     }
   };
 
-  const demandByKey = useMemo(() => {
-    const m: Record<string, ShiftDemand> = {};
-    for (const d of demands) {
-      const key = `${new Date(d.date).toISOString().slice(0, 10)}|${d.templateId}`;
-      m[key] = d;
-    }
-    return m;
-  }, [demands]);
-
-  const startEditRow = (templateId: string) => {
-    const draft: Record<string, number> = {};
-    dates.forEach((date) => {
-      const ex = demandByKey[`${date}|${templateId}`];
-      draft[date] = ex?.required ?? 0;
-    });
-    setRowDrafts((prev) => ({ ...prev, [templateId]: draft }));
-    setEditingTemplateId(templateId);
-  };
-
-  const cancelEditRow = () => {
-    if (!editingTemplateId) return;
-    setRowDrafts((prev) => {
-      const { [editingTemplateId]: _, ...rest } = prev;
-      return rest;
-    });
-    setEditingTemplateId(null);
-  };
-
-  const saveRow = async (templateId: string) => {
-    const draft = rowDrafts[templateId];
-    if (!draft) return;
-
-    try {
-      const ops: Promise<Response>[] = [];
-
-      for (const date of dates) {
-        const val = draft[date] ?? 0;
-        const existing = demandByKey[`${date}|${templateId}`];
-
-        if (existing) {
-          if (existing.required !== val) {
-            ops.push(
-              fetch(`/api/shift-demands/${existing.id}`, {
-                method: "PUT",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ required: val }),
-              })
-            );
-          }
-        } else if (val > 0) {
-          // create only if > 0 to avoid cluttering zeros
-          ops.push(
-            fetch(`/api/shift-demands`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({
-                departmentId,
-                date,
-                templateId,
-                required: val,
-              }),
-            })
-          );
-        }
-      }
-
-      const res = await Promise.all(ops);
-      const bad = res.find((r) => !r.ok);
-      if (bad) {
-        const data = await bad.json().catch(() => ({}));
-        throw new Error(data.error || "Failed to save row");
-      }
-
-      await loadData();
-      // clear editing state
-      setRowDrafts((prev) => {
-        const { [templateId]: _, ...rest } = prev;
-        return rest;
-      });
-      setEditingTemplateId(null);
-      toast.success(t("common.success"));
-    } catch (e) {
-      console.error(e);
-      toast.error(t("common.error"));
-    }
-  };
   const loadData = useCallback(async () => {
     try {
       setLoading(true);
@@ -731,16 +573,14 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     } finally {
       setLoading(false);
     }
-  }, [departmentId, startDate, endDate, t, selectedTemplateId]);
+  }, [departmentId, startDate, endDate, t]);
 
   // Load data
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const filteredTemplates = selectedTemplateId
-    ? templates.filter((t) => t.id === selectedTemplateId)
-    : templates;
+  const filteredTemplates = templates;
 
   const dates: string[] = [];
   const start = new Date(startDate);
@@ -848,9 +688,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     <div className="space-y-4">
       {/* Controls */}
       <Card>
-        <CardHeader>
-          <CardTitle>{t("demands.title")}</CardTitle>
-        </CardHeader>
         <CardContent className="space-y-4">
           <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
             <div>
@@ -872,32 +709,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                 />
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">
-                {t("demands.templateFilter")}
-              </label>
-              <Select
-                value={selectedTemplateId ?? undefined}
-                onValueChange={(v) =>
-                  setSelectedTemplateId(v === "__ALL__" ? undefined : v)
-                }
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder={t("demands.allTemplates")} />
-                </SelectTrigger>
-                <SelectContent>
-                  {/* Use a non-empty sentinel instead of "" */}
-                  <SelectItem value="__ALL__">
-                    {t("demands.allTemplates")}
-                  </SelectItem>
-                  {templates.map((template) => (
-                    <SelectItem key={template.id} value={template.id}>
-                      {template.code}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
           </div>
         </CardContent>
       </Card>
@@ -906,11 +717,8 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
       <Card>
         <CardContent className="p-0">
           {loading ? (
-            <div className="p-8 text-center">
+            <div className="p-8 flex items-center justify-center">
               <Loader />
-              <p className="mt-2 text-muted-foreground">
-                {t("demands.loading")}
-              </p>
             </div>
           ) : (
             <div className="overflow-x-auto">
@@ -949,9 +757,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
 
                 <tbody>
                   {filteredTemplates.map((template) => {
-                    const isEditing = editingTemplateId === template.id;
-                    const row = isEditing ? rowDrafts[template.id] : undefined;
-
                     return (
                       <tr
                         key={template.id}
@@ -990,47 +795,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
                             <span className="min-w-[56px]">
                               {template.code}
                             </span>
-
-                            {/* ROW MODE: whole-row input + apply/cancel */}
-                            {rowMode[template.id] === "row" && (
-                              <div className="flex items-center gap-2">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={99}
-                                  value={rowValue[template.id] ?? 0}
-                                  onChange={(e) =>
-                                    setRowValue((prev) => ({
-                                      ...prev,
-                                      [template.id]: Math.max(
-                                        0,
-                                        Math.min(
-                                          99,
-                                          parseInt(e.target.value) || 0
-                                        )
-                                      ),
-                                    }))
-                                  }
-                                  className="w-16 text-center px-2 py-1 border border-gray-300 rounded text-sm"
-                                  aria-label={`${template.code} ${t("demands.required")}`}
-                                />
-                                <Button
-                                  size="sm"
-                                  variant="secondary"
-                                  disabled={!!rowApplying[template.id]}
-                                  onClick={() => applyRowValue(template.id)}
-                                >
-                                  {t("demands.applyRow")}
-                                </Button>
-                                <Button
-                                  size="sm"
-                                  variant="outline"
-                                  onClick={() => cancelRowEdit(template.id)}
-                                >
-                                  {t("common.cancel")}
-                                </Button>
-                              </div>
-                            )}
 
                             {/* CELLS MODE badge */}
                             {rowMode[template.id] === "cells" && (
@@ -1092,6 +856,50 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
 
                         {/* 3) Last cell: actions for cells mode (outside the dates loop) */}
                         <td className="py-3 px-4">
+                          {/* ROW MODE: whole-row controls in the Actions column */}
+                          {rowMode[template.id] === "row" && (
+                            <div className="flex items-center justify-end gap-2">
+                              <input
+                                type="number"
+                                min={0}
+                                max={99}
+                                value={rowValue[template.id] ?? 0}
+                                onChange={(e) =>
+                                  setRowValue((prev) => ({
+                                    ...prev,
+                                    [template.id]: Math.max(
+                                      0,
+                                      Math.min(
+                                        99,
+                                        parseInt(e.target.value) || 0
+                                      )
+                                    ),
+                                  }))
+                                }
+                                className="w-16 text-center px-2 py-1 border border-gray-300 rounded text-sm"
+                                aria-label={`${template.code} ${t(
+                                  "demands.required"
+                                )}`}
+                              />
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                disabled={!!rowApplying[template.id]}
+                                onClick={() => applyRowValue(template.id)}
+                              >
+                                {t("demands.applyRow")}
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                onClick={() => cancelRowEdit(template.id)}
+                              >
+                                {t("common.cancel")}
+                              </Button>
+                            </div>
+                          )}
+
+                          {/* CELLS MODE: save/cancel for cell edits */}
                           {rowMode[template.id] === "cells" && (
                             <div className="flex gap-2 justify-end">
                               <Button
@@ -1152,7 +960,9 @@ function ShiftTemplateRow({
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}`;
+    return `${hours.toString().padStart(2, "0")}:${mins
+      .toString()
+      .padStart(2, "0")}`;
   };
 
   const parseTime = (timeStr: string) => {
@@ -1252,16 +1062,18 @@ function ShiftTemplateRow({
 
   return (
     <tr className="border-b hover:bg-gray-50">
-      <td className="py-3 px-4 font-medium">{template.code}</td>
-      <td className="py-3 px-4">{formatTime(template.startMinute)}</td>
-      <td className="py-3 px-4">{formatTime(template.endMinute)}</td>
-      <td className="py-3 px-4 text-center">{template.isNight ? "✓" : ""}</td>
-      <td className="py-3 px-4">
+      <td className="py-3 px-4 font-medium w-full">{template.code}</td>
+      <td className="py-3 px-4 w-full">{formatTime(template.startMinute)}</td>
+      <td className="py-3 px-4 w-full">{formatTime(template.endMinute)}</td>
+      <td className="py-3 px-4 text-center w-full">
+        {template.isNight ? "✓" : ""}
+      </td>
+      <td className="py-3 px-4 w-full">
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={onEdit}>
             {t("templates.edit")}
           </Button>
-          <Button size="sm" variant="destructive" onClick={onDelete}>
+          <Button size="sm" variant="outline" onClick={onDelete}>
             {t("templates.delete")}
           </Button>
         </div>
@@ -1293,7 +1105,9 @@ function CreateTemplateDialog({
   const formatTime = (minutes: number) => {
     const hours = Math.floor(minutes / 60);
     const mins = minutes % 60;
-    return `${hours.toString().padStart(2, "0")}:${mins.toString().padStart(2, "0")}`;
+    return `${hours.toString().padStart(2, "0")}:${mins
+      .toString()
+      .padStart(2, "0")}`;
   };
 
   const parseTime = (timeStr: string) => {

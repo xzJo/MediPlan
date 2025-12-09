@@ -10,19 +10,24 @@ logger = logging.getLogger(__name__)
 UnavailabilityIndex = Dict[Tuple[str, date], Dict[str, any]]
 
 def is_staff_available(staff_id: str, day: date, shift_template_id: str, unavailability_index: UnavailabilityIndex) -> bool:
+    logger.info("Checking availability for staff_id=%s, day=%s, shift_template_id=%s", staff_id, day, shift_template_id)
     info = unavailability_index.get((staff_id, day))
     if info is None:
+        logger.info("  -> Available: No unavailability entry found for staff %s on day %s.", staff_id, day)
         return True
 
     if info["full_day"]:
+        logger.info("  -> Unavailable: Full day unavailability for staff %s on day %s.", staff_id, day)
         return False
 
     if shift_template_id in info["template_ids"]:
+        logger.info("  -> Unavailable: Partial unavailability for staff %s on day %s for template %s.", staff_id, day, shift_template_id)
         return False
 
+    logger.info("  -> Available: Staff %s is not unavailable for template %s on day %s.", staff_id, shift_template_id, day)
     return True
 
-def greedy_assign(staff_list: List[dict], shift_demands: List[dict], constraints: list = None, schedule: dict = None, unavailability_index: UnavailabilityIndex = None):
+def greedy_assign(staff_list, shift_demands, constraints, schedule, unavailability_index=None):
     """
     Simple greedy assignment:
      - For each demand (sorted by date), pick staff available for that date.
@@ -109,6 +114,8 @@ def greedy_assign(staff_list: List[dict], shift_demands: List[dict], constraints
                 })
                 assigned_count[s['id']] += 1
                 assigned_for_demand += 1
+                if not is_staff_available(s['id'], current_date, d['templateId'], unavailability_index):
+                    logger.error("ERROR: Greedy assigned unavailable staff %s to shift on %s for template %s", s['id'], current_date.isoformat(), d['templateId'])
             logger.info("Assigned %d for demand %s on %s", assigned_for_demand, d['id'], date_iso)
 
         current_date += timedelta(days=1)
@@ -120,6 +127,15 @@ def greedy_assign(staff_list: List[dict], shift_demands: List[dict], constraints
         assignments_per_day[day] = assignments_per_day.get(day, 0) + 1
     logger.info("Assignments generated per day: %s", assignments_per_day)
 
+    # Safety check: remove any assignments where staff is unavailable
+    filtered_assignments = []
+    for a in assignments:
+        day = datetime.fromisoformat(a['date']).date()
+        if is_staff_available(a['staffId'], day, a['templateId'], unavailability_index):
+            filtered_assignments.append(a)
+        else:
+            logger.warning("Removed unavailable assignment: staff %s on %s for %s", a['staffId'], a['date'], a['templateId'])
+    assignments = filtered_assignments
 
     feasible = all(
         sum(1 for a in assignments if a['date'] == (d['date'].isoformat() if hasattr(d['date'],'isoformat') else str(d['date'])) and a['templateId'] == d['templateId']) >= d['required']

@@ -28,6 +28,7 @@ export async function GET(req: Request) {
       role: true,
       status: true,
       expiresAt: true,
+      staffId: true,
       hospital: { select: { name: true } },
     },
   });
@@ -40,22 +41,19 @@ export async function GET(req: Request) {
     );
   }
 
-  // If found, report specific state
+  // Determine if expired and set status accordingly
   const now = new Date();
-  if (inv.expiresAt <= now) {
-    return NextResponse.json(
-      { ok: false, error: "expired", detail: "Invite has expired." },
-      { status: 410 }
-    );
-  }
+  const isExpired = inv.expiresAt <= now;
+  const status = isExpired ? "EXPIRED" : inv.status;
 
-  // Return status; client handles non-PENDING with a friendly message
+  // Return invite data even when expired
   return NextResponse.json({
     ok: true,
-    status: inv.status, // "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED"
+    status: status, // "PENDING" | "ACCEPTED" | "EXPIRED" | "REVOKED"
     email: inv.email,
     role: inv.role, // "STAFF" | "SCHEDULER"
     hospitalName: inv.hospital?.name ?? "Hospital",
     expiresAt: inv.expiresAt.toISOString(),
+    staffId: inv.staffId,
   });
 }

@@ -4,6 +4,8 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole } from "@/generated/prisma";
 
+export const runtime = "nodejs";
+
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
   get: (name: string) => CookieValue;
@@ -112,15 +114,7 @@ export async function POST(
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // 5) Check if schedule can be published (must be in DRAFT state)
-    if (schedule.status !== "DRAFT") {
-      return NextResponse.json(
-        { error: "Invalid state: schedule must be in DRAFT status to publish" },
-        { status: 400 }
-      );
-    }
-
-    // 6) Get latest version
+    // 5) Get latest version
     const latestVersion = await prisma.scheduleVersion.findFirst({
       where: { scheduleId },
       orderBy: { createdAt: "desc" },
@@ -135,10 +129,10 @@ export async function POST(
 
     // 7) Execute transaction
     const result = await prisma.$transaction(async (tx) => {
-      // Update schedule status to POSTED and lock it
+      // Update schedule status to POSTED
       await tx.schedule.update({
         where: { id: scheduleId },
-        data: { status: "POSTED", locked: true },
+        data: { status: "POSTED" },
       });
 
       // Set isPublished=true for latest version, false for others
@@ -152,10 +146,10 @@ export async function POST(
         data: { isPublished: true },
       });
 
-      // Lock assignments for the published version
+      // Ensure assignments for the published version remain unlocked
       await tx.assignment.updateMany({
         where: { scheduleVersionId: latestVersion.id },
-        data: { locked: true },
+        data: { locked: false },
       });
 
       return latestVersion.id;

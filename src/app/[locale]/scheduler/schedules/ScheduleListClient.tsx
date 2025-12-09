@@ -6,9 +6,32 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
 import { apiGet, apiPost } from "@/lib/scheduleClient";
 import { Button } from "@/components/ui/button";
-import { useFormatter } from "next-intl";
+import { useFormatter, useTranslations } from "next-intl";
 import type { DateTimeFormatOptions } from "next-intl";
 import type { Schedule } from "@/types/schedule";
+import { MoreVertical } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 
 /* ---------- Props ---------- */
 type ScheduleListClientProps = {
@@ -49,7 +72,12 @@ export default function ScheduleListClient({
 }: ScheduleListClientProps) {
   const router = useRouter();
   const qc = useQueryClient();
+  const t = useTranslations("ScheduleList"); // <--- namespace
   const [creating, setCreating] = useState(false);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
+  const [createDialogOpen, setCreateDialogOpen] = useState(false);
+  const [selectedRange, setSelectedRange] = useState<string | null>(null);
 
   // React Query with server-provided initial data
   const schedulesQuery = useQuery<Schedule[], Error>({
@@ -60,28 +88,54 @@ export default function ScheduleListClient({
   });
 
   const schedules = schedulesQuery.data ?? [];
-  const drafts = schedules.filter((s) => s.status === "DRAFT");
-  const others = schedules.filter((s) => s.status !== "DRAFT");
+  const now = new Date();
 
-  // Helpers
-  function nextMondayRange(periodDays = 14) {
-    const now = new Date();
-    const day = now.getDay(); // 0..6
-    const daysUntilMonday = day === 1 ? 0 : (8 - day) % 7;
-    const start = new Date(now);
-    start.setDate(now.getDate() + daysUntilMonday);
-    start.setHours(0, 0, 0, 0);
-    const end = new Date(start);
-    end.setDate(start.getDate() + (periodDays - 1));
-    end.setHours(23, 59, 59, 999);
-    return { start, end };
+  // Drafts: DRAFT and not finished yet (or missing endDate)
+  const drafts = schedules.filter((s) => {
+    if (s.status !== "DRAFT") return false;
+    if (!s.endDate) return true;
+    return new Date(s.endDate) >= now;
+  });
+
+  // Posted (upcoming): POSTED and endDate is today or in the future
+  const postedUpcoming = schedules.filter((s) => {
+    if (s.status !== "POSTED" || !s.endDate) return false;
+    return new Date(s.endDate) >= now;
+  });
+
+  // Previous: everything else that isn't in drafts or postedUpcoming
+  const draftIds = new Set(drafts.map((s) => s.id));
+  const postedIds = new Set(postedUpcoming.map((s) => s.id));
+
+  const previous = schedules.filter(
+    (s) => !draftIds.has(s.id) && !postedIds.has(s.id)
+  );
+
+  async function onDelete(id: string) {
+    try {
+      setDeletingId(id);
+      const res = await fetch(`/api/schedules/${id}`, {
+        method: "DELETE",
+      });
+
+      if (!res.ok) {
+        const text = await res.text();
+        console.error("Failed to delete schedule", res.status, text);
+        alert(t("errors.deleteFailed"));
+        return;
+      }
+
+      await qc.invalidateQueries({ queryKey: ["schedules"] });
+    } catch (error) {
+      console.error(error);
+      alert(t("errors.deleteFailed"));
+    } finally {
+      setDeletingId(null);
+      setConfirmingId((current) => (current === id ? null : current));
+    }
   }
 
   // a small runtime extractor that is type-safe
-  // safe extractor — no `any`, operates on `unknown`
-  // safe extractor — no `any`, operates on `unknown`
-  // safe extractor — no `any`, operates on `unknown`
-  // safe extractor — no `any`, no unused types
   function extractIdFromCreateResponse(obj: unknown): string | undefined {
     if (obj === null || typeof obj !== "object") return undefined;
     const o = obj as Record<string, unknown>;
@@ -110,58 +164,66 @@ export default function ScheduleListClient({
     return undefined;
   }
 
-  async function onCreateSchedule() {
-    setCreating(true);
-    try {
-      const whoami = await apiGet<{
-        hospitalId?: string;
-        departmentId?: string;
-        user?: { id?: string };
-      }>("/api/whoami");
+  function formatDate(d: Date): string {
+    return d.toISOString().split("T")[0]; // YYYY-MM-DD
+  }
 
-      if (!whoami?.hospitalId || !whoami?.departmentId) {
-        alert("Hospital or department not found");
-        setCreating(false);
-        return;
-      }
+  async function generateUniqueScheduleName(start: Date, end: Date) {
+    const displayStart = new Date(start);
+    displayStart.setDate(displayStart.getDate() + 1);
 
-      const { start, end } = nextMondayRange(7);
-      const payload = {
-        name: "New schedule (untitled)",
-        hospitalId: whoami.hospitalId,
-        departmentId: whoami.departmentId,
-        startDate: start.toISOString(),
-        endDate: end.toISOString(),
-        createdBy: whoami.user?.id,
-      };
+    const base = `${formatDate(displayStart)}~${formatDate(end)}`;
 
-      // keep unknown and narrow it safely
-      const createdRaw = (await apiPost<unknown>(
-        "/api/schedules",
-        payload
-      )) as unknown;
+    // fetch all schedules to check for collisions
+    const existing = await apiGet<{ name?: string }[]>("/api/schedules");
+    const names = new Set(existing.map((s) => s.name));
 
-      console.log("create schedule response (raw):", createdRaw);
-
-      const id = extractIdFromCreateResponse(createdRaw);
-
-      if (!id) {
-        alert(
-          "Created schedule did not include an id. Check server response (see console)."
-        );
-        setCreating(false);
-        return;
-      }
-
-      qc.invalidateQueries({ queryKey: ["schedules"] });
-
-      router.push(`/scheduler/schedules/${id}/draft`);
-    } catch (err) {
-      console.error(err);
-      alert("Failed to create schedule — check the console for details.");
-    } finally {
-      setCreating(false);
+    if (!names.has(base)) {
+      return base;
     }
+
+    // find (1), (2), (3)...
+    let counter = 1;
+    while (names.has(`${base} (${counter})`)) {
+      counter++;
+    }
+
+    return `${base} (${counter})`;
+  }
+
+  function getAvailableRanges(
+    schedules: Schedule[],
+    numWeeks: number = 4
+  ): { start: Date; end: Date }[] {
+    const now = new Date();
+    const ranges: { start: Date; end: Date }[] = [];
+    for (let i = 0; i < numWeeks; i++) {
+      const day = now.getDay();
+      const daysUntilMonday = day === 1 ? 7 * i : ((8 - day) % 7) + 7 * i;
+      const start = new Date(now);
+      start.setDate(now.getDate() + daysUntilMonday);
+      start.setHours(0, 0, 0, 0);
+      const end = new Date(start);
+      end.setDate(start.getDate() + 6);
+      end.setHours(23, 59, 59, 999);
+      ranges.push({ start, end });
+    }
+    // Filter out used ranges
+    const used = new Set(
+      schedules.map(
+        (s) =>
+          `${formatDate(new Date(s.startDate!))}~${formatDate(
+            new Date(s.endDate!)
+          )}`
+      )
+    );
+    return ranges.filter(
+      (r) => !used.has(`${formatDate(r.start)}~${formatDate(r.end)}`)
+    );
+  }
+
+  function onCreateSchedule() {
+    setCreateDialogOpen(true);
   }
 
   // Edit or Export
@@ -173,168 +235,474 @@ export default function ScheduleListClient({
   }
 
   return (
-    <div className="w-full p-4 lg:max-w-xxl lg:mx-0">
-      <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-semibold">Schedules</h1>
+    <div className="w-full lg:max-w-xxl lg:mx-0">
+      {/* Header */}
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between mb-6">
+        <h1 className="text-2xl font-semibold break-words">{t("title")}</h1>
         <Button
           onClick={onCreateSchedule}
-          disabled={creating}
+          disabled={creating || createDialogOpen}
           aria-busy={creating}
+          className="w-full sm:w-auto"
         >
-          {creating ? "Creating…" : "Create schedule"}
+          {creating ? t("buttons.creating") : t("buttons.create")}
         </Button>
       </div>
 
-      {schedulesQuery.isLoading && <div>Loading schedules…</div>}
+      {schedulesQuery.isLoading && <div>{t("states.loading")}</div>}
       {schedulesQuery.isError && (
-        <div className="text-red-600">Failed to load schedules.</div>
+        <div className="text-red-600">{t("states.loadError")}</div>
       )}
 
-      {/* Drafts */}
-      <section className="mb-6">
-        <h2 className="text-lg font-medium mb-2">Drafts</h2>
-        {drafts.length === 0 ? (
-          <div className="text-sm text-muted-foreground">No drafts found.</div>
-        ) : (
-          <div className="grid gap-3">
-            {drafts.map((s) => (
-              <div
-                key={s.id}
-                className="p-3 border rounded flex items-center justify-between"
-              >
-                <div>
-                  <div className="font-medium">
-                    {s.name ?? `Schedule ${s.id}`}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    Last edited:{" "}
-                    {s.updatedAt ? (
-                      <ClientDateTime
-                        date={s.updatedAt}
-                        options={fullDateTimeOptions}
-                      />
-                    ) : (
-                      "—"
-                    )}
-                    {s.startDate && s.endDate && (
-                      <>
-                        {" "}
-                        •{" "}
-                        <ClientDateTime
-                          date={s.startDate}
-                          options={shortDateOptions}
-                        />{" "}
-                        -{" "}
-                        <ClientDateTime
-                          date={s.endDate}
-                          options={shortDateOptions}
-                        />
-                      </>
-                    )}
-                  </div>
-                </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-1 rounded bg-gray-100 text-sm">
-                    {s.status}
-                  </span>
-                  <button
-                    className="px-2 py-1 border rounded"
-                    onClick={() => onEdit(s.id)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    className="px-2 py-1 border rounded"
-                    onClick={() => onExport(s.id, "csv")}
-                  >
-                    Export CSV
-                  </button>
-                  <button
-                    className="px-2 py-1 border rounded"
-                    onClick={() => onExport(s.id, "xlsx")}
-                  >
-                    Export XLSX
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-      </section>
+      {/* Tabs */}
+      <Tabs defaultValue="drafts" className="w-full">
+        <TabsList className="inline-flex flex-wrap gap-2">
+          <TabsTrigger value="drafts">{t("tabs.drafts")}</TabsTrigger>
+          <TabsTrigger value="posted">{t("tabs.posted")}</TabsTrigger>
+          <TabsTrigger value="previous">{t("tabs.previous")}</TabsTrigger>
+        </TabsList>
 
-      {/* Previous schedules */}
-      <section>
-        <h2 className="text-lg font-medium mb-2">Previous schedules</h2>
-        {others.length === 0 ? (
-          <div className="text-sm text-muted-foreground">
-            No previous schedules found.
-          </div>
-        ) : (
-          <div className="grid gap-3">
-            {others.map((s) => (
-              <div
-                key={s.id}
-                className="p-3 border rounded flex items-center justify-between"
-              >
-                <div>
-                  <div className="font-medium">
-                    {s.name ?? `Schedule ${s.id}`}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {s.status === "POSTED" ? "Posted on " : "Last edited: "}
-                    {s.updatedAt ? (
-                      <ClientDateTime
-                        date={s.updatedAt}
-                        options={fullDateTimeOptions}
-                      />
-                    ) : (
-                      "—"
-                    )}
-                    {s.startDate && s.endDate && (
-                      <>
-                        {" "}
-                        •{" "}
+        {/* Drafts tab */}
+        <TabsContent value="drafts" className="mt-4">
+          {drafts.length === 0 ? (
+            <div className="text-sm text-muted-foreground">
+              {t("empty.drafts")}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {drafts.map((s) => (
+                <div
+                  key={s.id}
+                  className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium break-words">
+                      {s.name ?? t("fallbackName", { id: s.id })}
+                      {s.latestUnavailabilityUpdatedAt &&
+                        s.latestVersionCreatedAt &&
+                        new Date(s.latestUnavailabilityUpdatedAt) >
+                          new Date(s.latestVersionCreatedAt) && (
+                          <span className="text-amber-900 text-xs ml-2">
+                            ⚠️ New unavailability
+                          </span>
+                        )}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {t("labels.lastEdited")}{" "}
+                      {s.updatedAt ? (
                         <ClientDateTime
-                          date={s.startDate}
-                          options={shortDateOptions}
-                        />{" "}
-                        -{" "}
-                        <ClientDateTime
-                          date={s.endDate}
-                          options={shortDateOptions}
+                          date={s.updatedAt}
+                          options={fullDateTimeOptions}
                         />
-                      </>
-                    )}
+                      ) : (
+                        "—"
+                      )}
+                      {s.startDate && s.endDate && (
+                        <>
+                          {" "}
+                          •{" "}
+                          <ClientDateTime
+                            date={s.startDate}
+                            options={shortDateOptions}
+                          />{" "}
+                          -{" "}
+                          <ClientDateTime
+                            date={s.endDate}
+                            options={shortDateOptions}
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
+                      {t(`status.${s.status}`)}
+                    </span>
+                    <button
+                      className="px-2 py-1 border rounded text-xs sm:text-sm"
+                      onClick={() => onEdit(s.id)}
+                    >
+                      {t("buttons.edit")}
+                    </button>
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="ml-1"
+                          aria-label={t("buttons.moreActions")}
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem
+                          className="text-red-600"
+                          onClick={() => setConfirmingId(s.id)}
+                        >
+                          {t("buttons.delete")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-1 rounded bg-gray-100 text-sm">
-                    {s.status}
-                  </span>
-                  <button
-                    className="px-2 py-1 border rounded"
-                    onClick={() => onEdit(s.id)}
-                  >
-                    Open
-                  </button>
-                  <button
-                    className="px-2 py-1 border rounded"
-                    onClick={() => onExport(s.id, "csv")}
-                  >
-                    Export CSV
-                  </button>
-                  <button
-                    className="px-2 py-1 border rounded"
-                    onClick={() => onExport(s.id, "xlsx")}
-                  >
-                    Export XLSX
-                  </button>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Posted (upcoming) tab */}
+        <TabsContent value="posted" className="mt-4">
+          {postedUpcoming.length === 0 ? (
+            <div className="text-sm text-muted-foreground">
+              {t("empty.posted")}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {postedUpcoming.map((s) => (
+                <div
+                  key={s.id}
+                  className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium break-words">
+                      {s.name ?? t("fallbackName", { id: s.id })}
+                      {s.latestUnavailabilityUpdatedAt &&
+                        s.latestVersionCreatedAt &&
+                        new Date(s.latestUnavailabilityUpdatedAt) >
+                          new Date(s.latestVersionCreatedAt) && (
+                          <span className="text-amber-900 text-xs ml-2">
+                            ⚠️ New unavailability
+                          </span>
+                        )}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {t("labels.postedOn")}{" "}
+                      {s.updatedAt ? (
+                        <ClientDateTime
+                          date={s.updatedAt}
+                          options={fullDateTimeOptions}
+                        />
+                      ) : (
+                        "—"
+                      )}
+                      {s.startDate && s.endDate && (
+                        <>
+                          {" "}
+                          •{" "}
+                          <ClientDateTime
+                            date={s.startDate}
+                            options={shortDateOptions}
+                          />{" "}
+                          -{" "}
+                          <ClientDateTime
+                            date={s.endDate}
+                            options={shortDateOptions}
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
+                      {t(`status.${s.status}`)}
+                    </span>
+                    <button
+                      className="px-2 py-1 border rounded text-xs sm:text-sm"
+                      onClick={() => onEdit(s.id)}
+                    >
+                      {t("buttons.open")}
+                    </button>
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="ml-1"
+                          aria-label={t("buttons.moreActions")}
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => onExport(s.id, "csv")}>
+                          {t("buttons.exportCsv")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => onExport(s.id, "xlsx")}
+                        >
+                          {t("buttons.exportXlsx")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-red-600"
+                          onClick={() => setConfirmingId(s.id)}
+                        >
+                          {t("buttons.delete")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
                 </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+
+        {/* Previous tab */}
+        <TabsContent value="previous" className="mt-4">
+          {previous.length === 0 ? (
+            <div className="text-sm text-muted-foreground">
+              {t("empty.previous")}
+            </div>
+          ) : (
+            <div className="flex flex-col gap-3">
+              {previous.map((s) => (
+                <div
+                  key={s.id}
+                  className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                >
+                  <div className="min-w-0">
+                    <div className="font-medium break-words">
+                      {s.name ?? t("fallbackName", { id: s.id })}
+                    </div>
+                    <div className="text-xs text-muted-foreground mt-1">
+                      {s.status === "POSTED"
+                        ? t("labels.postedOn")
+                        : t("labels.lastEdited")}{" "}
+                      {s.updatedAt ? (
+                        <ClientDateTime
+                          date={s.updatedAt}
+                          options={fullDateTimeOptions}
+                        />
+                      ) : (
+                        "—"
+                      )}
+                      {s.startDate && s.endDate && (
+                        <>
+                          {" "}
+                          •{" "}
+                          <ClientDateTime
+                            date={s.startDate}
+                            options={shortDateOptions}
+                          />{" "}
+                          -{" "}
+                          <ClientDateTime
+                            date={s.endDate}
+                            options={shortDateOptions}
+                          />
+                        </>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                    <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
+                      {t(`status.${s.status}`)}
+                    </span>
+                    <button
+                      className="px-2 py-1 border rounded text-xs sm:text-sm"
+                      onClick={() => onEdit(s.id)}
+                    >
+                      {t("buttons.open")}
+                    </button>
+
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          className="ml-1"
+                          aria-label={t("buttons.moreActions")}
+                        >
+                          <MoreVertical className="h-4 w-4" />
+                        </Button>
+                      </DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onClick={() => onExport(s.id, "csv")}>
+                          {t("buttons.exportCsv")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          onClick={() => onExport(s.id, "xlsx")}
+                        >
+                          {t("buttons.exportXlsx")}
+                        </DropdownMenuItem>
+                        <DropdownMenuItem
+                          className="text-red-600"
+                          onClick={() => setConfirmingId(s.id)}
+                        >
+                          {t("buttons.delete")}
+                        </DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </TabsContent>
+      </Tabs>
+
+      <Dialog
+        open={createDialogOpen}
+        onOpenChange={(open) => {
+          if (!open) {
+            setCreateDialogOpen(false);
+            setSelectedRange(null);
+          }
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Select Schedule Range</DialogTitle>
+            <DialogDescription>
+              Choose a date range for the new schedule.
+            </DialogDescription>
+          </DialogHeader>
+          {(() => {
+            const availableRanges = getAvailableRanges(schedules);
+            return availableRanges.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                No available ranges
               </div>
-            ))}
-          </div>
-        )}
-      </section>
+            ) : (
+              <Select
+                value={selectedRange ?? ""}
+                onValueChange={setSelectedRange}
+              >
+                <SelectTrigger>
+                  <SelectValue placeholder="Select a date range" />
+                </SelectTrigger>
+                <SelectContent>
+                  {availableRanges.map((range, index) => (
+                    <SelectItem key={index} value={index.toString()}>
+                      <ClientDateTime
+                        date={range.start}
+                        options={{ weekday: "short", day: "numeric" }}
+                      />{" "}
+                      -{" "}
+                      <ClientDateTime
+                        date={range.end}
+                        options={{ weekday: "short", day: "numeric" }}
+                      />
+                      ,{" "}
+                      <ClientDateTime
+                        date={range.start}
+                        options={{ year: "numeric" }}
+                      />
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            );
+          })()}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => {
+                setCreateDialogOpen(false);
+                setSelectedRange(null);
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              onClick={async () => {
+                if (!selectedRange) return;
+
+                const index = Number.parseInt(selectedRange, 10);
+                if (Number.isNaN(index)) return;
+
+                const availableRanges = getAvailableRanges(schedules);
+                const range = availableRanges[index];
+                if (!range) return;
+
+                setCreating(true);
+                try {
+                  const whoami = await apiGet<{
+                    hospitalId?: string;
+                    departmentId?: string;
+                    user?: { id?: string };
+                  }>("/api/whoami");
+
+                  if (!whoami?.hospitalId || !whoami?.departmentId) {
+                    alert(t("errors.noHospitalOrDepartment"));
+                    return;
+                  }
+
+                  const name = await generateUniqueScheduleName(
+                    range.start,
+                    range.end
+                  );
+
+                  const payload = {
+                    name,
+                    hospitalId: whoami.hospitalId,
+                    departmentId: whoami.departmentId,
+                    startDate: range.start.toISOString(),
+                    endDate: range.end.toISOString(),
+                    createdBy: whoami.user?.id,
+                  };
+
+                  const createdRaw = await apiPost<unknown>(
+                    "/api/schedules",
+                    payload
+                  );
+
+                  const id = extractIdFromCreateResponse(createdRaw);
+
+                  if (!id) {
+                    alert(t("errors.noIdOnCreate"));
+                    return;
+                  }
+
+                  qc.invalidateQueries({ queryKey: ["schedules"] });
+
+                  router.push(`/scheduler/schedules/${id}/draft?autogen=1`);
+                } catch (err) {
+                  console.error(err);
+                  alert(t("errors.createFailed"));
+                } finally {
+                  setCreating(false);
+                  setCreateDialogOpen(false);
+                  setSelectedRange(null);
+                }
+              }}
+              disabled={!selectedRange || creating}
+            >
+              {creating ? t("buttons.creating") : t("buttons.create")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={confirmingId !== null}
+        onOpenChange={(open) => {
+          if (!open) setConfirmingId(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t("dialog.title")}</DialogTitle>
+            <DialogDescription>{t("dialog.description")}</DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setConfirmingId(null)}>
+              {t("dialog.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => confirmingId && onDelete(confirmingId)}
+              disabled={!!(confirmingId && deletingId === confirmingId)}
+            >
+              {confirmingId && deletingId === confirmingId
+                ? t("dialog.deleting")
+                : t("dialog.delete")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

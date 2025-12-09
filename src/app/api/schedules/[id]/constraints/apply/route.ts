@@ -5,6 +5,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import Redis from "ioredis";
 import { prisma } from "@/server/prisma";
 
+export const runtime = "nodejs";
+
 // ---- Types ----
 interface RouteParams {
   id: string;
@@ -22,13 +24,22 @@ interface WorkerPayload {
   };
 }
 
+type CookieStoreLike = {
+  get: (name: string) => { value?: string } | undefined;
+  set?: (name: string, value: string, options?: CookieOptions) => void;
+  getAll?: () => Array<{ name: string; value: string }>;
+};
+
+function isWritable(
+  store: CookieStoreLike
+): store is Required<CookieStoreLike> {
+  return typeof store.set === "function";
+}
+
 async function getCurrentUserContext() {
-  const raw = await cookies();
-  const store = raw as unknown as {
-    get: (name: string) => { value?: string } | undefined;
-    set?: (name: string, value: string, options?: CookieOptions) => void;
-    getAll?: () => Array<{ name: string; value: string }>;
-  };
+  // cookies() is synchronous
+  const raw = cookies();
+  const store = raw as unknown as CookieStoreLike;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
@@ -74,17 +85,19 @@ if (!REDIS_URL) {
   console.warn("REDIS_URL is not set — enqueue will fail if used at runtime.");
 }
 
-// Only create a Redis client when we have a URL; otherwise keep null and handle later.
 const redis: Redis | null = REDIS_URL ? new Redis(REDIS_URL) : null;
+
+// 👇 RouteContext must match what Next generates: params: Promise<RouteParams>
+interface ApplyConstraintsRouteContext {
+  params: Promise<RouteParams>;
+}
 
 export async function POST(
   req: NextRequest,
-  context: { params: RouteParams } | { params: Promise<RouteParams> }
+  context: ApplyConstraintsRouteContext
 ) {
-  // Safely await params whether it's sync or async
-  const rawParams =
-    "then" in context.params ? await context.params : context.params;
-  const scheduleId = rawParams.id;
+  // params is a Promise, so await it
+  const { id: scheduleId } = await context.params;
 
   // 1) Get current user + hospitalId
   const { user, hospitalId } = await getCurrentUserContext();
@@ -158,7 +171,6 @@ export async function POST(
   };
 
   try {
-    // 6a) Create job row in DB (QUEUED)
     const job = await prisma.job.create({
       data: {
         scheduleId,
@@ -168,7 +180,6 @@ export async function POST(
       },
     });
 
-    // 6b) Build typed worker payload
     const workerPayload: WorkerPayload = {
       jobId: job.id,
       type: "APPLY_CONSTRAINTS",
@@ -184,7 +195,6 @@ export async function POST(
       },
     };
 
-    // 6c) Ensure Redis is available before attempting to enqueue
     if (!redis) {
       await prisma.job.update({
         where: { id: job.id },
@@ -204,11 +214,9 @@ export async function POST(
       );
     }
 
-    // 6d) Push payload to Redis queue
     const queueKey = process.env.REDIS_QUEUE ?? "schedule_jobs";
     await redis.lpush(queueKey, JSON.stringify(workerPayload));
 
-    // 6e) Return success
     return NextResponse.json(
       { status: "queued", jobId: job.id },
       { status: 202 }
@@ -216,7 +224,6 @@ export async function POST(
   } catch (error: unknown) {
     console.error("Failed to enqueue apply constraints job:", error);
 
-    // Best-effort: mark the latest APPLY_CONSTRAINTS job as FAILED
     try {
       const maybeJob = await prisma.job.findFirst({
         where: { scheduleId, type: "APPLY_CONSTRAINTS" },

@@ -1,182 +1,184 @@
-// app/api/schedule/runs/[runId]/route.ts
-import { NextRequest, NextResponse } from "next/server";
-import { prisma } from "@/server/prisma";
-import { cookies } from "next/headers";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+// // app/api/schedule/runs/[runId]/route.ts
+// import { NextRequest, NextResponse } from "next/server";
+// import { prisma } from "@/server/prisma";
+// import { cookies } from "next/headers";
+// import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
-type CookieValue = { value?: string } | undefined;
-type CookieStoreLike = {
-  get: (name: string) => CookieValue;
-  set?: (name: string, value: string, options?: CookieOptions) => void;
-};
+// export const runtime = "nodejs";
 
-function isWritable(
-  store: CookieStoreLike
-): store is Required<CookieStoreLike> {
-  return typeof store.set === "function";
-}
+// type CookieValue = { value?: string } | undefined;
+// type CookieStoreLike = {
+//   get: (name: string) => CookieValue;
+//   set?: (name: string, value: string, options?: CookieOptions) => void;
+// };
 
-interface UserContext {
-  userId: string;
-  hospitalId: string;
-  role: string;
-  staff: unknown; // Staff record or null
-}
+// function isWritable(
+//   store: CookieStoreLike
+// ): store is Required<CookieStoreLike> {
+//   return typeof store.set === "function";
+// }
 
-async function getUserContext(): Promise<UserContext> {
-  const raw = await cookies();
-  const cookieStore = raw as unknown as CookieStoreLike;
+// interface UserContext {
+//   userId: string;
+//   hospitalId: string;
+//   role: string;
+//   staff: unknown; // Staff record or null
+// }
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        get(name: string) {
-          return cookieStore.get(name)?.value;
-        },
-        set(name: string, value: string, options?: CookieOptions) {
-          if (isWritable(cookieStore)) cookieStore.set(name, value, options);
-        },
-        remove(name: string, options?: CookieOptions) {
-          if (isWritable(cookieStore))
-            cookieStore.set(name, "", { ...options, maxAge: 0 });
-        },
-      },
-    }
-  );
+// async function getUserContext(): Promise<UserContext> {
+//   const raw = await cookies();
+//   const cookieStore = raw as unknown as CookieStoreLike;
 
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
+//   const supabase = createServerClient(
+//     process.env.NEXT_PUBLIC_SUPABASE_URL!,
+//     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+//     {
+//       cookies: {
+//         get(name: string) {
+//           return cookieStore.get(name)?.value;
+//         },
+//         set(name: string, value: string, options?: CookieOptions) {
+//           if (isWritable(cookieStore)) cookieStore.set(name, value, options);
+//         },
+//         remove(name: string, options?: CookieOptions) {
+//           if (isWritable(cookieStore))
+//             cookieStore.set(name, "", { ...options, maxAge: 0 });
+//         },
+//       },
+//     }
+//   );
 
-  if (error || !user) {
-    throw new Error("notAuthenticated");
-  }
+//   const {
+//     data: { user },
+//     error,
+//   } = await supabase.auth.getUser();
 
-  const profile = await prisma.profile.findUnique({
-    where: { id: user.id },
-    include: { staff: true },
-  });
+//   if (error || !user) {
+//     throw new Error("notAuthenticated");
+//   }
 
-  if (!profile?.hospitalId) throw new Error("hospitalNotFound");
+//   const profile = await prisma.profile.findUnique({
+//     where: { id: user.id },
+//     include: { staff: true },
+//   });
 
-  return {
-    userId: user.id,
-    hospitalId: profile.hospitalId,
-    role: profile.role,
-    staff: profile.staff,
-  };
-}
+//   if (!profile?.hospitalId) throw new Error("hospitalNotFound");
 
-async function validateSchedulerForDepartment(
-  userContext: UserContext,
-  departmentId: string
-): Promise<boolean> {
-  const { role, staff } = userContext;
+//   return {
+//     userId: user.id,
+//     hospitalId: profile.hospitalId,
+//     role: profile.role,
+//     staff: profile.staff,
+//   };
+// }
 
-  if (role === "admin") return true;
+// async function validateSchedulerForDepartment(
+//   userContext: UserContext,
+//   departmentId: string
+// ): Promise<boolean> {
+//   const { role, staff } = userContext;
 
-  if (role === "scheduler" && staff) {
-    const staffRecord = staff as { role?: string; departmentId?: string };
-    if (
-      staffRecord.role === "SCHEDULER" &&
-      staffRecord.departmentId === departmentId
-    ) {
-      return true;
-    }
-  }
+//   if (role === "admin") return true;
 
-  return false;
-}
+//   if (role === "scheduler" && staff) {
+//     const staffRecord = staff as { role?: string; departmentId?: string };
+//     if (
+//       staffRecord.role === "SCHEDULER" &&
+//       staffRecord.departmentId === departmentId
+//     ) {
+//       return true;
+//     }
+//   }
 
-/**
- * NOTE: params is declared as non-optional Promise<{ runId: string }>
- * (this matches Next's generated types which expect Promise<any>).
- */
-export async function GET(
-  req: NextRequest,
-  {
-    params,
-  }: {
-    params: Promise<{ runId: string }>; // <-- non-optional Promise form
-  }
-) {
-  try {
-    // Await the params. 'await' accepts both a Promise or a plain object at runtime.
-    const resolvedParams = await params;
-    const runId = (resolvedParams?.runId ?? "") as string;
-    if (!runId) {
-      return NextResponse.json({ error: "Missing runId" }, { status: 400 });
-    }
+//   return false;
+// }
 
-    const userContext = await getUserContext();
+// /**
+//  * NOTE: params is declared as non-optional Promise<{ runId: string }>
+//  * (this matches Next's generated types which expect Promise<any>).
+//  */
+// export async function GET(
+//   req: NextRequest,
+//   {
+//     params,
+//   }: {
+//     params: Promise<{ runId: string }>; // <-- non-optional Promise form
+//   }
+// ) {
+//   try {
+//     // Await the params. 'await' accepts both a Promise or a plain object at runtime.
+//     const resolvedParams = await params;
+//     const runId = (resolvedParams?.runId ?? "") as string;
+//     if (!runId) {
+//       return NextResponse.json({ error: "Missing runId" }, { status: 400 });
+//     }
 
-    // Get the run with department info
-    const run = await prisma.scheduleRun.findUnique({
-      where: { id: runId },
-      include: {
-        department: { select: { name: true } },
-        hospital: { select: { name: true } },
-      },
-    });
+//     const userContext = await getUserContext();
 
-    if (!run) {
-      return NextResponse.json({ error: "Run not found" }, { status: 404 });
-    }
+//     // Get the run with department info
+//     const run = await prisma.scheduleRun.findUnique({
+//       where: { id: runId },
+//       include: {
+//         department: { select: { name: true } },
+//         hospital: { select: { name: true } },
+//       },
+//     });
 
-    // Check if user has access to this department
-    const isValid = await validateSchedulerForDepartment(
-      userContext,
-      run.departmentId
-    );
-    if (!isValid) {
-      return NextResponse.json(
-        { error: "Not authorized for this department" },
-        { status: 403 }
-      );
-    }
+//     if (!run) {
+//       return NextResponse.json({ error: "Run not found" }, { status: 404 });
+//     }
 
-    // Get assignments with staff name and template code
-    const assignments = await prisma.assignment.findMany({
-      where: { runId },
-      include: {
-        staff: { select: { name: true, email: true } },
-        template: { select: { code: true } },
-      },
-      orderBy: [{ date: "asc" }, { staff: { name: "asc" } }],
-    });
+//     // Check if user has access to this department
+//     const isValid = await validateSchedulerForDepartment(
+//       userContext,
+//       run.departmentId
+//     );
+//     if (!isValid) {
+//       return NextResponse.json(
+//         { error: "Not authorized for this department" },
+//         { status: 403 }
+//       );
+//     }
 
-    return NextResponse.json({
-      run,
-      assignments: assignments.map((a) => ({
-        id: a.id,
-        staffId: a.staffId,
-        staffName: a.staff.name,
-        staffEmail: a.staff.email,
-        date: a.date,
-        templateId: a.templateId,
-        templateCode: a.template.code,
-        departmentId: a.departmentId,
-        locked: a.locked,
-      })),
-    });
-  } catch (error: unknown) {
-    console.error(error);
-    const err = error as Error;
-    if (err.message === "notAuthenticated") {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-    if (err.message === "hospitalNotFound") {
-      return NextResponse.json(
-        { error: "Hospital not found" },
-        { status: 404 }
-      );
-    }
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
-  }
-}
+//     // Get assignments with staff name and template code
+//     const assignments = await prisma.assignment.findMany({
+//       where: { runId },
+//       include: {
+//         staff: { select: { name: true, email: true } },
+//         template: { select: { code: true } },
+//       },
+//       orderBy: [{ date: "asc" }, { staff: { name: "asc" } }],
+//     });
+
+//     return NextResponse.json({
+//       run,
+//       assignments: assignments.map((a) => ({
+//         id: a.id,
+//         staffId: a.staffId,
+//         staffName: a.staff.name,
+//         staffEmail: a.staff.email,
+//         date: a.date,
+//         templateId: a.templateId,
+//         templateCode: a.template.code,
+//         departmentId: a.departmentId,
+//         locked: a.locked,
+//       })),
+//     });
+//   } catch (error: unknown) {
+//     console.error(error);
+//     const err = error as Error;
+//     if (err.message === "notAuthenticated") {
+//       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
+//     }
+//     if (err.message === "hospitalNotFound") {
+//       return NextResponse.json(
+//         { error: "Hospital not found" },
+//         { status: 404 }
+//       );
+//     }
+//     return NextResponse.json(
+//       { error: "Internal server error" },
+//       { status: 500 }
+//     );
+//   }
+// }

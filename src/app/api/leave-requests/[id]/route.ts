@@ -1,3 +1,4 @@
+// api/leave-requests/[id]/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
@@ -5,6 +6,8 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { UpdateLeaveRequestSchema } from "@/lib/schemas/leaveRequests";
 import { AppRole, JobRole } from "@/generated/prisma";
 import { supabaseServer } from "@/lib/supabaseServer";
+
+export const runtime = "nodejs";
 
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {

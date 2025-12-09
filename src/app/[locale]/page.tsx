@@ -19,12 +19,19 @@ export default function Home() {
   const t = useTranslations("Landing");
   const router = useRouter();
 
-  const [loadingRegister, setLoadingRegister] = useState(false);
+  const [loadingRegisterAdmin, setLoadingRegisterAdmin] = useState(false);
+  const [loadingRegisterScheduler, setLoadingRegisterScheduler] =
+    useState(false);
   const [loadingLogin, setLoadingLogin] = useState(false);
 
-  const handleRegisterClick = () => {
-    setLoadingRegister(true);
+  const handleAdminRegisterClick = () => {
+    setLoadingRegisterAdmin(true);
     router.push("/register-admin");
+  };
+
+  const handleSchedulerRegisterClick = () => {
+    setLoadingRegisterScheduler(true);
+    router.push("/register-scheduler");
   };
 
   const handleLoginClick = () => {
@@ -62,22 +69,46 @@ export default function Home() {
               <Card className="hover:shadow-md transition-shadow">
                 <CardHeader>
                   <CardTitle className="text-lg">
-                    {t("registerCard.title")}
+                    {t("adminRegisterCard.title")}
                   </CardTitle>
                   <CardDescription>
-                    {t("registerCard.description")}
+                    {t("adminRegisterCard.description")}
                   </CardDescription>
                 </CardHeader>
                 <CardFooter>
                   <Button
-                    onClick={handleRegisterClick}
+                    onClick={handleAdminRegisterClick}
                     className="w-full"
-                    aria-label={t("registerCard.ctaAria")}
-                    disabled={loadingRegister}
+                    aria-label={t("adminRegisterCard.ctaAria")}
+                    disabled={loadingRegisterAdmin}
                   >
-                    {loadingRegister
-                      ? t("registerCard.loadingCta")
-                      : t("registerCard.cta")}
+                    {loadingRegisterAdmin
+                      ? t("adminRegisterCard.loadingCta")
+                      : t("adminRegisterCard.cta")}
+                  </Button>
+                </CardFooter>
+              </Card>
+
+              {/* Register as scheduler */}
+              <Card className="hover:shadow-md transition-shadow">
+                <CardHeader>
+                  <CardTitle className="text-lg">
+                    {t("schedulerRegisterCard.title")}
+                  </CardTitle>
+                  <CardDescription>
+                    {t("schedulerRegisterCard.description")}
+                  </CardDescription>
+                </CardHeader>
+                <CardFooter>
+                  <Button
+                    onClick={handleSchedulerRegisterClick}
+                    className="w-full"
+                    aria-label={t("schedulerRegisterCard.ctaAria")}
+                    disabled={loadingRegisterScheduler}
+                  >
+                    {loadingRegisterScheduler
+                      ? t("schedulerRegisterCard.loadingCta")
+                      : t("schedulerRegisterCard.cta")}
                   </Button>
                 </CardFooter>
               </Card>

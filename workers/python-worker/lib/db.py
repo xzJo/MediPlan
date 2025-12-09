@@ -172,10 +172,9 @@ def get_schedule_with_related(schedule_id: str):
             }
 
 
-def get_approved_unavailabilities_for_schedule(schedule_id: str) -> list[dict]:
+def get_unavailabilities_for_schedule(schedule_id: str) -> list[dict]:
     """
-    Fetch approved unavailabilities for a schedule.
-    Includes manual unavailabilities (no leaveRequestId) and those linked to APPROVED leave requests.
+    Fetch all unavailabilities for a schedule.
     Returns list of dicts with keys: staff_id, date, template_id, leave_kind
     """
     with get_conn() as conn:
@@ -200,7 +199,6 @@ def get_approved_unavailabilities_for_schedule(schedule_id: str) -> list[dict]:
                   AND u."staffId" IN (
                     SELECT id FROM staff WHERE "hospitalId" = %s AND "departmentId" = %s AND role = 'STAFF'
                   )
-                  AND (u."leaveRequestId" IS NULL OR lr."status" = 'APPROVED')
                 ORDER BY u."staffId", u."date"
             """, (schedule['hospitalId'], schedule['startDate'], schedule['endDate'], schedule['hospitalId'], schedule['departmentId']))
 
@@ -291,10 +289,12 @@ def create_schedule_version(schedule_id: str, assignments: list, objective: floa
 def insert_constraint_verification(dynamic_constraint_id: str, schedule_version_id: str, feasible: bool, reason: str = None, details: dict = None):
     with get_conn() as conn:
         with conn.cursor() as cur:
+            verification_id = uuid.uuid4().hex
             cur.execute("""
-                INSERT INTO constraint_verifications (dynamicConstraintId, scheduleVersionId, feasible, reason, details, checkedAt)
-                VALUES (%s, %s, %s, %s, %s, now())
+                INSERT INTO constraint_verifications (id, "dynamicConstraintId", "scheduleVersionId", feasible, reason, details, "checkedAt")
+                VALUES (%s, %s, %s, %s, %s, %s, now())
             """, (
+                verification_id,
                 dynamic_constraint_id,
                 schedule_version_id,
                 feasible,

@@ -7,12 +7,19 @@
   "Landing": {
     "title": "欢迎使用美迪班",
     "subtitle": "智能助力，排班无忧。",
-    "registerCard": {
+    "adminRegisterCard": {
       "title": "注册为管理员",
       "description": "创建管理员账号，为您的医院开通并配置美迪班。",
       "cta": "为医院注册",
       "loadingCta": "正在跳转中…",
       "ctaAria": "以管理员身份为医院注册"
+    },
+    "schedulerRegisterCard": {
+      "title": "注册成为排班员",
+      "description": "创建排班员账号，为您的部门开通并配置美迪班。",
+      "cta": "为部门注册",
+      "loadingCta": "正在跳转...",
+      "ctaAria": "以排班员身份为部门注册"
     },
     "loginCard": {
       "title": "登录",
@@ -41,6 +48,23 @@
     "passwordInvalid": "请先满足所有密码要求。"
   },
 
+  "RegisterScheduler": {
+    "title": "欢迎使用美迪班",
+    "subtitle": "创建您的排班员账户",
+    "workEmail": "工作邮箱*",
+    "password": "密码*",
+    "passwordReqChar": "至少 8 个字符",
+    "passwordReqUppercase": "至少包含一个小写字母",
+    "passwordReqLowercase": "至少包含一个大写字母",
+    "passwordReqNum": "至少包含一个数字",
+    "hospitalName": "医院名称*",
+    "departmentName": "部门名称*",
+    "registerButton": "注册管理员",
+    "registeringButton": "正在注册...",
+    "schedulerRegistered": "排班员已注册！请验证您的邮箱。",
+    "passwordInvalid": "请先满足所有密码要求。"
+  },
+
   "Login": {
     "title": "欢迎回来",
     "subtitle": "登录到您的账户",
@@ -61,13 +85,15 @@
     "errors": {
       "missingToken": "邀请令牌缺失或无效。",
       "loadFailed": "加载邀请信息失败。",
-      "invalidTokenGeneric": "无效的邀请令牌。"
+      "invalidTokenGeneric": "无效的邀请令牌。",
+      "requestFailed": "无法发送新的邀请，请稍后重试。"
     },
     "status": {
       "accepted": "该邀请已被接受，您现在可以登录。",
       "expired": "该邀请已过期，请联系管理员重新发送。",
       "revoked": "该邀请已被撤销，请联系管理员。"
     },
+    "expiredMessage": "此邀请已过期。您可以在下方请求新的邀请。",
     "labels": {
       "password": "新密码",
       "confirm": "确认密码"
@@ -79,14 +105,17 @@
       "setPassword": "设置密码",
       "saving": "正在保存…",
       "cancel": "取消",
-      "goToLogin": "前往登录"
+      "goToLogin": "前往登录",
+      "requestNewInvite": "请求新的邀请",
+      "requesting": "请求中..."
     },
     "toasts": {
       "passwordTooShort": "密码长度至少为 8 个字符。",
       "passwordsMismatch": "两次输入的密码不一致。",
       "successSet": "密码已设置，您现在可以登录。",
       "serverError": "无法完成邀请。",
-      "networkError": "网络错误。"
+      "networkError": "网络错误。",
+      "newInviteRequested": "新的邀请已发送到您的邮箱。"
     },
     "aria": {
       "showPassword": "显示密码",
@@ -135,13 +164,24 @@
   },
 
   "TopNav": {
-    "admin": "管理员",
-    "scheduler": "排班员",
-    "staff": "员工管理",
+    "staff": "人员管理",
+    "leaveApprovals": "请假审批",
+    "manageShifts": "班次管理",
+    "schedules": "排班表",
+    "leaveRequest": "请假申请",
+    "mySchedules": "排班表",
+
+    "role": {
+      "admin": "管理员",
+      "staff": "员工",
+      "scheduler": "排班员"
+    },
+
     "myAccount": "我的账户",
+    "manageHospital": "医院管理",
+    "manageDepartment": "科室管理",
     "settings": "设置",
-    "logOut": "登出",
-    "manageHospital": "医院管理"
+    "logOut": "退出登录"
   },
 
   "ManageHospital": {
@@ -158,6 +198,16 @@
       "shiftTypes": {
         "title": "班次类型",
         "description": "管理不同的班次类型"
+      }
+    }
+  },
+
+  "ManageDepartment": {
+    "title": "管理科室",
+    "options": {
+      "levels": {
+        "title": "级别",
+        "description": "管理员工级别"
       }
     }
   },
@@ -301,7 +351,7 @@
   },
 
   "StaffList": {
-    "title": "员工",
+    "title": "人员管理",
     "addStaff": "新增员工",
     "addManually": "手动添加",
     "importFile": "导入文件",
@@ -339,6 +389,12 @@
     "inviteNoEmail": "{count} 个没有邮箱地址。",
     "inviteDbFailed": "{count} 个创建失败（数据库错误）。",
     "forbiddenInvite": "您没有发送邀请的权限。",
+
+    "toasts": {
+      "inviteSuccess": "邀请发送成功",
+      "inviteFailed": "发送邀请失败",
+      "invitePartial": "部分邀请发送成功"
+    },
 
     "importDialogTitle": "导入员工",
     "importDialogHelp": "上传 CSV 或 Excel 文件（.csv、.xls、.xlsx）。下一步系统会提示您将列映射到表头。",
@@ -500,7 +556,7 @@
   },
 
   "ManageShifts": {
-    "title": "管理班次",
+    "title": "班次管理",
     "selectDepartment": "选择科室",
     "noDepartment": "请选择科室以继续",
     "tabs": {
@@ -510,8 +566,8 @@
     "templates": {
       "title": "班次模板",
       "code": "代码",
-      "startTime": "开始 (HH:mm)",
-      "endTime": "结束 (HH:mm)",
+      "startTime": "开始时间",
+      "endTime": "结束时间",
       "isNight": "夜班?",
       "actions": "操作",
       "create": "创建模板",
@@ -571,28 +627,68 @@
   },
 
   "LeaveRequests": {
-    "kinds": {
-      "FULL_DAY": "全天",
-      "PARTIAL": "部分"
+    "title": "请假申请",
+    "newLeaveButton": "新建请假申请",
+
+    "dialog": {
+      "newTitle": "新建请假申请",
+      "editTitle": "编辑请假申请"
     },
+
+    "fields": {
+      "startDate": "开始日期",
+      "endDate": "结束日期",
+      "reason": "请假原因"
+    },
+
+    "placeholders": {
+      "reason": "可选填写原因"
+    },
+
+    "buttons": {
+      "cancel": "取消",
+      "submit": "提交",
+      "submitting": "提交中…",
+      "update": "更新"
+    },
+
+    "table": {
+      "dates": "日期",
+      "status": "状态",
+      "reason": "原因",
+      "empty": "暂无请假申请"
+    },
+
+    "actions": {
+      "edit": "编辑",
+      "delete": "删除",
+      "confirmCancel": "确定要取消这条请假申请吗？",
+      "confirmDelete": "确定要删除这条请假申请吗？"
+    },
+
     "statuses": {
-      "PENDING": "待处理",
+      "PENDING": "待审批",
       "APPROVED": "已批准",
       "REJECTED": "已拒绝",
       "CANCELED": "已取消"
     },
-    "fields": {
-      "kind": "类型",
-      "startDate": "开始日期",
-      "endDate": "结束日期",
-      "reason": "原因",
-      "status": "状态"
+
+    "loadFailed": "加载请假申请失败",
+
+    "errors": {
+      "missingStartDate": "请选择开始日期",
+      "missingEndDate": "请选择结束日期",
+      "validationFailed": "校验失败",
+      "submitFailed": "提交失败",
+      "cancelFailed": "取消失败",
+      "deleteFailed": "删除失败"
     },
-    "actions": {
-      "submit": "提交",
-      "approve": "批准",
-      "reject": "拒绝",
-      "cancel": "取消"
+
+    "toasts": {
+      "requestUpdated": "已更新请假申请",
+      "requestSubmitted": "已提交请假申请",
+      "requestCanceled": "已取消请假申请",
+      "requestDeleted": "已删除请假申请"
     }
   },
 
@@ -615,5 +711,234 @@
     "save": "保存",
     "errorRequired": "此字段为必填项",
     "errorMinLength": "至少需要 {min} 个字符"
+  },
+  "LeaveApprovals": {
+    "title": "请假审批",
+    "loadFailed": "加载请假申请失败",
+    "departments": {
+      "loadFailed": "加载科室列表失败"
+    },
+    "filters": {
+      "status": {
+        "placeholder": "所有状态",
+        "all": "所有状态"
+      }
+    },
+    "statuses": {
+      "PENDING": "待处理",
+      "APPROVED": "已批准",
+      "REJECTED": "已拒绝",
+      "CANCELED": "已取消"
+    },
+    "emptyState": {
+      "noRequests": "暂无请假申请"
+    },
+    "table": {
+      "staff": "员工",
+      "department": "科室",
+      "type": "类型",
+      "dates": "日期",
+      "status": "状态",
+      "reason": "原因",
+      "actions": "操作"
+    },
+    "types": {
+      "fullDay": "整天",
+      "partial": "部分时间"
+    },
+    "dialog": {
+      "approveTitle": "批准申请",
+      "rejectTitle": "拒绝申请",
+      "reasonLabel": "原因（可选）",
+      "reasonPlaceholder": "可以填写此决定的原因（可选）"
+    },
+    "actions": {
+      "cancel": "取消",
+      "approve": "批准",
+      "reject": "拒绝",
+      "loading": "加载中...",
+      "loadMore": "加载更多"
+    },
+    "toasts": {
+      "approveSuccess": "已成功批准该申请",
+      "rejectSuccess": "已成功拒绝该申请",
+      "approveError": "批准申请失败",
+      "rejectError": "拒绝申请失败"
+    }
+  },
+
+  "ScheduleList": {
+    "title": "排班表",
+    "buttons": {
+      "create": "创建排班表",
+      "creating": "正在创建…",
+      "edit": "编辑",
+      "open": "打开",
+      "exportCsv": "导出为 CSV",
+      "exportXlsx": "导出为 Excel",
+      "delete": "删除",
+      "moreActions": "更多操作"
+    },
+    "states": {
+      "loading": "正在加载排班表…",
+      "loadError": "加载排班表失败。"
+    },
+    "tabs": {
+      "drafts": "草稿",
+      "posted": "已发布",
+      "previous": "历史记录"
+    },
+    "empty": {
+      "drafts": "暂无草稿排班表。",
+      "posted": "暂无已发布的排班表。",
+      "previous": "暂无历史排班表。"
+    },
+    "labels": {
+      "lastEdited": "上次编辑时间：",
+      "postedOn": "发布时间"
+    },
+    "status": {
+      "DRAFT": "草稿",
+      "QUEUED": "排队中",
+      "SOLVING": "正在求解",
+      "SOLVED": "已求解",
+      "INFEASIBLE": "无可行解",
+      "POSTED": "已发布",
+      "ERROR": "错误"
+    },
+    "dialog": {
+      "title": "确定要删除此排班表吗？",
+      "description": "此操作无法撤销，将永久删除该排班表及其所有版本和相关数据。",
+      "cancel": "取消",
+      "delete": "删除",
+      "deleting": "正在删除…"
+    },
+    "errors": {
+      "deleteFailed": "删除排班表失败。请查看控制台获取详细信息。",
+      "noHospitalOrDepartment": "未找到所属医院或科室。",
+      "noIdOnCreate": "新建排班表返回结果中不包含 ID。请查看控制台获取详细信息。",
+      "createFailed": "创建排班表失败。请查看控制台获取详细信息。"
+    },
+    "fallbackName": "排班表 {id}"
+  },
+
+  "DraftSchedule": {
+    "labels": {
+      "versionLabel": "版本：",
+      "versionWithNumber": "版本 {number}"
+    },
+    "placeholders": {
+      "selectVersion": "选择一个版本"
+    },
+    "buttons": {
+      "saveVersion": "保存版本",
+      "publish": "发布",
+      "republish": "重新发布",
+      "publishing": "正在发布…",
+      "addConstraint": "新增约束",
+      "verify": "校验",
+      "verifying": "正在校验…",
+      "apply": "应用",
+      "applying": "正在应用…"
+    },
+    "headings": {
+      "constraints": "约束"
+    },
+    "tabs": {
+      "byShift": "按班次",
+      "byStaff": "按人员"
+    },
+    "alerts": {
+      "unavailability": {
+        "message": "有新的已批准请假未纳入",
+        "buttonIdle": "重新生成排班",
+        "buttonBusy": "正在重新生成排班…"
+      }
+    },
+    "messages": {
+      "noConstraints": "暂无约束",
+      "verificationCompleted": "校验完成：{verifiedCount} 条通过，{notFeasibleCount} 条不可行。",
+      "publishSuccess": "排班发布成功",
+      "saveVersionSuccess": "版本保存成功",
+      "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。"
+    },
+    "errors": {
+      "createConstraintHttp": "创建约束失败（HTTP {status}）",
+      "generateBaselineHttp": "生成基线任务入队失败（HTTP {status}）",
+      "generateBaselineJobFailed": "生成基线任务失败。",
+      "generateBaselineTimeout": "生成基线超时，任务可能仍在后台运行。",
+      "verifyStartHttp": "启动校验失败（HTTP {status}）",
+      "verificationTimeout": "校验超时，任务可能仍在后台运行。",
+      "verificationPollingFailed": "校验轮询失败：{message}",
+      "verificationFailed": "校验失败：{message}",
+      "applyStartHttp": "启动应用约束失败（HTTP {status}）",
+      "applyTimeout": "应用约束超时，任务可能仍在后台运行。",
+      "applyPollingFailed": "应用约束轮询失败：{message}",
+      "publishHttp": "发布失败（HTTP {status}）",
+      "publishFailed": "发布失败：{message}",
+      "regenerateWithUnavailabilityFailed": "重新生成排班失败：{message}",
+      "leaveConflict": "该员工当天已有批准的请假，无法安排班次。",
+      "saveVersionHttp": "保存版本失败（HTTP {status}）",
+      "saveVersionFailed": "保存失败：{message}",
+      "leavesLoadFailed": "加载已批准请假失败："
+    }
+  },
+
+  "CalendarView": {
+    "headers": {
+      "staff": "人员",
+      "shift": "班次"
+    },
+    "labels": {
+      "onLeave": "请假"
+    },
+    "leaveKinds": {
+      "fullDay": "全天",
+      "partial": "部分时间"
+    },
+    "tooltips": {
+      "approvedLeave": "已批准的{kind}请假"
+    }
+  },
+
+  "ConstraintCard": {
+    "placeholder": {
+      "description": "请输入约束描述…"
+    },
+    "labels": {
+      "enforceStrictly": "是否强制执行？"
+    },
+    "toggle": {
+      "strict": "严格",
+      "flexible": "弹性"
+    },
+    "fulfillment": {
+      "fulfilled": "已满足",
+      "unfulfilled": "未满足",
+      "notEvaluated": "未评估"
+    },
+    "buttons": {
+      "interpreting": "正在解析…",
+      "save": "保存",
+      "cancel": "取消"
+    },
+    "status": {
+      "refreshing": "正在刷新…"
+    },
+    "menu": {
+      "edit": "编辑",
+      "delete": "删除"
+    },
+    "errors": {
+      "prefix": "错误：",
+      "createFailed": "创建约束失败",
+      "saveFailed": "保存失败"
+    }
+  },
+
+  "StaffSchedules": {
+    "title": "排班表",
+    "loading": "正在加载…",
+    "noAssignments": "本周没有排班"
   }
 }

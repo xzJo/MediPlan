@@ -28,6 +28,14 @@ interface UserProfile {
   role: "admin" | "staff" | "scheduler";
 }
 
+function stripLocale(path: string) {
+  const parts = path.split("/");
+  if (parts.length > 1 && (parts[1] === "en" || parts[1] === "cn")) {
+    return "/" + parts.slice(2).join("/");
+  }
+  return path;
+}
+
 function TopNavSkeleton() {
   return (
     <nav className="bg-white border-b px-4 sm:px-6 py-3 animate-pulse">
@@ -63,17 +71,21 @@ export function TopNav() {
 
   // Role-based navigation
   const roleLinks: Record<UserProfile["role"], NavLink[]> = {
-    admin: [{ href: "/admin/staff", label: t("staff") }],
+    admin: [{ href: "/staff-management", label: t("staff") }],
+
     scheduler: [
-      { href: "/scheduler/leave-approvals", label: "Leave approvals" },
-      { href: "/scheduler/manage-shifts", label: "Manage shifts" },
-      { href: "/scheduler/schedules", label: "Schedules" },
+      { href: "/staff-management", label: t("staff") },
+      { href: "/scheduler/leave-approvals", label: t("leaveApprovals") },
+      { href: "/scheduler/manage-shifts", label: t("manageShifts") },
+      { href: "/scheduler/schedules", label: t("schedules") },
     ],
+
     staff: [
-      { href: "/staff/leave-time-off", label: "Leave and time-off" },
-      { href: "/staff/schedules", label: "Schedules" },
+      { href: "/staff/leave-request", label: t("leaveRequest") },
+      { href: "/staff/schedules", label: t("mySchedules") },
     ],
   };
+
   // Fetch profile from API
   useEffect(() => {
     const fetchProfile = async () => {
@@ -122,7 +134,7 @@ export function TopNav() {
           {/* Desktop Links */}
           <div className="hidden md:flex gap-6">
             {links.map((link) => {
-              const isActive = pathname === link.href;
+              const isActive = stripLocale(pathname).startsWith(link.href);
               return (
                 <Link
                   key={link.href}
@@ -152,7 +164,7 @@ export function TopNav() {
         {/* Right: Role + Avatar */}
         <div className="flex items-center gap-3">
           <span className="text-sm text-gray-500 capitalize">
-            {t(profile.role.charAt(0) + profile.role.slice(1))}
+            {t(`role.${profile.role}`)}
           </span>
 
           <DropdownMenu>
@@ -171,6 +183,13 @@ export function TopNav() {
                 <DropdownMenuItem asChild>
                   <Link href="/admin/manage-hospital">
                     {t("manageHospital")}
+                  </Link>
+                </DropdownMenuItem>
+              )}
+              {profile.role === "scheduler" && (
+                <DropdownMenuItem asChild>
+                  <Link href="/scheduler/manage-department">
+                    {t("manageDepartment")}
                   </Link>
                 </DropdownMenuItem>
               )}
