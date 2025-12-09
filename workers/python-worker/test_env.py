@@ -12,6 +12,7 @@ print(".env exists:", env_path.exists())
 # load .env then print DATABASE_URL
 load_dotenv(dotenv_path=env_path)
 print("DATABASE_URL after load_dotenv():", os.getenv("DATABASE_URL"))
+print("REDIS_URL after load_dotenv():", os.getenv("REDIS_URL"))
 
 # try importing lib.db and call get_conn() safely (will show exception if connect fails)
 try:
