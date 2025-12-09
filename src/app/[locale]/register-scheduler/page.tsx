@@ -2,6 +2,6 @@
 
 import { RegisterSchedulerClient } from "./RegisterSchedulerClient";
 
-export default function RegisterAdminPage() {
+export default function RegisterSchedulerPage() {
   return <RegisterSchedulerClient />;
 }
