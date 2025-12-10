@@ -1,13 +1,10 @@
-// app/api/schedules/[id]/constraints/apply/route.ts
 import { NextRequest, NextResponse } from "next/server";
-import { cookies } from "next/headers";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import Redis from "ioredis";
 import { prisma } from "@/server/prisma";
+import { getViewerContext } from "@/server/getCurrentHospitalId";
 
 export const runtime = "nodejs";
 
-// ---- Types ----
 interface RouteParams {
   id: string;
 }
@@ -24,60 +21,6 @@ interface WorkerPayload {
   };
 }
 
-type CookieStoreLike = {
-  get: (name: string) => { value?: string } | undefined;
-  set?: (name: string, value: string, options?: CookieOptions) => void;
-  getAll?: () => Array<{ name: string; value: string }>;
-};
-
-function isWritable(
-  store: CookieStoreLike
-): store is Required<CookieStoreLike> {
-  return typeof store.set === "function";
-}
-
-async function getCurrentUserContext() {
-  // cookies() is synchronous
-  const raw = cookies();
-  const store = raw as unknown as CookieStoreLike;
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        get: (n) => store.get(n)?.value,
-        set: (n, v, o) => store.set?.(n, v, o),
-        remove: (n, o) => store.set?.(n, "", { ...o, maxAge: 0 }),
-      },
-    }
-  );
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    return { user: null, hospitalId: null as string | null };
-  }
-
-  let hospitalId: string | null = null;
-
-  try {
-    const profile = await prisma.profile.findUnique({
-      where: { id: user.id },
-      select: { hospitalId: true },
-    });
-
-    hospitalId = profile?.hospitalId ?? null;
-  } catch (dbErr) {
-    console.error("getCurrentUserContext: db error", dbErr);
-  }
-
-  return { user, hospitalId };
-}
-
 // ---- Redis Setup ----
 const REDIS_URL = process.env.REDIS_URL ?? undefined;
 if (!REDIS_URL) {
@@ -87,7 +30,6 @@ if (!REDIS_URL) {
 
 const redis: Redis | null = REDIS_URL ? new Redis(REDIS_URL) : null;
 
-// 👇 RouteContext must match what Next generates: params: Promise<RouteParams>
 interface ApplyConstraintsRouteContext {
   params: Promise<RouteParams>;
 }
@@ -96,17 +38,14 @@ export async function POST(
   req: NextRequest,
   context: ApplyConstraintsRouteContext
 ) {
-  // params is a Promise, so await it
   const { id: scheduleId } = await context.params;
 
-  // 1) Get current user + hospitalId
-  const { user, hospitalId } = await getCurrentUserContext();
+  const { staffId, hospitalId } = await getViewerContext();
 
-  if (!user) {
+  if (!staffId) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  // 2) Load schedule and make sure it belongs to this hospital
   const schedule = await prisma.schedule.findUnique({
     where: { id: scheduleId },
     select: { hospitalId: true, departmentId: true },
@@ -143,7 +82,6 @@ export async function POST(
     );
   }
 
-  // 4) Validate constraints: all must belong to this schedule and be VERIFIED
   const constraints = await prisma.dynamicConstraint.findMany({
     where: {
       id: { in: constraintIds },
@@ -163,11 +101,10 @@ export async function POST(
     );
   }
 
-  // 5) Build payload to store in the job row
   const jobPayload = {
     scheduleId,
     constraintIds,
-    triggeredByUserId: user.id,
+    triggeredByUserId: staffId,
   };
 
   try {
@@ -191,7 +128,7 @@ export async function POST(
       payload: {
         scheduleId,
         constraintIds,
-        triggeredByUserId: user.id,
+        triggeredByUserId: staffId,
       },
     };
 
