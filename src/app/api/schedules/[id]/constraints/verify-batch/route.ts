@@ -1,7 +1,7 @@
 // app/api/schedules/[id]/constraints/verify-batch/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import Redis from "ioredis";
 import { prisma } from "@/server/prisma";
 
@@ -24,31 +24,26 @@ interface WorkerPayload {
   };
 }
 
-type CookieStoreLike = {
-  get: (name: string) => { value?: string } | undefined;
-  set?: (name: string, value: string, options?: CookieOptions) => void;
-  getAll?: () => Array<{ name: string; value: string }>;
-};
-
-function isWritable(
-  store: CookieStoreLike
-): store is Required<CookieStoreLike> {
-  return typeof store.set === "function";
-}
-
 async function getCurrentUserContext() {
-  // cookies() is sync, no need to await
-  const raw = cookies();
-  const store = raw as unknown as CookieStoreLike;
+  // In Next 15+, cookies() can be Promise-like → await it to make TS happy
+  const cookieStore = await cookies();
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get: (n) => store.get(n)?.value,
-        set: (n, v, o) => store.set?.(n, v, o),
-        remove: (n, o) => store.set?.(n, "", { ...o, maxAge: 0 }),
+        // Supabase expects a *sync* getter that returns the cookie value string
+        get(name: string) {
+          return cookieStore.get(name)?.value;
+        },
+        // If later you need to write cookies from this route, you can implement:
+        // set(name: string, value: string, options: CookieOptions) {
+        //   cookieStore.set({ name, value, ...options });
+        // },
+        // remove(name: string, options: CookieOptions) {
+        //   cookieStore.set({ name, value: "", ...options, maxAge: 0 });
+        // },
       },
     }
   );

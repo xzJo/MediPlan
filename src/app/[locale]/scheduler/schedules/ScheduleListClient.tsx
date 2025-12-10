@@ -47,12 +47,14 @@ const fullDateTimeOptions: DateTimeFormatOptions = {
   minute: "2-digit",
   second: "2-digit",
   hour12: true,
+  timeZone: "Asia/Kuala_Lumpur",
 };
 
 const shortDateOptions: DateTimeFormatOptions = {
   year: "numeric",
   month: "numeric",
   day: "numeric",
+  timeZone: "Asia/Kuala_Lumpur",
 };
 
 function ClientDateTime({
