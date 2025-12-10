@@ -57,6 +57,17 @@ const shortDateOptions: DateTimeFormatOptions = {
   timeZone: "Asia/Kuala_Lumpur",
 };
 
+const rangeDayMonthOptions: DateTimeFormatOptions = {
+  day: "numeric",
+  month: "short",
+  timeZone: "Asia/Kuala_Lumpur",
+};
+
+const rangeYearOptions: DateTimeFormatOptions = {
+  year: "numeric",
+  timeZone: "Asia/Kuala_Lumpur",
+};
+
 function ClientDateTime({
   date,
   options,
@@ -580,17 +591,17 @@ export default function ScheduleListClient({
                     <SelectItem key={index} value={index.toString()}>
                       <ClientDateTime
                         date={range.start}
-                        options={{ weekday: "short", day: "numeric" }}
-                      />{" "}
-                      -{" "}
+                        options={rangeDayMonthOptions}
+                      />
+                      {" - "}
                       <ClientDateTime
                         date={range.end}
-                        options={{ weekday: "short", day: "numeric" }}
+                        options={rangeDayMonthOptions}
                       />
-                      ,{" "}
+                      {", "}
                       <ClientDateTime
                         date={range.start}
-                        options={{ year: "numeric" }}
+                        options={rangeYearOptions}
                       />
                     </SelectItem>
                   ))}
