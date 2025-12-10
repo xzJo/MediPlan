@@ -27,11 +27,18 @@ export type StaffItem = {
 type Option = { id: string; name: string };
 
 /** ===== Fetch list (includes ids for editing) ===== */
+// app/[locale]/staff-management/actions.ts
+/** ===== Fetch list (includes ids for editing) ===== */
 export async function fetchStaffList(): Promise<StaffItem[]> {
-  const hospitalId = await getCurrentHospitalId();
+  // use viewer context instead of just hospital id
+  const { hospitalId, staffId: viewerStaffId } = await getViewerContext();
 
   const rows = await prisma.staff.findMany({
-    where: { hospitalId },
+    where: {
+      hospitalId,
+      // if we know the viewer's staffId, exclude it
+      ...(viewerStaffId ? { id: { not: viewerStaffId } } : {}),
+    },
     orderBy: { name: "asc" },
     select: {
       id: true,
@@ -178,14 +185,58 @@ export async function deleteStaffBulk(ids: unknown) {
     } as const;
   }
 
+  const staffIds = parsed.data;
+
   try {
-    const res = await prisma.staff.deleteMany({
-      where: {
-        hospitalId,
-        id: { in: parsed.data },
-      },
+    const result = await prisma.$transaction(async (tx) => {
+      // 1) Delete unavailabilities for these staff
+      await tx.unavailability.deleteMany({
+        where: {
+          hospitalId,
+          staffId: { in: staffIds },
+        },
+      });
+
+      // 2) Delete assignments for these staff
+      await tx.assignment.deleteMany({
+        where: {
+          hospitalId,
+          staffId: { in: staffIds },
+        },
+      });
+
+      // 3) Delete leave requests for these staff
+      await tx.leaveRequest.deleteMany({
+        where: {
+          hospitalId,
+          staffId: { in: staffIds },
+        },
+      });
+
+      // 4) Detach profiles (keep profile row, just null the link)
+      await tx.profile.updateMany({
+        where: {
+          staffId: { in: staffIds },
+        },
+        data: {
+          staffId: null,
+        },
+      });
+
+      // 5) Finally delete staff rows
+      const res = await tx.staff.deleteMany({
+        where: {
+          hospitalId,
+          id: { in: staffIds },
+        },
+      });
+
+      // NOTE: Invites are handled by ON DELETE CASCADE on Invite.staff relation
+
+      return res; // { count: number }
     });
-    return { ok: true, count: res.count } as const;
+
+    return { ok: true, count: result.count } as const;
   } catch (e) {
     return {
       ok: false,
