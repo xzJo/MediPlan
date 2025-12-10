@@ -13,8 +13,9 @@ type RouteParams = {
   locale: string;
 };
 
+type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
-  get: (name: string) => { value?: string } | undefined;
+  get: (name: string) => CookieValue;
   set?: (name: string, value: string, options?: CookieOptions) => void;
 };
 
@@ -34,20 +35,23 @@ export default async function AddStaffManuallyPage({ params }: PageProps) {
   const { locale } = await params; // <-- await the params
 
   // 1) Build a Supabase client with the current request cookies
-  const raw = cookies(); // cookies() is sync in Next 13+/15
-  const store = raw as unknown as CookieStoreLike;
+  const raw = await cookies();
+  const cookieStore = raw as unknown as CookieStoreLike;
 
   const supabase = createServerClient(
     process.env.NEXT_PUBLIC_SUPABASE_URL!,
     process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
     {
       cookies: {
-        get: (n) => store.get(n)?.value,
-        set: (n, v, o) => {
-          if (isWritable(store)) store.set(n, v, o);
+        get(name: string) {
+          return cookieStore.get(name)?.value;
         },
-        remove: (n, o) => {
-          if (isWritable(store)) store.set(n, "", { ...o, maxAge: 0 });
+        set(name: string, value: string, options?: CookieOptions) {
+          if (isWritable(cookieStore)) cookieStore.set(name, value, options);
+        },
+        remove(name: string, options?: CookieOptions) {
+          if (isWritable(cookieStore))
+            cookieStore.set(name, "", { ...options, maxAge: 0 });
         },
       },
     }

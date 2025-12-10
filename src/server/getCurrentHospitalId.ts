@@ -43,14 +43,14 @@ export async function getCurrentHospitalId() {
     }
   );
 
-  // Step 3: Fetch the currently logged-in Supabase session
+  // Step 3: Fetch the currently logged-in Supabase user
   const {
-    data: { session },
+    data: { user },
     error,
-  } = await supabase.auth.getSession();
+  } = await supabase.auth.getUser();
 
-  // Step 4: If no session is found or there is an auth error, throw an error
-  if (error || !session?.user) {
+  // Step 4: If no user is found or there is an auth error, throw an error
+  if (error || !user) {
     console.error(
       "[auth] notAuthenticated — Supabase could not find/verify sb-*-auth-token. " +
         "Common causes: not calling from a Server Action/Route, missing 'use server', " +
@@ -58,8 +58,6 @@ export async function getCurrentHospitalId() {
     );
     throw new Error("notAuthenticated");
   }
-
-  const user = session.user;
 
   // Step 5: Fetch the user's profile from your database (Prisma)
   // Includes hospitalId (which hospital the user belongs to) and role
@@ -105,7 +103,7 @@ export async function getViewerContext() {
 
   const profile = await prisma.profile.findUnique({
     where: { id: user.id },
-    select: { hospitalId: true, role: true },
+    select: { hospitalId: true, role: true, staffId: true },
   });
   if (!profile?.hospitalId) throw new Error("hospitalNotFound");
 
@@ -113,5 +111,6 @@ export async function getViewerContext() {
   return {
     hospitalId: profile.hospitalId,
     role: profile.role as "admin" | "scheduler" | "staff",
+    staffId: profile.staffId,
   };
 }

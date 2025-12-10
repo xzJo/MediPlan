@@ -27,11 +27,18 @@ export type StaffItem = {
 type Option = { id: string; name: string };
 
 /** ===== Fetch list (includes ids for editing) ===== */
+// app/[locale]/staff-management/actions.ts
+/** ===== Fetch list (includes ids for editing) ===== */
 export async function fetchStaffList(): Promise<StaffItem[]> {
-  const hospitalId = await getCurrentHospitalId();
+  // use viewer context instead of just hospital id
+  const { hospitalId, staffId: viewerStaffId } = await getViewerContext();
 
   const rows = await prisma.staff.findMany({
-    where: { hospitalId },
+    where: {
+      hospitalId,
+      // if we know the viewer's staffId, exclude it
+      ...(viewerStaffId ? { id: { not: viewerStaffId } } : {}),
+    },
     orderBy: { name: "asc" },
     select: {
       id: true,
