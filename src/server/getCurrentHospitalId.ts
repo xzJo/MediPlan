@@ -43,14 +43,14 @@ export async function getCurrentHospitalId() {
     }
   );
 
-  // Step 3: Fetch the currently logged-in Supabase user
+  // Step 3: Fetch the currently logged-in Supabase session
   const {
-    data: { user },
+    data: { session },
     error,
-  } = await supabase.auth.getUser();
+  } = await supabase.auth.getSession();
 
-  // Step 4: If no user is found or there is an auth error, throw an error
-  if (error || !user) {
+  // Step 4: If no session is found or there is an auth error, throw an error
+  if (error || !session?.user) {
     console.error(
       "[auth] notAuthenticated — Supabase could not find/verify sb-*-auth-token. " +
         "Common causes: not calling from a Server Action/Route, missing 'use server', " +
@@ -58,6 +58,8 @@ export async function getCurrentHospitalId() {
     );
     throw new Error("notAuthenticated");
   }
+
+  const user = session.user;
 
   // Step 5: Fetch the user's profile from your database (Prisma)
   // Includes hospitalId (which hospital the user belongs to) and role

@@ -61,7 +61,7 @@
     "departmentName": "Department name*",
     "registerButton": "Register Scheduler",
     "registeringButton": "Registering...",
-    "adminRegistered": "Scheduler registered! Please verify your email.",
+    "schedulerRegistered": "Scheduler registered! Please verify your email.",
     "passwordInvalid": "Please meet all password requirements."
   },
 

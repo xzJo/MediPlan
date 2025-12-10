@@ -174,10 +174,13 @@ export async function POST(req: Request) {
 
     return NextResponse.json({ ok: true, ...result }, { status: 200 });
   } catch (e: unknown) {
+    console.error("REGISTER-SCHEDULER TX ERROR:", e);
+
     const detail =
       e instanceof Error
         ? e.message
         : "Database error creating scheduler profile";
+
     return NextResponse.json(
       { ok: false, error: "db_error", detail },
       { status: 500 }
