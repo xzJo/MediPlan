@@ -501,7 +501,8 @@
       "roles": "Roles",
       "mapTo": "Map to…",
       "createNew": "Create new “{value}”",
-      "chooseRoleFor": "Choose a role for “{value}”"
+      "chooseRoleFor": "Choose a role for “{value}”",
+      "description": "Match unrecognized department, level and role values from the uploaded file to existing records or create new ones."
     },
     "results": {
       "title": "Import results",
@@ -513,7 +514,8 @@
       "staffId": "Staff ID",
       "phone": "Phone",
       "reason": "Reason",
-      "rowHint": "Row numbers correspond to the file rows you see on this page (after any deletions)."
+      "rowHint": "Row numbers correspond to the file rows you see on this page (after any deletions).",
+      "description": "View the summary of imported staff records."
     },
     "aria": {
       "removeColumn": "Remove {label}",

@@ -21,6 +21,7 @@ import {
   DialogHeader,
   DialogTitle,
   DialogFooter,
+  DialogDescription,
 } from "@/components/ui/dialog";
 import { useTranslations } from "next-intl";
 import {
@@ -39,6 +40,7 @@ import {
 } from "./action";
 import { AppRole } from "@/generated/prisma";
 import { useRouter } from "next/navigation";
+import { useId } from "react";
 
 type Props = {
   signedUrl: string;
@@ -88,6 +90,7 @@ export default function ImportMappingClient({
   >({});
   const [roleChoice, setRoleChoice] = useState<Record<string, AllowedRole>>({});
   const [isSaving, setIsSaving] = useState(false);
+  const reconcileDescId = useId();
 
   // Results dialog (per-row reasons)
   const [resultsOpen, setResultsOpen] = useState(false);
@@ -101,6 +104,7 @@ export default function ImportMappingClient({
       reasons: string[];
     }[];
   } | null>(null);
+  const resultsDescId = useId();
 
   const deptIndex = useMemo(() => indexByNorm(departments), [departments]);
   const levelIndex = useMemo(() => indexByNorm(levels), [levels]);
@@ -494,9 +498,12 @@ export default function ImportMappingClient({
 
       {/* Reconcile dialog */}
       <Dialog open={reconcileOpen} onOpenChange={setReconcileOpen}>
-        <DialogContent className="max-w-3xl">
+        <DialogContent className="max-w-3xl" aria-describedby={reconcileDescId}>
           <DialogHeader>
             <DialogTitle>{t("reconcile.title")}</DialogTitle>
+            <DialogDescription id={reconcileDescId}>
+              {t("reconcile.description")}
+            </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-6">
@@ -713,10 +720,17 @@ export default function ImportMappingClient({
       </Dialog>
 
       {/* Results dialog: per-row reasons */}
-      <Dialog open={resultsOpen} onOpenChange={setResultsOpen}>
+      <Dialog
+        open={resultsOpen}
+        onOpenChange={setResultsOpen}
+        aria-describedby={resultsDescId}
+      >
         <DialogContent className="max-w-3xl">
           <DialogHeader>
             <DialogTitle>{t("results.title")}</DialogTitle>
+            <DialogDescription id={resultsDescId}>
+              {t("results.description")}
+            </DialogDescription>
           </DialogHeader>
 
           {!results ? (

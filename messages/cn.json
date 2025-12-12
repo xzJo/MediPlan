@@ -16,10 +16,10 @@
     },
     "schedulerRegisterCard": {
       "title": "注册成为排班员",
-      "description": "创建排班员账号，为您的部门开通并配置美迪班。",
-      "cta": "为部门注册",
+      "description": "创建排班员账号，为您的科室开通并配置美迪班。",
+      "cta": "为科室注册",
       "loadingCta": "加载中…",
-      "ctaAria": "以排班员身份为部门注册"
+      "ctaAria": "以排班员身份为科室注册"
     },
     "loginCard": {
       "title": "登录",
@@ -58,7 +58,7 @@
     "passwordReqLowercase": "至少包含一个大写字母",
     "passwordReqNum": "至少包含一个数字",
     "hospitalName": "医院名称*",
-    "departmentName": "部门名称*",
+    "departmentName": "科室名称*",
     "registerButton": "注册管理员",
     "registeringButton": "正在注册中…",
     "schedulerRegistered": "排班员已注册！请验证您的邮箱。",
@@ -355,7 +355,7 @@
     "addStaff": "新增员工",
     "addManually": "手动添加",
     "importFile": "导入文件",
-    "searchPlaceholder": "按姓名、邮箱、部门搜索…",
+    "searchPlaceholder": "按姓名、邮箱、科室搜索…",
     "loading": "正在加载员工…",
     "empty": "未找到员工。",
     "selectAll": "全选",
@@ -366,10 +366,10 @@
     "saveFailed": "无法保存更改。",
     "saved": "更改已保存。",
     "saving": "正在保存…",
-    "departmentPlaceholder": "部门",
+    "departmentPlaceholder": "科室",
     "levelPlaceholder": "等级",
     "search": "搜索",
-    "allDepartments": "所有部门",
+    "allDepartments": "所有科室",
     "allRoles": "所有角色",
     "allLevels": "所有等级",
     "placeholders": {
@@ -412,10 +412,10 @@
     },
 
     "filters": {
-      "department": "部门",
+      "department": "科室",
       "role": "角色",
       "level": "等级",
-      "allDepartments": "所有部门",
+      "allDepartments": "所有科室",
       "allRoles": "所有角色",
       "allLevels": "所有等级"
     },
@@ -431,7 +431,7 @@
 
     "table": {
       "name": "姓名",
-      "department": "部门",
+      "department": "科室",
       "role": "角色",
       "staffId": "员工编号",
       "email": "邮箱",
@@ -456,8 +456,8 @@
   "ImportMapping": {
     "fields": {
       "name": "姓名",
-      "department": "部门",
-      "departmentId": "部门ID",
+      "department": "科室",
+      "departmentId": "科室ID",
       "role": "角色",
       "staffId": "工号",
       "email": "邮箱",
@@ -495,7 +495,8 @@
       "roles": "角色",
       "mapTo": "映射到…",
       "createNew": "新建 “{value}”",
-      "chooseRoleFor": "请选择 “{value}” 的角色"
+      "chooseRoleFor": "请选择 “{value}” 的角色",
+      "description": "将上传文件中未识别的科室、级别和角色与现有记录进行匹配，或选择创建新记录。"
     },
     "results": {
       "title": "导入结果",
@@ -507,7 +508,8 @@
       "staffId": "工号",
       "phone": "电话",
       "reason": "原因",
-      "rowHint": "行号对应页面中显示的文件行（删除后显示的行）。"
+      "rowHint": "行号对应页面中显示的文件行（删除后显示的行）。",
+      "description": "查看已导入员工数据的汇总，以及部分行被跳过的具体原因。"
     },
     "aria": {
       "removeColumn": "移除 {label}",
