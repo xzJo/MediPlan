@@ -45,8 +45,8 @@ export default function Home() {
         {/* Left side (image) */}
         <AuthSideImage />
 
-        {/* Right side (image) */}
-        <section className="flex items-center justify-center px-4 py-8 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
+        {/* Right side */}
+        <section className="flex items-center justify-center px-4 py-0 sm:px-6 md:border-l md:border-border md:px-8 md:py-10">
           <div className="w-full max-w-md">
             {/* language switcher */}
             <div className="flex justify-end mb-4">
