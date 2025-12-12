@@ -81,8 +81,8 @@ export function TopNav() {
     ],
 
     staff: [
-      { href: "/staff/leave-request", label: t("leaveRequest") },
       { href: "/staff/schedules", label: t("mySchedules") },
+      { href: "/staff/leave-request", label: t("leaveRequest") },
     ],
   };
 

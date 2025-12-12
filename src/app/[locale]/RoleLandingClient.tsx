@@ -8,7 +8,7 @@ import { getUserRole } from "./action";
 
 const defaultRouteByRole: Record<string, string> = {
   admin: "/staff-management",
-  scheduler: "/scheduler/schedules",
+  scheduler: "/staff-management",
   staff: "/staff/schedules",
 };
 

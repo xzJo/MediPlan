@@ -8,14 +8,14 @@
     "title": "Welcome to MediPlan",
     "subtitle": "Smart scheduling, worry-free shifts",
     "adminRegisterCard": {
-      "title": "Register as Admin",
+      "title": "Register as admin",
       "description": "Create an admin account and set up MediPlan for your hospital.",
       "cta": "Register your hospital",
       "loadingCta": "Redirecting...",
       "ctaAria": "Register your hospital as admin"
     },
     "schedulerRegisterCard": {
-      "title": "Register as Scheduler",
+      "title": "Register as scheduler",
       "description": "Create a scheduler account and set up MediPlan for your department.",
       "cta": "Register your department",
       "loadingCta": "Redirecting...",
@@ -42,7 +42,7 @@
     "hospitalName": "Hospital name*",
     "hospitalAddress": "Hospital address (optional)",
     "hospitalAddressPlaceholder": "Street, City, State",
-    "registerButton": "Register Admin",
+    "registerButton": "Register admin",
     "registeringButton": "Registering...",
     "adminRegistered": "Admin registered! Please verify your email.",
     "passwordInvalid": "Please meet all password requirements."
@@ -59,7 +59,7 @@
     "passwordReqNum": "At least one number",
     "hospitalName": "Hospital name*",
     "departmentName": "Department name*",
-    "registerButton": "Register Scheduler",
+    "registerButton": "Register scheduler",
     "registeringButton": "Registering...",
     "schedulerRegistered": "Scheduler registered! Please verify your email.",
     "passwordInvalid": "Please meet all password requirements."
@@ -90,8 +90,8 @@
     },
     "status": {
       "accepted": "This invite was already accepted. You can sign in.",
-      "expired": "This invite has expired. Please contact your admin for a new invite.",
-      "revoked": "This invite was revoked. Please contact your admin."
+      "expired": "This invite has expired. Please contact your admin or scheduler for a new invite.",
+      "revoked": "This invite was revoked. Please contact your admin or scheduler."
     },
     "expiredMessage": "This invite has expired. You can request a new invite below.",
     "labels": {
@@ -106,7 +106,7 @@
       "saving": "Saving…",
       "cancel": "Cancel",
       "goToLogin": "Go to login",
-      "requestNewInvite": "Request New Invite",
+      "requestNewInvite": "Request new invite",
       "requesting": "Requesting..."
     },
     "toasts": {
@@ -160,7 +160,7 @@
     "title": "Access denied",
     "message": "You are not authorised to access this page.",
     "instruction": "Please sign in with an account that has the required permissions.",
-    "button": "Go to Login"
+    "button": "Go to login"
   },
 
   "TopNav": {
@@ -177,7 +177,7 @@
       "scheduler": "Scheduler"
     },
 
-    "myAccount": "My Account",
+    "myAccount": "My account",
     "manageHospital": "Manage hospital",
     "manageDepartment": "Manage department",
     "settings": "Settings",
@@ -185,7 +185,7 @@
   },
 
   "ManageHospital": {
-    "title": "Manage Hospital",
+    "title": "Manage hospital",
     "options": {
       "departments": {
         "title": "Departments",
@@ -196,14 +196,14 @@
         "description": "Manage staff levels"
       },
       "shiftTypes": {
-        "title": "Shift Types",
+        "title": "Shift types",
         "description": "Manage different shift types"
       }
     }
   },
 
   "ManageDepartment": {
-    "title": "Manage Department",
+    "title": "Manage department",
     "options": {
       "levels": {
         "title": "Levels",
@@ -213,22 +213,22 @@
   },
 
   "DepartmentsPage": {
-    "title": "Manage Departments",
+    "title": "Manage departments",
     "loading": "Loading…",
     "empty": "No departments yet.",
     "actions": {
-      "add": "Add Department",
+      "add": "Add department",
       "cancel": "Cancel",
       "delete": "Delete",
       "save": "Save"
     },
     "dialogs": {
-      "add": { "title": "Add Department" },
+      "add": { "title": "Add department" },
       "delete": {
-        "title": "Delete Department",
+        "title": "Delete department",
         "body": "Are you sure you want to delete"
       },
-      "rename": { "title": "Rename Department" }
+      "rename": { "title": "Rename department" }
     },
     "placeholders": {
       "departmentName": "Department name",
@@ -241,22 +241,22 @@
   },
 
   "LevelsPage": {
-    "title": "Manage Levels",
+    "title": "Manage levels",
     "loading": "Loading…",
     "empty": "No levels yet.",
     "actions": {
-      "add": "Add Level",
+      "add": "Add level",
       "cancel": "Cancel",
       "delete": "Delete",
       "save": "Save"
     },
     "dialogs": {
-      "add": { "title": "Add Level" },
+      "add": { "title": "Add level" },
       "delete": {
-        "title": "Delete Level",
+        "title": "Delete level",
         "body": "Are you sure you want to delete"
       },
-      "rename": { "title": "Rename Level" }
+      "rename": { "title": "Rename level" }
     },
     "placeholders": {
       "levelName": "Level name",
@@ -305,7 +305,7 @@
   },
 
   "AddStaffManually": {
-    "title": "Add Staff Manually",
+    "title": "Add staff manually",
     "actions": {
       "addRow": "Add row",
       "saveAll": "Save all",
@@ -316,7 +316,7 @@
       "saved": "Saved {count} staff",
       "saveFailed": "Save failed",
       "validationFailed": "Validation failed",
-      "uniqueViolation": "Email or Staff ID already exists in this hospital. Please fix duplicates and try again.",
+      "uniqueViolation": "Email or staff ID already exists in this hospital. Please fix duplicates and try again.",
       "dbError": "An unexpected database error occurred. Please try again later or contact support if the issue persists."
     },
     "validation": {
@@ -359,8 +359,8 @@
   "StaffList": {
     "title": "Staff",
     "addStaff": "Add staff",
-    "addManually": "Add Manually",
-    "importFile": "Import File",
+    "addManually": "Add manually",
+    "importFile": "Import file",
     "searchPlaceholder": "Search by name, email, department…",
     "loading": "Loading staff…",
     "empty": "No staff found.",
@@ -375,9 +375,9 @@
     "departmentPlaceholder": "Department",
     "levelPlaceholder": "Level",
     "search": "Search",
-    "allDepartments": "All Departments",
-    "allRoles": "All Roles",
-    "allLevels": "All Levels",
+    "allDepartments": "All departments",
+    "allRoles": "All roles",
+    "allLevels": "All levels",
     "placeholders": {
       "none": "None"
     },
@@ -403,7 +403,7 @@
     },
 
     "importDialogTitle": "Import staff",
-    "importDialogHelp": "Upload a CSV or Excel file (.csv, .xls, .xlsx). You'll be asked to map columns to headers in the next step.",
+    "importDialogHelp": "Upload a CSV or Excel file. You'll be asked to map columns to headers in the next step.",
     "upload": "Upload",
     "uploading": "Uploading…",
     "uploadSuccess": "Upload successful. Redirecting...",
@@ -471,7 +471,7 @@
       "experience": "Experience (years)",
       "level": "Level",
       "levelId": "Level ID",
-      "__skip__": "Unassigned"
+      "__skip__": "-"
     },
     "loading": "Loading…",
     "noRows": "No rows found in the uploaded file.",
@@ -501,7 +501,8 @@
       "roles": "Roles",
       "mapTo": "Map to…",
       "createNew": "Create new “{value}”",
-      "chooseRoleFor": "Choose a role for “{value}”"
+      "chooseRoleFor": "Choose a role for “{value}”",
+      "description": "Match unrecognized department, level and role values from the uploaded file to existing records or create new ones."
     },
     "results": {
       "title": "Import results",
@@ -513,7 +514,8 @@
       "staffId": "Staff ID",
       "phone": "Phone",
       "reason": "Reason",
-      "rowHint": "Row numbers correspond to the file rows you see on this page (after any deletions)."
+      "rowHint": "Row numbers correspond to the file rows you see on this page (after any deletions).",
+      "description": "View the summary of imported staff records."
     },
     "aria": {
       "removeColumn": "Remove {label}",
@@ -535,48 +537,48 @@
   },
 
   "ImportFilePage": {
-    "title": "Select Column Headers",
+    "title": "Select column headers",
     "subtitle": "Choose a target header for each column. Remove any unused columns."
   },
 
   "Schedule": {
-    "title": "Schedule Management",
-    "controls": "Schedule Controls",
-    "startDate": "Start Date",
-    "endDate": "End Date",
-    "paramsPreset": "Params Preset",
+    "title": "Schedule management",
+    "controls": "Schedule controls",
+    "startDate": "Start date",
+    "endDate": "End date",
+    "paramsPreset": "Params preset",
     "default": "Default",
-    "strictRest": "Strict Rest",
-    "nightLight": "Night Light",
-    "runSchedule": "Run Schedule",
+    "strictRest": "Strict rest",
+    "nightLight": "Night light",
+    "runSchedule": "Run schedule",
     "running": "Running...",
-    "recentRuns": "Recent Runs",
+    "recentRuns": "Recent runs",
     "noRuns": "No runs found",
-    "results": "Schedule Results",
+    "results": "Schedule results",
     "selectRun": "Select a run to view results",
     "noAssignments": "No assignments found",
-    "metrics": "Run Metrics",
-    "manualEdits": "Manual Edits",
+    "metrics": "Run metrics",
+    "manualEdits": "Manual edits",
     "reSolve": "Re-solve",
     "editInstructions": "Click on cells to toggle locks"
   },
 
   "ManageShifts": {
-    "title": "Manage Shifts",
-    "selectDepartment": "Select Department",
+    "title": "Manage shifts",
+    "selectDepartment": "Select department",
     "noDepartment": "Please select a department to continue",
     "tabs": {
-      "templates": "Shift Templates",
-      "demands": "Shift Demands"
+      "templates": "Shift templates",
+      "demands": "Shift demands"
     },
     "templates": {
-      "title": "Shift Templates",
+      "title": "Shift remplates",
       "code": "Code",
       "startTime": "Start time",
       "endTime": "End time",
       "isNight": "Night?",
       "actions": "Actions",
-      "create": "Create Template",
+      "create": "Create template",
       "edit": "Edit",
       "delete": "Delete",
       "save": "Save",
@@ -595,14 +597,14 @@
       }
     },
     "demands": {
-      "title": "Shift Demands",
-      "dateRange": "Date Range",
-      "templateFilter": "Filter by Template",
-      "allTemplates": "All Templates",
+      "title": "Shift demands",
+      "dateRange": "Date range",
+      "templateFilter": "Filter by template",
+      "allTemplates": "All templates",
       "required": "Required",
-      "addRow": "Add Row",
-      "bulkFill": "Bulk Fill",
-      "deleteRows": "Delete Rows",
+      "addRow": "Add row",
+      "bulkFill": "Bulk fill",
+      "deleteRows": "Delete rows",
       "confirmDeleteRows": "Are you sure you want to delete selected rows?",
       "noDemands": "No demands found",
       "loading": "Loading demands...",
@@ -613,7 +615,7 @@
       "applyRow": "Apply",
       "applying": "Applying…",
       "edit": "Edit",
-      "editRow": "Edit whole row",
+      "editRow": "Edit row",
       "editCells": "Edit cells",
       "editingCells": "Editing cells…",
       "shift": "Shift"
@@ -634,11 +636,11 @@
 
   "LeaveRequests": {
     "title": "Leave requests",
-    "newLeaveButton": "New Leave Request",
+    "newLeaveButton": "New leave request",
 
     "dialog": {
-      "newTitle": "New Leave Request",
-      "editTitle": "Edit Leave Request"
+      "newTitle": "New leave request",
+      "editTitle": "Edit leave request"
     },
 
     "fields": {
@@ -720,7 +722,7 @@
   },
 
   "LeaveApprovals": {
-    "title": "Leave Approvals",
+    "title": "Leave approvals",
     "loadFailed": "Failed to load leave requests",
     "departments": {
       "loadFailed": "Failed to load departments"
@@ -754,8 +756,8 @@
       "partial": "Partial"
     },
     "dialog": {
-      "approveTitle": "Approve Request",
-      "rejectTitle": "Reject Request",
+      "approveTitle": "Approve request",
+      "rejectTitle": "Reject request",
       "reasonLabel": "Reason (optional)",
       "reasonPlaceholder": "Optional reason for your decision"
     },
@@ -870,22 +872,22 @@
       "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied."
     },
     "errors": {
-      "createConstraintHttp": "Failed to create constraint (HTTP {status})",
-      "generateBaselineHttp": "Failed to enqueue generate baseline (HTTP {status})",
+      "createConstraintHttp": "Failed to create constraint",
+      "generateBaselineHttp": "Failed to enqueue generate baseline",
       "generateBaselineJobFailed": "Generate baseline job failed.",
       "generateBaselineTimeout": "Generate baseline timed out. It may still be running in background.",
-      "verifyStartHttp": "Failed to start verification (HTTP {status})",
+      "verifyStartHttp": "Failed to start verification",
       "verificationTimeout": "Verification timed out. It may still be running in background.",
       "verificationPollingFailed": "Verification polling failed: {message}",
       "verificationFailed": "Verification failed: {message}",
-      "applyStartHttp": "Failed to start apply (HTTP {status})",
+      "applyStartHttp": "Failed to start apply",
       "applyTimeout": "Apply timed out. It may still be running in background.",
       "applyPollingFailed": "Apply polling failed: {message}",
-      "publishHttp": "Failed to publish (HTTP {status})",
+      "publishHttp": "Failed to publish",
       "publishFailed": "Publish failed: {message}",
       "regenerateWithUnavailabilityFailed": "Failed to regenerate schedule: {message}",
       "leaveConflict": "Staff has approved leave on this day. Cannot assign shift.",
-      "saveVersionHttp": "Failed to save version (HTTP {status})",
+      "saveVersionHttp": "Failed to save version",
       "saveVersionFailed": "Save failed: {message}",
       "leavesLoadFailed": "Failed to load approved leaves:"
     }
@@ -904,7 +906,7 @@
       "partial": "partial"
     },
     "tooltips": {
-      "approvedLeave": "Approved {kind} leave"
+      "approvedLeave": "Approved leave"
     }
   },
 
