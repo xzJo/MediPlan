@@ -1,6 +1,6 @@
 {
   "Loader": {
-    "loading": "加载中...",
+    "loading": "加载中…",
     "redirecting": "请稍等片刻，我们马上带您前往。"
   },
 
@@ -11,21 +11,21 @@
       "title": "注册为管理员",
       "description": "创建管理员账号，为您的医院开通并配置美迪班。",
       "cta": "为医院注册",
-      "loadingCta": "正在跳转中…",
+      "loadingCta": "加载中…",
       "ctaAria": "以管理员身份为医院注册"
     },
     "schedulerRegisterCard": {
       "title": "注册成为排班员",
       "description": "创建排班员账号，为您的部门开通并配置美迪班。",
       "cta": "为部门注册",
-      "loadingCta": "正在跳转...",
+      "loadingCta": "加载中…",
       "ctaAria": "以排班员身份为部门注册"
     },
     "loginCard": {
       "title": "登录",
       "description": "已经在使用美迪班？登录以继续使用。",
       "cta": "登录您的账户",
-      "loadingCta": "正在跳转中…",
+      "loadingCta": "加载中…",
       "ctaAria": "登录您的账户"
     }
   },
@@ -43,7 +43,7 @@
     "hospitalAddress": "医院地址（可选）",
     "hospitalAddressPlaceholder": "街道，城市，州/省",
     "registerButton": "注册管理员",
-    "registeringButton": "正在注册...",
+    "registeringButton": "正在注册中…",
     "adminRegistered": "管理员已注册！请验证您的邮箱。",
     "passwordInvalid": "请先满足所有密码要求。"
   },
@@ -60,7 +60,7 @@
     "hospitalName": "医院名称*",
     "departmentName": "部门名称*",
     "registerButton": "注册管理员",
-    "registeringButton": "正在注册...",
+    "registeringButton": "正在注册中…",
     "schedulerRegistered": "排班员已注册！请验证您的邮箱。",
     "passwordInvalid": "请先满足所有密码要求。"
   },
@@ -71,7 +71,7 @@
     "workEmail": "工作邮箱",
     "password": "密码",
     "loginButton": "登录",
-    "loggingInButton": "正在登录...",
+    "loggingInButton": "正在登录中…",
     "forgotPassword": "忘记密码？"
   },
 
@@ -90,8 +90,8 @@
     },
     "status": {
       "accepted": "该邀请已被接受，您现在可以登录。",
-      "expired": "该邀请已过期，请联系管理员重新发送。",
-      "revoked": "该邀请已被撤销，请联系管理员。"
+      "expired": "该邀请已过期，请联系管理员或排班员重新发送。",
+      "revoked": "该邀请已被撤销，请联系管理员或排班员。"
     },
     "expiredMessage": "此邀请已过期。您可以在下方请求新的邀请。",
     "labels": {
@@ -103,11 +103,11 @@
     },
     "buttons": {
       "setPassword": "设置密码",
-      "saving": "正在保存…",
+      "saving": "正在保存中…",
       "cancel": "取消",
       "goToLogin": "前往登录",
       "requestNewInvite": "请求新的邀请",
-      "requesting": "请求中..."
+      "requesting": "请求中…"
     },
     "toasts": {
       "passwordTooShort": "密码长度至少为 8 个字符。",
@@ -132,7 +132,7 @@
     "subtitle": "请输入您的邮箱地址，我们会发送重置密码的链接给您。",
     "workEmail": "工作邮箱",
     "sendButton": "发送重置链接",
-    "sendingButton": "正在发送…",
+    "sendingButton": "正在发送中…",
     "success": "密码重置邮件已发送，请检查您的邮箱。",
     "errors": {
       "emailRequired": "请输入邮箱地址。",
@@ -150,10 +150,10 @@
       "label": "确认密码"
     },
     "submit": "更新密码",
-    "updating": "更新中...",
+    "updating": "更新中…",
     "success": "密码更新成功。您已退出登录。",
     "invalidSession": "无效或过期的链接。",
-    "checkingLink": "正在检查链接..."
+    "checkingLink": "正在检查链接…"
   },
 
   "Unauthorized": {
@@ -303,7 +303,7 @@
     "actions": {
       "addRow": "添加行",
       "saveAll": "全部保存",
-      "saving": "保存中..."
+      "saving": "保存中…"
     },
     "toasts": {
       "loadFailed": "加载科室和等级失败",
@@ -332,7 +332,7 @@
     },
     "placeholders": {
       "none": "无",
-      "loading": "加载中...",
+      "loading": "加载中…",
       "fullName": "姓名",
       "internalId": "可选",
       "email": "name@example.com",
@@ -397,7 +397,7 @@
     },
 
     "importDialogTitle": "导入员工",
-    "importDialogHelp": "上传 CSV 或 Excel 文件（.csv、.xls、.xlsx）。下一步系统会提示您将列映射到表头。",
+    "importDialogHelp": "上传 CSV 或 Excel 文件。下一步系统会提示您将列映射到表头。",
     "upload": "上传",
     "uploading": "正在上传…",
     "uploadSuccess": "上传成功。页面跳转中。",
@@ -465,7 +465,7 @@
       "experience": "工作年限",
       "level": "级别",
       "levelId": "级别ID",
-      "__skip__": "未分配"
+      "__skip__": "-"
     },
     "loading": "加载中…",
     "noRows": "未找到任何行。",
@@ -576,9 +576,9 @@
       "save": "保存",
       "cancel": "取消",
       "confirmDelete": "确定要删除此模板吗？",
-      "search": "按代码搜索...",
+      "search": "按代码搜索…",
       "noTemplates": "未找到模板",
-      "loading": "正在加载模板...",
+      "loading": "正在加载模板…",
       "validation": {
         "codeRequired": "代码为必填项",
         "codeUnique": "代码必须唯一",
@@ -599,8 +599,8 @@
       "deleteRows": "删除行",
       "confirmDeleteRows": "确定要删除选中的行吗？",
       "noDemands": "未找到需求",
-      "loading": "正在加载需求...",
-      "saving": "正在保存...",
+      "loading": "正在加载需求…",
+      "saving": "正在保存…",
       "validation": {
         "requiredInvalid": "需求必须为 0-99"
       },
@@ -613,7 +613,7 @@
       "shift": "班次"
     },
     "common": {
-      "loading": "加载中...",
+      "loading": "加载中…",
       "error": "错误",
       "success": "成功",
       "confirm": "确认",
@@ -756,7 +756,7 @@
       "cancel": "取消",
       "approve": "批准",
       "reject": "拒绝",
-      "loading": "加载中...",
+      "loading": "加载中…",
       "loadMore": "加载更多"
     },
     "toasts": {
@@ -863,22 +863,22 @@
       "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。"
     },
     "errors": {
-      "createConstraintHttp": "创建约束失败（HTTP {status}）",
-      "generateBaselineHttp": "生成基线任务入队失败（HTTP {status}）",
+      "createConstraintHttp": "创建约束失败",
+      "generateBaselineHttp": "生成基线任务入队失败",
       "generateBaselineJobFailed": "生成基线任务失败。",
       "generateBaselineTimeout": "生成基线超时，任务可能仍在后台运行。",
-      "verifyStartHttp": "启动校验失败（HTTP {status}）",
+      "verifyStartHttp": "启动校验失败",
       "verificationTimeout": "校验超时，任务可能仍在后台运行。",
       "verificationPollingFailed": "校验轮询失败：{message}",
       "verificationFailed": "校验失败：{message}",
-      "applyStartHttp": "启动应用约束失败（HTTP {status}）",
+      "applyStartHttp": "启动应用约束失败",
       "applyTimeout": "应用约束超时，任务可能仍在后台运行。",
       "applyPollingFailed": "应用约束轮询失败：{message}",
-      "publishHttp": "发布失败（HTTP {status}）",
+      "publishHttp": "发布失败",
       "publishFailed": "发布失败：{message}",
       "regenerateWithUnavailabilityFailed": "重新生成排班失败：{message}",
       "leaveConflict": "该员工当天已有批准的请假，无法安排班次。",
-      "saveVersionHttp": "保存版本失败（HTTP {status}）",
+      "saveVersionHttp": "保存版本失败",
       "saveVersionFailed": "保存失败：{message}",
       "leavesLoadFailed": "加载已批准请假失败："
     }
