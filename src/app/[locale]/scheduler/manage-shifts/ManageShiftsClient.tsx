@@ -1139,7 +1139,7 @@ function CreateTemplateDialog({
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
       {/* Optional: override overlay look */}
-      <DialogOverlay className="bg-black/40 backdrop-blur-sm" />
+      <DialogOverlay className="bg-black/40" />
 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
