@@ -92,30 +92,30 @@ async function validateSchedulerAccess(
   return false;
 }
 
-function logOperation(
-  operation: string,
-  userId: string,
-  hospitalId: string,
-  departmentId: string,
-  entity: string,
-  entityId: string,
-  before?: Record<string, unknown> | null,
-  after?: Record<string, unknown>
-) {
-  console.log(
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      operation,
-      userId,
-      hospitalId,
-      departmentId,
-      entity,
-      entityId,
-      before,
-      after,
-    })
-  );
-}
+// function logOperation(
+//   operation: string,
+//   userId: string,
+//   hospitalId: string,
+//   departmentId: string,
+//   entity: string,
+//   entityId: string,
+//   before?: Record<string, unknown> | null,
+//   after?: Record<string, unknown>
+// ) {
+// console.log(
+//   JSON.stringify({
+//     timestamp: new Date().toISOString(),
+//     operation,
+//     userId,
+//     hospitalId,
+//     departmentId,
+//     entity,
+//     entityId,
+//     before,
+//     after,
+//   })
+// );
+// }
 
 export async function GET(req: NextRequest) {
   try {
@@ -276,16 +276,16 @@ export async function POST(req: NextRequest) {
     });
 
     // Log operation
-    logOperation(
-      "CREATE",
-      userContext.userId,
-      userContext.hospitalId,
-      departmentId,
-      "shift_demand",
-      demand.id,
-      null,
-      demand
-    );
+    // logOperation(
+    //   "CREATE",
+    //   userContext.userId,
+    //   userContext.hospitalId,
+    //   departmentId,
+    //   "shift_demand",
+    //   demand.id,
+    //   null,
+    //   demand
+    // );
 
     return NextResponse.json(
       {

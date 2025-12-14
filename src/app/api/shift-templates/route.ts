@@ -32,14 +32,14 @@ async function canViewDepartmentTemplates(
 ): Promise<boolean> {
   const { role, staff } = userContext;
 
-  console.log("[ShiftTemplates][canView] Input:", {
-    role,
-    staffDepartmentId: staff?.departmentId,
-    departmentId,
-  });
+  // console.log("[ShiftTemplates][canView] Input:", {
+  //   role,
+  //   staffDepartmentId: staff?.departmentId,
+  //   departmentId,
+  // });
 
   if (role === AppRole.admin) {
-    console.log("[ShiftTemplates][canView] Allow: admin");
+    // console.log("[ShiftTemplates][canView] Allow: admin");
     return true;
   }
 
@@ -48,16 +48,16 @@ async function canViewDepartmentTemplates(
     staff?.role === JobRole.SCHEDULER &&
     staff.departmentId === departmentId
   ) {
-    console.log("[ShiftTemplates][canView] Allow: scheduler for department");
+    // console.log("[ShiftTemplates][canView] Allow: scheduler for department");
     return true;
   }
 
   if (staff?.departmentId === departmentId) {
-    console.log("[ShiftTemplates][canView] Allow: staff in department");
+    // console.log("[ShiftTemplates][canView] Allow: staff in department");
     return true;
   }
 
-  console.log("[ShiftTemplates][canView] Deny");
+  // console.log("[ShiftTemplates][canView] Deny");
   return false;
 }
 
@@ -127,49 +127,49 @@ async function validateSchedulerAccess(
   return false;
 }
 
-function logOperation(
-  operation: string,
-  userId: string,
-  hospitalId: string,
-  departmentId: string,
-  entity: string,
-  entityId: string,
-  before?: Record<string, unknown> | null,
-  after?: Record<string, unknown>
-) {
-  console.log(
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      operation,
-      userId,
-      hospitalId,
-      departmentId,
-      entity,
-      entityId,
-      before,
-      after,
-    })
-  );
-}
+// function logOperation(
+//   operation: string,
+//   userId: string,
+//   hospitalId: string,
+//   departmentId: string,
+//   entity: string,
+//   entityId: string,
+//   before?: Record<string, unknown> | null,
+//   after?: Record<string, unknown>
+// ) {
+//   console.log(
+//     JSON.stringify({
+//       timestamp: new Date().toISOString(),
+//       operation,
+//       userId,
+//       hospitalId,
+//       departmentId,
+//       entity,
+//       entityId,
+//       before,
+//       after,
+//     })
+//   );
+// }
 
 export async function GET(req: NextRequest) {
   try {
-    console.log("[ShiftTemplates][GET] Incoming:", req.url);
+    // console.log("[ShiftTemplates][GET] Incoming:", req.url);
 
     const userContext = await getUserContext();
-    console.log("[ShiftTemplates][GET] userContext:", {
-      userId: userContext.userId,
-      hospitalId: userContext.hospitalId,
-      role: userContext.role,
-      staffId: userContext.staff?.id,
-      staffRole: userContext.staff?.role,
-      staffDepartmentId: userContext.staff?.departmentId,
-    });
+    // console.log("[ShiftTemplates][GET] userContext:", {
+    //   userId: userContext.userId,
+    //   hospitalId: userContext.hospitalId,
+    //   role: userContext.role,
+    //   staffId: userContext.staff?.id,
+    //   staffRole: userContext.staff?.role,
+    //   staffDepartmentId: userContext.staff?.departmentId,
+    // });
 
     const { searchParams } = new URL(req.url);
 
     const departmentId = searchParams.get("departmentId");
-    console.log("[ShiftTemplates][GET] departmentId param:", departmentId);
+    // console.log("[ShiftTemplates][GET] departmentId param:", departmentId);
 
     if (!departmentId) {
       console.warn("[ShiftTemplates][GET] Missing departmentId param");
@@ -183,16 +183,16 @@ export async function GET(req: NextRequest) {
       userContext,
       departmentId
     );
-    console.log("[ShiftTemplates][GET] hasAccess:", hasAccess);
+    // console.log("[ShiftTemplates][GET] hasAccess:", hasAccess);
 
     if (!hasAccess) {
-      console.warn(
-        "[ShiftTemplates][GET] Access denied for user to department",
-        {
-          userId: userContext.userId,
-          departmentId,
-        }
-      );
+      // console.warn(
+      //   "[ShiftTemplates][GET] Access denied for user to department",
+      //   {
+      //     userId: userContext.userId,
+      //     departmentId,
+      //   }
+      // );
       return NextResponse.json(
         { error: "Not authorized for this department" },
         { status: 403 }
@@ -213,10 +213,7 @@ export async function GET(req: NextRequest) {
       where.code = { contains: q, mode: "insensitive" };
     }
 
-    console.log("[ShiftTemplates][GET] Prisma where clause:", where);
-
     const total = await prisma.shiftTemplate.count({ where });
-    console.log("[ShiftTemplates][GET] total templates:", total);
 
     const templates = await prisma.shiftTemplate.findMany({
       where,
@@ -226,11 +223,6 @@ export async function GET(req: NextRequest) {
       orderBy: { code: "asc" },
       skip: offset,
       take: pageSize,
-    });
-
-    console.log("[ShiftTemplates][GET] templates found:", {
-      count: templates.length,
-      codes: templates.map((t) => t.code),
     });
 
     return NextResponse.json({
@@ -243,7 +235,6 @@ export async function GET(req: NextRequest) {
       },
     });
   } catch (error: unknown) {
-    console.error("[ShiftTemplates][GET] Error:", error);
     const err = error as Error;
     if (err.message === "notAuthenticated") {
       return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
@@ -328,16 +319,16 @@ export async function POST(req: NextRequest) {
     });
 
     // Log operation
-    logOperation(
-      "CREATE",
-      userContext.userId,
-      userContext.hospitalId,
-      departmentId,
-      "shift_template",
-      template.id,
-      null,
-      template
-    );
+    // logOperation(
+    //   "CREATE",
+    //   userContext.userId,
+    //   userContext.hospitalId,
+    //   departmentId,
+    //   "shift_template",
+    //   template.id,
+    //   null,
+    //   template
+    // );
 
     return NextResponse.json({ template }, { status: 201 });
   } catch (error: unknown) {

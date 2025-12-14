@@ -94,30 +94,30 @@ async function validateSchedulerAccess(
   return false;
 }
 
-function logOperation(
-  operation: string,
-  userId: string,
-  hospitalId: string,
-  departmentId: string,
-  entity: string,
-  entityId: string,
-  before?: Record<string, unknown> | null,
-  after?: Record<string, unknown>
-) {
-  console.log(
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      operation,
-      userId,
-      hospitalId,
-      departmentId,
-      entity,
-      entityId,
-      before,
-      after,
-    })
-  );
-}
+// function logOperation(
+//   operation: string,
+//   userId: string,
+//   hospitalId: string,
+//   departmentId: string,
+//   entity: string,
+//   entityId: string,
+//   before?: Record<string, unknown> | null,
+//   after?: Record<string, unknown>
+// ) {
+//   console.log(
+//     JSON.stringify({
+//       timestamp: new Date().toISOString(),
+//       operation,
+//       userId,
+//       hospitalId,
+//       departmentId,
+//       entity,
+//       entityId,
+//       before,
+//       after,
+//     })
+//   );
+// }
 
 const UpdateDemandSchema = z.object({
   required: z.coerce.number().int().min(0).max(99),
@@ -181,16 +181,16 @@ export async function PUT(
     });
 
     // Optionally log (before/after). You can fill `before` if needed.
-    logOperation(
-      "PUT",
-      userContext.userId,
-      userContext.hospitalId,
-      demand.departmentId,
-      "shift_demand",
-      id,
-      demand,
-      updated
-    );
+    // logOperation(
+    //   "PUT",
+    //   userContext.userId,
+    //   userContext.hospitalId,
+    //   demand.departmentId,
+    //   "shift_demand",
+    //   id,
+    //   demand,
+    //   updated
+    // );
 
     return NextResponse.json({ demand: updated });
   } catch (error: unknown) {
@@ -285,16 +285,16 @@ export async function PATCH(
     });
 
     // Log operation
-    logOperation(
-      "UPDATE",
-      userContext.userId,
-      userContext.hospitalId,
-      existingDemand.departmentId,
-      "shift_demand",
-      id,
-      existingDemand,
-      updatedDemand
-    );
+    // logOperation(
+    //   "UPDATE",
+    //   userContext.userId,
+    //   userContext.hospitalId,
+    //   existingDemand.departmentId,
+    //   "shift_demand",
+    //   id,
+    //   existingDemand,
+    //   updatedDemand
+    // );
 
     return NextResponse.json({ demand: updatedDemand });
   } catch (error: unknown) {
@@ -372,15 +372,15 @@ export async function DELETE(
     });
 
     // Log operation
-    logOperation(
-      "DELETE",
-      userContext.userId,
-      userContext.hospitalId,
-      existingDemand.departmentId,
-      "shift_demand",
-      id,
-      existingDemand
-    );
+    // logOperation(
+    //   "DELETE",
+    //   userContext.userId,
+    //   userContext.hospitalId,
+    //   existingDemand.departmentId,
+    //   "shift_demand",
+    //   id,
+    //   existingDemand
+    // );
 
     return NextResponse.json({
       message: "Demand deleted successfully",

@@ -97,30 +97,30 @@ function isPrismaKnownError(e: unknown): e is PrismaClientKnownRequestError {
   return !!e && typeof e === "object" && "code" in e;
 }
 
-function logOperation(
-  operation: string,
-  userId: string,
-  hospitalId: string,
-  departmentId: string,
-  entity: string,
-  entityId: string,
-  before?: unknown | null,
-  after?: unknown
-) {
-  console.log(
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      operation,
-      userId,
-      hospitalId,
-      departmentId,
-      entity,
-      entityId,
-      before,
-      after,
-    })
-  );
-}
+// function logOperation(
+//   operation: string,
+//   userId: string,
+//   hospitalId: string,
+//   departmentId: string,
+//   entity: string,
+//   entityId: string,
+//   before?: unknown | null,
+//   after?: unknown
+// ) {
+//   console.log(
+//     JSON.stringify({
+//       timestamp: new Date().toISOString(),
+//       operation,
+//       userId,
+//       hospitalId,
+//       departmentId,
+//       entity,
+//       entityId,
+//       before,
+//       after,
+//     })
+//   );
+// }
 
 function sanitizePatchBody(
   body: Record<string, unknown>
@@ -238,16 +238,16 @@ export async function PATCH(
       });
 
       // Log operation
-      logOperation(
-        "UPDATE",
-        userContext.userId,
-        userContext.hospitalId,
-        existingTemplate.departmentId,
-        "shift_template",
-        id,
-        existingTemplate,
-        updatedTemplate
-      );
+      // logOperation(
+      //   "UPDATE",
+      //   userContext.userId,
+      //   userContext.hospitalId,
+      //   existingTemplate.departmentId,
+      //   "shift_template",
+      //   id,
+      //   existingTemplate,
+      //   updatedTemplate
+      // );
 
       return NextResponse.json({ template: updatedTemplate });
     } catch (e: unknown) {
@@ -394,16 +394,16 @@ export async function DELETE(
     }
 
     // Log operation
-    logOperation(
-      "DELETE",
-      userContext.userId,
-      userContext.hospitalId,
-      existingTemplate.departmentId,
-      "shift_template",
-      id,
-      existingTemplate,
-      undefined
-    );
+    // logOperation(
+    //   "DELETE",
+    //   userContext.userId,
+    //   userContext.hospitalId,
+    //   existingTemplate.departmentId,
+    //   "shift_template",
+    //   id,
+    //   existingTemplate,
+    //   undefined
+    // );
 
     return NextResponse.json({
       message: cascadeAll

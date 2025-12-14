@@ -76,7 +76,7 @@ async function getCurrentUserContext() {
 // ---- Redis Setup ----
 const REDIS_URL = process.env.REDIS_URL ?? undefined;
 if (!REDIS_URL) {
-  console.log("REDIS_URL" + REDIS_URL);
+  // console.log("REDIS_URL" + REDIS_URL);
   console.warn("REDIS_URL is not set — enqueue will fail if used at runtime.");
 }
 
