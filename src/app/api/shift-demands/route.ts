@@ -250,8 +250,8 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // Check uniqueness
-    const existing = await prisma.shiftDemand.findUnique({
+    // Create demand
+    const demand = await prisma.shiftDemand.upsert({
       where: {
         hospitalId_departmentId_date_templateId: {
           hospitalId: userContext.hospitalId,
@@ -260,18 +260,10 @@ export async function POST(req: NextRequest) {
           templateId: template.id,
         },
       },
-    });
-
-    if (existing) {
-      return NextResponse.json(
-        { error: "Demand already exists for this date and template" },
-        { status: 409 }
-      );
-    }
-
-    // Create demand
-    const demand = await prisma.shiftDemand.create({
-      data: {
+      update: {
+        required,
+      },
+      create: {
         hospitalId: userContext.hospitalId,
         departmentId,
         date: new Date(date + "T00:00:00.000Z"),

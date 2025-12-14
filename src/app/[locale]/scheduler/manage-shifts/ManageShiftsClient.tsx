@@ -603,84 +603,58 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     required: number
   ) => {
     const key = `${date}-${templateId}`;
-    const existing = getDemandForDateAndTemplate(date, templateId);
 
-    // Optimistic update
+    // optimistic UI
     setOptimisticUpdates((prev) => ({ ...prev, [key]: required }));
 
     try {
-      if (existing) {
-        // Update existing
-        const res = await fetch(`/api/shift-demands/${existing.id}`, {
-          method: "PUT",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ required }),
-        });
-        if (!res.ok) throw new Error("Failed to update demand");
+      const res = await fetch("/api/shift-demands", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          departmentId,
+          date,
+          templateId,
+          required,
+        }),
+      });
 
-        setDemands((prev) =>
-          prev.map((d) => (d.id === existing.id ? { ...d, required } : d))
-        );
-      } else {
-        // Create new
-        const res = await fetch("/api/shift-demands", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            departmentId,
-            date,
-            templateId,
-            required,
-          }),
-        });
-        if (res.status === 409) {
-          // If it already exists (due to race/normalization), try updating instead
-          const existingNow = getDemandForDateAndTemplate(date, templateId);
-          if (existingNow) {
-            const up = await fetch(`/api/shift-demands/${existingNow.id}`, {
-              method: "PUT",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ required }),
-            });
-            if (!up.ok) throw new Error("Failed to update demand after 409");
-            setDemands((prev) =>
-              prev.map((d) =>
-                d.id === existingNow.id ? { ...d, required } : d
-              )
-            );
-          } else {
-            throw new Error(
-              "Demand already exists (409) but not found locally."
-            );
-          }
-        } else if (!res.ok) {
-          const err = await res.json().catch(() => ({}));
-          throw new Error(err.error || "Failed to create demand");
-        } else {
-          const { demand } = await res.json();
-          // normalize date defensive
-          demand.date = new Date(demand.date).toISOString().slice(0, 10);
-          setDemands((prev) => [...prev, demand]);
-        }
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to save demand");
       }
+
+      const { demand } = await res.json();
+      demand.date = new Date(demand.date).toISOString().slice(0, 10);
+
+      // merge result
+      setDemands((prev) => {
+        const idx = prev.findIndex((d) => d.id === demand.id);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = demand;
+          return copy;
+        }
+        return [...prev, demand];
+      });
     } catch (error) {
       console.error(error);
       toast.error(t("common.error"));
-      // Revert optimistic update
+
+      // rollback optimistic UI
       setOptimisticUpdates((prev) => {
-        const updated = { ...prev };
-        delete updated[key];
-        return updated;
+        const next = { ...prev };
+        delete next[key];
+        return next;
       });
     } finally {
-      // Clear optimistic update after debounce
       setTimeout(() => {
         setOptimisticUpdates((prev) => {
-          const updated = { ...prev };
-          delete updated[key];
-          return updated;
+          const next = { ...prev };
+          delete next[key];
+          return next;
         });
-      }, 1000);
+      }, 500);
     }
   };
 
