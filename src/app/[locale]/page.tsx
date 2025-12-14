@@ -19,15 +19,15 @@ export default function Home() {
   const t = useTranslations("Landing");
   const router = useRouter();
 
-  const [loadingRegisterAdmin, setLoadingRegisterAdmin] = useState(false);
+  // const [loadingRegisterAdmin, setLoadingRegisterAdmin] = useState(false);
   const [loadingRegisterScheduler, setLoadingRegisterScheduler] =
     useState(false);
   const [loadingLogin, setLoadingLogin] = useState(false);
 
-  const handleAdminRegisterClick = () => {
-    setLoadingRegisterAdmin(true);
-    router.push("/register-admin");
-  };
+  // const handleAdminRegisterClick = () => {
+  //   setLoadingRegisterAdmin(true);
+  //   router.push("/register-admin");
+  // };
 
   const handleSchedulerRegisterClick = () => {
     setLoadingRegisterScheduler(true);
@@ -66,7 +66,7 @@ export default function Home() {
             {/* CTAs */}
             <div className="grid gap-4">
               {/* Register as admin */}
-              <Card className="hover:shadow-md transition-shadow">
+              {/* <Card className="hover:shadow-md transition-shadow">
                 <CardHeader>
                   <CardTitle className="text-lg">
                     {t("adminRegisterCard.title")}
@@ -87,7 +87,7 @@ export default function Home() {
                       : t("adminRegisterCard.cta")}
                   </Button>
                 </CardFooter>
-              </Card>
+              </Card> */}
 
               {/* Register as scheduler */}
               <Card className="hover:shadow-md transition-shadow">
