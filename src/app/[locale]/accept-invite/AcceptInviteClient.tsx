@@ -226,7 +226,11 @@ export default function AcceptInviteClient({ token }: Props) {
             )}
 
             {!loading && invite && invite.status === "PENDING" && (
-              <form className="space-y-6" onSubmit={onSubmit}>
+              <form
+                className="space-y-6"
+                onSubmit={onSubmit}
+                autoComplete="off"
+              >
                 <div className="space-y-2">
                   <Label
                     htmlFor="password"
@@ -237,6 +241,7 @@ export default function AcceptInviteClient({ token }: Props) {
                   <div className="relative">
                     <Input
                       id="password"
+                      name="invite-password"
                       type={showPwd ? "text" : "password"}
                       autoComplete="new-password"
                       value={password}
@@ -275,6 +280,7 @@ export default function AcceptInviteClient({ token }: Props) {
                   <div className="relative">
                     <Input
                       id="confirm"
+                      name="invite-confirm-password"
                       type={showConfirm ? "text" : "password"}
                       autoComplete="new-password"
                       value={confirmPassword}

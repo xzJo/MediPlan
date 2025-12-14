@@ -94,30 +94,30 @@ async function validateSchedulerAccess(
   return false;
 }
 
-function logOperation(
-  operation: string,
-  userId: string,
-  hospitalId: string,
-  departmentId: string,
-  entity: string,
-  entityId: string,
-  before?: Record<string, unknown> | null,
-  after?: Record<string, unknown>
-) {
-  console.log(
-    JSON.stringify({
-      timestamp: new Date().toISOString(),
-      operation,
-      userId,
-      hospitalId,
-      departmentId,
-      entity,
-      entityId,
-      before,
-      after,
-    })
-  );
-}
+// function logOperation(
+//   operation: string,
+//   userId: string,
+//   hospitalId: string,
+//   departmentId: string,
+//   entity: string,
+//   entityId: string,
+//   before?: Record<string, unknown> | null,
+//   after?: Record<string, unknown>
+// ) {
+//   console.log(
+//     JSON.stringify({
+//       timestamp: new Date().toISOString(),
+//       operation,
+//       userId,
+//       hospitalId,
+//       departmentId,
+//       entity,
+//       entityId,
+//       before,
+//       after,
+//     })
+//   );
+// }
 
 type UpsertOp = {
   type: "upsert";
@@ -300,16 +300,16 @@ export async function POST(req: NextRequest) {
     });
 
     // Log operation
-    logOperation(
-      "BULK_UPSERT",
-      userContext.userId,
-      userContext.hospitalId,
-      departmentId,
-      "shift_demand",
-      `bulk-${Date.now()}`,
-      null,
-      { mode, itemsCount: items.length, operationsCount: operations.length }
-    );
+    // logOperation(
+    //   "BULK_UPSERT",
+    //   userContext.userId,
+    //   userContext.hospitalId,
+    //   departmentId,
+    //   "shift_demand",
+    //   `bulk-${Date.now()}`,
+    //   null,
+    //   { mode, itemsCount: items.length, operationsCount: operations.length }
+    // );
 
     return NextResponse.json({
       message: `Bulk upsert completed with ${mode} mode`,
