@@ -1049,6 +1049,7 @@ function CreateTemplateDialog({
   ) => Promise<void>;
 }) {
   const t = useTranslations("ManageShifts");
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState({
     code: "",
     startMinute: 480, // 8:00
@@ -1069,7 +1070,7 @@ function CreateTemplateDialog({
     return hours * 60 + minutes;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     // Validation
     if (!formData.code.trim()) {
       toast.error(t("templates.validation.codeRequired"));
@@ -1081,13 +1082,19 @@ function CreateTemplateDialog({
       return;
     }
 
-    onSave({
-      departmentId,
-      code: formData.code.trim(),
-      startMinute: formData.startMinute,
-      endMinute: formData.endMinute,
-      isNight: formData.isNight,
-    });
+    try {
+      setIsSaving(true);
+      await onSave({
+        departmentId,
+        code: formData.code.trim(),
+        startMinute: formData.startMinute,
+        endMinute: formData.endMinute,
+        isNight: formData.isNight,
+      });
+    } catch (error) {
+      console.error(error);
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -1174,7 +1181,9 @@ function CreateTemplateDialog({
           <Button variant="outline" onClick={onClose}>
             {t("templates.cancel")}
           </Button>
-          <Button onClick={handleSave}>{t("templates.save")}</Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? "Saving..." : t("templates.save")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

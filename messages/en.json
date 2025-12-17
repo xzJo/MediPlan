@@ -565,7 +565,7 @@
   },
 
   "ManageShifts": {
-    "title": "Manage Shifts",
+    "title": "Manage shifts",
     "noDepartment": "Please select a department to view shifts.",
     "tabs": {
       "templates": "Templates",
@@ -575,11 +575,11 @@
       "loadError": "Failed to load departments list."
     },
     "templates": {
-      "title": "Shift Templates",
-      "create": "Create Template",
+      "title": "Shift templates",
+      "create": "Create template",
       "code": "Code",
-      "startTime": "Start Time",
-      "endTime": "End Time",
+      "startTime": "Start time",
+      "endTime": "End time",
       "isNight": "Overnight",
       "actions": "Actions",
       "noTemplates": "No shift templates found for this department.",
@@ -588,7 +588,7 @@
       "save": "Save",
       "cancel": "Cancel",
       "confirmDelete": "Are you sure you want to delete this template?",
-      "cascadeDeleteTitle": "Delete Template",
+      "cascadeDeleteTitle": "Delete template",
       "cascadeDeleteMessage": "This template has associated shift demands. Do you want to delete it and all related demands?",
       "deleteWithCascade": "Delete with Demands",
       "validation": {
@@ -608,11 +608,11 @@
       "dateRange": "Date Range",
       "shift": "Shift",
       "edit": "Edit",
-      "editRow": "Edit Whole Row",
-      "editCells": "Edit Specific Cells",
-      "editingCells": "Editing Cells",
-      "required": "Required Staff",
-      "applyRow": "Apply to All",
+      "editRow": "Edit whole row",
+      "editCells": "Edit specific cells",
+      "editingCells": "Editing cells",
+      "required": "Required staff",
+      "applyRow": "Apply to all",
       "loadError": "Failed to load shift demands data.",
       "applyRowSuccess": "Shift demands for the row updated successfully.",
       "applyRowError": "Failed to update row demands.",
