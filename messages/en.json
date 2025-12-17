@@ -826,7 +826,13 @@
       "description": "Choose a date range for the new schedule.",
       "selectRange": "Select a date range",
       "noRange": "No available ranges",
-      "cancel": "Cancel"
+      "cancel": "Cancel",
+      "next": "Next",
+      "back": "Back",
+      "demandCheckMessage": "Review the shift demands for the selected range. ",
+      "shift": "Shift",
+      "editShiftDemand": "Edit shift demand",
+      "proceed": "Proceed"
     }
   },
 

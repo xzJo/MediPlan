@@ -819,7 +819,13 @@
       "description": "请选择新排班的日期范围。",
       "selectRange": "选择排班日期范围",
       "noRange": "无可用范围",
-      "cancel": "取消"
+      "cancel": "取消",
+      "next": "下一步",
+      "back": "返回",
+      "demandCheckMessage": "查看所选范围内的排班需求。",
+      "shift": "班次",
+      "editShiftDemand": "编辑排班需求",
+      "proceed": "继续"
     }
   },
 
