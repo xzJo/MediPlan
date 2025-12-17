@@ -874,7 +874,8 @@
       "verificationCompleted": "Verification completed: {verifiedCount} verified, {notFeasibleCount} not feasible.",
       "publishSuccess": "Schedule published successfully",
       "saveVersionSuccess": "Version saved successfully",
-      "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied."
+      "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied.",
+      "isInterpreting": "Interpreting constraint…"
     },
     "errors": {
       "createConstraintHttp": "Failed to create constraint",

@@ -867,7 +867,8 @@
       "verificationCompleted": "校验完成：{verifiedCount} 条通过，{notFeasibleCount} 条不可行。",
       "publishSuccess": "排班发布成功",
       "saveVersionSuccess": "版本保存成功",
-      "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。"
+      "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。",
+      "isInterpreting": "分析约束中…"
     },
     "errors": {
       "createConstraintHttp": "创建约束失败",
