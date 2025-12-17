@@ -930,7 +930,8 @@
       "cancel": "取消"
     },
     "status": {
-      "refreshing": "正在刷新…"
+      "refreshing": "正在刷新…",
+      "reinterpreting": "约束正在重新解析…"
     },
     "menu": {
       "edit": "编辑",

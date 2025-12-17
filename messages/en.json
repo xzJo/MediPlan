@@ -937,7 +937,8 @@
       "cancel": "Cancel"
     },
     "status": {
-      "refreshing": "Refreshing..."
+      "refreshing": "Refreshing...",
+      "reinterpreting": "Constraint is being re-interpreted…"
     },
     "menu": {
       "edit": "Edit",

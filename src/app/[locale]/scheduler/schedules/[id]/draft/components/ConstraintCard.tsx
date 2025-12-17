@@ -19,6 +19,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Toggle } from "@/components/ui/toggle";
 import { useTranslations } from "next-intl";
+import { toast } from "sonner";
 
 // --- Types ---
 export type ConstraintPriority = "HARD" | "SOFT";
@@ -48,7 +49,7 @@ export interface ConstraintCardProps {
   constraint: DynamicConstraint;
   scheduleId: string;
   editing?: boolean;
-  onSave?: (updated: Partial<DynamicConstraint>) => void;
+  onSave?: (updated: Partial<DynamicConstraint> & { text?: string }) => void;
   onDelete?: () => void;
   onEdit?: () => void;
 }
@@ -123,6 +124,7 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
   const t = useTranslations("ConstraintCard");
   const { constraintsQuery } = useSchedule(scheduleId);
   const [isEdit, setIsEdit] = useState(editing);
+  const [isReinterpreting, setIsReinterpreting] = useState(false);
 
   // show jsonPayload.description if available, otherwise fallback to constraintKey
   const initialText =
@@ -149,47 +151,57 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
     setPriority(constraint.priority || "SOFT");
   }, [constraint]);
 
+  useEffect(() => {
+    if (
+      isReinterpreting &&
+      constraint.status !== ConstraintStatusEnum.INTERPRETING
+    ) {
+      setIsReinterpreting(false);
+    }
+  }, [constraint.status, isReinterpreting]);
+
   // Handle saving the constraint
   const handleSave = async () => {
     try {
       setIsLoading(true);
       setError(null);
 
-      // POST raw text to the NLP parsing route which will create a DynamicConstraint
-      const res = await fetch(`/api/schedules/${scheduleId}/constraints/nlp`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ text, priority }),
-      });
+      if (onSave) {
+        // If parent handles saving (e.g., via NLP), just pass the text and priority
+        onSave({ text, priority });
+        setIsEdit(false);
+        toast.success(t("status.reinterpreting"));
+        setIsReinterpreting(true);
+      } else {
+        // Fallback: POST raw text to the NLP parsing route which will create a DynamicConstraint
+        const res = await fetch(
+          `/api/schedules/${scheduleId}/constraints/nlp`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ text, priority }),
+          }
+        );
 
-      if (!res.ok) {
-        const payload = await res.json().catch(() => null);
-        throw new Error(payload?.error || t("errors.createFailed"));
+        if (!res.ok) {
+          const payload = await res.json().catch(() => null);
+          throw new Error(payload?.error || t("errors.createFailed"));
+        }
+
+        const payload = await res.json();
+
+        // Normalize jsonPayload from server into our typed shape
+        const returnedJsonPayload: ConstraintJsonPayload =
+          (payload?.jsonPayload as ConstraintJsonPayload) || {
+            description: text,
+          };
+
+        // locally set to saved description (defensive in case parent does not immediately refetch)
+        setText(returnedJsonPayload.description || text);
+        setIsEdit(false);
+        toast.success(t("status.reinterpreting"));
+        setIsReinterpreting(true);
       }
-
-      const payload = await res.json();
-
-      // Normalize jsonPayload from server into our typed shape
-      const returnedJsonPayload: ConstraintJsonPayload =
-        (payload?.jsonPayload as ConstraintJsonPayload) || {
-          description: text,
-        };
-
-      // Notify parent (if provided) with useful info returned from server
-      // include jsonPayload.description so parent can update UI consistently
-      onSave?.({
-        constraintKey: text,
-        priority,
-        updatedAt: new Date().toISOString(),
-        id: payload?.constraintId,
-        status: payload?.status,
-        jsonPayload: returnedJsonPayload,
-      } as Partial<DynamicConstraint>);
-
-      // locally set to saved description (defensive in case parent does not immediately refetch)
-      setText(returnedJsonPayload.description || text);
-
-      setIsEdit(false);
     } catch (err) {
       setError((err as Error)?.message || t("errors.saveFailed"));
     } finally {
@@ -288,6 +300,12 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                     <Badge {...fulfillmentData}>{fulfillmentData.text}</Badge>
                   )}
 
+                {isReinterpreting && (
+                  <Badge className="bg-blue-100 text-blue-800">
+                    {t("status.reinterpreting")}
+                  </Badge>
+                )}
+
                 {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
                   ?.verificationMessage && (
                   <div className="text-sm text-gray-600 mt-1">
@@ -331,6 +349,12 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
               )}
             </div>
           </div>
+          {/* Error message */}
+          {error && (
+            <div className="mt-2 text-red-600 text-sm">
+              {t("errors.prefix")} {error}
+            </div>
+          )}
         </div>
 
         {/* Right Column: More button */}

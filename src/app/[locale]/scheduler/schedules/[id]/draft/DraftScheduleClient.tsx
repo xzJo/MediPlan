@@ -453,8 +453,8 @@ export default function DraftScheduleClient({
     id: string,
     updated: ConstraintSavePayload
   ) {
-    // New temp constraint: call NLP endpoint
-    if (id.startsWith("temp-") && updated.text?.trim()) {
+    // If text is provided, re-interpret via NLP (for new or existing constraints)
+    if (updated.text?.trim()) {
       setIsInterpreting(true);
 
       // Optimistic update: mark interpreting
@@ -478,7 +478,10 @@ export default function DraftScheduleClient({
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: updated.text }),
+            body: JSON.stringify({
+              text: updated.text,
+              constraintId: id.startsWith("temp-") ? undefined : id,
+            }),
           }
         );
 

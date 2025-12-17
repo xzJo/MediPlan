@@ -45,7 +45,7 @@ export async function POST(
 
     // 2. Parse request body
     const body = await req.json();
-    const { text: inputText, priority: inputPriority } = body;
+    const { text: inputText, priority: inputPriority, constraintId } = body;
     const priority: "HARD" | "SOFT" =
       inputPriority === "HARD" ? "HARD" : "SOFT";
     if (!inputText) {
@@ -86,6 +86,7 @@ export async function POST(
         parsedObj: parsed,
         priority,
         createdBy,
+        constraintId,
       });
 
       // 6. Return result
@@ -96,20 +97,35 @@ export async function POST(
     } catch (err: unknown) {
       const parseErr = err as Error & { raw?: unknown };
 
-      const constraint = await prisma.dynamicConstraint.create({
-        data: {
-          scheduleId,
-          constraintKey: `PARSE_ERROR_${Date.now()}`,
-          priority,
-          status: "ERROR",
-          jsonPayload: {
-            error: parseErr.message,
-            raw: parseErr.raw ?? "AI output unavailable",
-          },
-          parsedAt: new Date(),
-          createdBy,
-        },
-      });
+      const constraint = constraintId
+        ? await prisma.dynamicConstraint.update({
+            where: { id: constraintId },
+            data: {
+              constraintKey: `PARSE_ERROR_${Date.now()}`,
+              priority,
+              status: "ERROR",
+              jsonPayload: {
+                error: parseErr.message,
+                raw: parseErr.raw ?? "AI output unavailable",
+              },
+              parsedAt: new Date(),
+              updatedAt: new Date(),
+            },
+          })
+        : await prisma.dynamicConstraint.create({
+            data: {
+              scheduleId,
+              constraintKey: `PARSE_ERROR_${Date.now()}`,
+              priority,
+              status: "ERROR",
+              jsonPayload: {
+                error: parseErr.message,
+                raw: parseErr.raw ?? "AI output unavailable",
+              },
+              parsedAt: new Date(),
+              createdBy,
+            },
+          });
 
       return NextResponse.json(
         { constraintId: constraint.id, status: constraint.status },
