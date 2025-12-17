@@ -282,6 +282,7 @@ export default function AcceptInviteClient({ token }: Props) {
                       id="confirm"
                       name="invite-confirm-password"
                       type={showConfirm ? "text" : "password"}
+                      placeholder={t("placeholders.confirmPassword")}
                       autoComplete="new-password"
                       value={confirmPassword}
                       onChange={(e) =>

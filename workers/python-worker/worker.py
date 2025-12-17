@@ -49,7 +49,7 @@ def dispatch(job_meta: Dict[str, Any]) -> Dict[str, Any]:
         raise ValueError(f"unknown job type: {job_type}")
 
 def main() -> None:
-    # ✅ redisq.get_redis() now uses REDIS_URL loaded from .env
+    # redisq.get_redis() now uses REDIS_URL loaded from .env
     r = redisq.get_redis()
 
     while True:

@@ -9,6 +9,27 @@ import { Button } from "@/components/ui/button";
 import { useFormatter, useTranslations } from "next-intl";
 import type { DateTimeFormatOptions } from "next-intl";
 import type { Schedule } from "@/types/schedule";
+
+type ShiftTemplate = {
+  id: string;
+  departmentId: string;
+  code: string;
+  startMinute: number;
+  endMinute: number;
+  isNight: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ShiftDemand = {
+  id: string;
+  departmentId: string;
+  date: string;
+  templateId: string;
+  required: number;
+  createdAt: string;
+  updatedAt: string;
+};
 import { MoreVertical } from "lucide-react";
 import {
   Dialog,
@@ -85,12 +106,23 @@ export default function ScheduleListClient({
 }: ScheduleListClientProps) {
   const router = useRouter();
   const qc = useQueryClient();
-  const t = useTranslations("ScheduleList"); // <--- namespace
+  const t = useTranslations("ScheduleList");
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [createDialogOpen, setCreateDialogOpen] = useState(false);
   const [selectedRange, setSelectedRange] = useState<string | null>(null);
+  const [showDemandCheck, setShowDemandCheck] = useState(false);
+  const [demandData, setDemandData] = useState<{
+    demands: ShiftDemand[];
+    templates: ShiftTemplate[];
+    loading: boolean;
+  }>({ demands: [], templates: [], loading: false });
+  const [whoamiData, setWhoamiData] = useState<{
+    hospitalId?: string;
+    departmentId?: string;
+    user?: { id?: string };
+  } | null>(null);
 
   // React Query with server-provided initial data
   const schedulesQuery = useQuery<Schedule[], Error>({
@@ -178,7 +210,10 @@ export default function ScheduleListClient({
   }
 
   function formatDate(d: Date): string {
-    return d.toISOString().split("T")[0]; // YYYY-MM-DD
+    const year = d.getFullYear();
+    const month = String(d.getMonth() + 1).padStart(2, "0");
+    const day = String(d.getDate()).padStart(2, "0");
+    return `${year}-${month}-${day}`;
   }
 
   async function generateUniqueScheduleName(start: Date, end: Date) {
@@ -233,6 +268,47 @@ export default function ScheduleListClient({
     return ranges.filter(
       (r) => !used.has(`${formatDate(r.start)}~${formatDate(r.end)}`)
     );
+  }
+
+  async function loadDemandData(range: { start: Date; end: Date }) {
+    setDemandData((prev) => ({ ...prev, loading: true }));
+    try {
+      const whoami = await apiGet<{
+        hospitalId?: string;
+        departmentId?: string;
+        user?: { id?: string };
+      }>("/api/whoami");
+      setWhoamiData(whoami);
+
+      if (!whoami?.departmentId) return;
+
+      const [demandsRes, templatesRes] = await Promise.all([
+        fetch(
+          `/api/shift-demands?departmentId=${
+            whoami.departmentId
+          }&dateFrom=${formatDate(range.start)}&dateTo=${formatDate(range.end)}`
+        ),
+        fetch(`/api/shift-templates?departmentId=${whoami.departmentId}`),
+      ]);
+
+      if (!demandsRes.ok || !templatesRes.ok)
+        throw new Error("Failed to load data");
+
+      const demandsData = await demandsRes.json();
+      const templatesData = await templatesRes.json();
+
+      setDemandData({
+        demands: (demandsData.demands || []).map((d: ShiftDemand) => ({
+          ...d,
+          date: new Date(d.date).toISOString().slice(0, 10),
+        })),
+        templates: templatesData.templates || [],
+        loading: false,
+      });
+    } catch (error) {
+      console.error(error);
+      setDemandData((prev) => ({ ...prev, loading: false }));
+    }
   }
 
   function onCreateSchedule() {
@@ -562,129 +638,310 @@ export default function ScheduleListClient({
           if (!open) {
             setCreateDialogOpen(false);
             setSelectedRange(null);
+            setShowDemandCheck(false);
+            setDemandData({ demands: [], templates: [], loading: false });
+            setWhoamiData(null);
           }
         }}
       >
-        <DialogContent>
+        <DialogContent className="max-w-4xl p-6 md:p-8 max-h-[90vh] overflow-y-auto">
           <DialogHeader>
-            <DialogTitle>Select Schedule Range</DialogTitle>
-            <DialogDescription>
-              Choose a date range for the new schedule.
-            </DialogDescription>
+            <DialogTitle>{t("createScheduleDialog.title")}</DialogTitle>
+            {!showDemandCheck && (
+              <DialogDescription>
+                {t("createScheduleDialog.description")}
+              </DialogDescription>
+            )}
           </DialogHeader>
           {(() => {
-            const availableRanges = getAvailableRanges(schedules);
-            return availableRanges.length === 0 ? (
-              <div className="text-sm text-muted-foreground">
-                No available ranges
-              </div>
-            ) : (
-              <Select
-                value={selectedRange ?? ""}
-                onValueChange={setSelectedRange}
-              >
-                <SelectTrigger>
-                  <SelectValue placeholder="Select a date range" />
-                </SelectTrigger>
-                <SelectContent>
-                  {availableRanges.map((range, index) => (
-                    <SelectItem key={index} value={index.toString()}>
-                      <ClientDateTime
-                        date={range.start}
-                        options={rangeDayMonthOptions}
-                      />
-                      {" - "}
-                      <ClientDateTime
-                        date={range.end}
-                        options={rangeDayMonthOptions}
-                      />
-                      {", "}
-                      <ClientDateTime
-                        date={range.start}
-                        options={rangeYearOptions}
-                      />
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            );
+            if (showDemandCheck) {
+              const availableRanges = getAvailableRanges(schedules);
+              const rangeIndex = selectedRange
+                ? Number.parseInt(selectedRange, 10)
+                : -1;
+              const range =
+                rangeIndex >= 0 ? availableRanges[rangeIndex] : null;
+
+              return (
+                <div className="space-y-4">
+                  <div className="text-sm text-muted-foreground">
+                    {t("createScheduleDialog.demandCheckMessage")}
+                  </div>
+                  {demandData.loading ? (
+                    <div className="text-sm text-muted-foreground">
+                      {t("states.loading")}
+                    </div>
+                  ) : (
+                    <div className="overflow-x-auto -mx-6 md:-mx-8">
+                      <div className="inline-block min-w-full px-6 md:px-8">
+                        <table className="w-full text-sm border-collapse">
+                          <thead>
+                            <tr className="border-b">
+                              <th className="text-left py-3 px-4 font-medium">
+                                {t("createScheduleDialog.shift")}
+                              </th>
+                              {range
+                                ? (() => {
+                                    const dates: string[] = [];
+                                    const start = new Date(range.start);
+                                    const end = new Date(range.end);
+                                    for (
+                                      let d = new Date(start);
+                                      d <= end;
+                                      d.setDate(d.getDate() + 1)
+                                    ) {
+                                      dates.push(formatDate(d));
+                                    }
+                                    return dates.map((date) => (
+                                      <th
+                                        key={date}
+                                        className="text-center py-3 px-2 font-medium min-w-[40px]"
+                                      >
+                                        {new Date(
+                                          date + "T00:00:00"
+                                        ).toLocaleDateString("en-US", {
+                                          weekday: "short",
+                                          month: "short",
+                                          day: "numeric",
+                                        })}
+                                      </th>
+                                    ));
+                                  })()
+                                : null}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {demandData.templates.map((template) => (
+                              <tr key={template.id} className="border-b">
+                                <td className="py-3 px-4 font-medium">
+                                  {template.code}
+                                </td>
+                                {range
+                                  ? (() => {
+                                      const dates: string[] = [];
+                                      const start = new Date(range.start);
+                                      const end = new Date(range.end);
+                                      for (
+                                        let d = new Date(start);
+                                        d <= end;
+                                        d.setDate(d.getDate() + 1)
+                                      ) {
+                                        dates.push(formatDate(d));
+                                      }
+                                      return dates.map((date) => {
+                                        const demand = demandData.demands.find(
+                                          (d) =>
+                                            d.date === date &&
+                                            d.templateId === template.id
+                                        );
+                                        return (
+                                          <td
+                                            key={date}
+                                            className="text-center py-3 px-2"
+                                          >
+                                            {demand?.required || 0}
+                                          </td>
+                                        );
+                                      });
+                                    })()
+                                  : null}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </div>
+                    </div>
+                  )}
+                </div>
+              );
+            } else {
+              const availableRanges = getAvailableRanges(schedules);
+              return availableRanges.length === 0 ? (
+                <div className="text-sm text-muted-foreground">
+                  {t("createScheduleDialog.noRange")}
+                </div>
+              ) : (
+                <Select
+                  value={selectedRange ?? ""}
+                  onValueChange={(value) => {
+                    setSelectedRange(value);
+                    if (value) {
+                      const index = Number.parseInt(value, 10);
+                      const availableRanges = getAvailableRanges(schedules);
+                      const range = availableRanges[index];
+                      if (range) {
+                        loadDemandData(range);
+                        setShowDemandCheck(true);
+                      }
+                    }
+                  }}
+                >
+                  <SelectTrigger>
+                    <SelectValue
+                      placeholder={t("createScheduleDialog.selectRange")}
+                    />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {availableRanges.map((range, index) => (
+                      <SelectItem key={index} value={index.toString()}>
+                        <ClientDateTime
+                          date={range.start}
+                          options={rangeDayMonthOptions}
+                        />
+                        {" - "}
+                        <ClientDateTime
+                          date={range.end}
+                          options={rangeDayMonthOptions}
+                        />
+                        {", "}
+                        <ClientDateTime
+                          date={range.start}
+                          options={rangeYearOptions}
+                        />
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              );
+            }
           })()}
-          <DialogFooter>
-            <Button
-              variant="outline"
-              onClick={() => {
-                setCreateDialogOpen(false);
-                setSelectedRange(null);
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              onClick={async () => {
-                if (!selectedRange) return;
 
-                const index = Number.parseInt(selectedRange, 10);
-                if (Number.isNaN(index)) return;
+          {/* UPDATED FOOTER LAYOUT */}
+          <DialogFooter
+            className={`mt-6 gap-3 ${
+              showDemandCheck ? "flex-col sm:flex-row sm:justify-between" : ""
+            }`}
+          >
+            {showDemandCheck ? (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setShowDemandCheck(false);
+                    setSelectedRange(null);
+                    setDemandData({
+                      demands: [],
+                      templates: [],
+                      loading: false,
+                    });
+                    setWhoamiData(null);
+                  }}
+                >
+                  {t("createScheduleDialog.back")}
+                </Button>
 
-                const availableRanges = getAvailableRanges(schedules);
-                const range = availableRanges[index];
-                if (!range) return;
+                <div className="flex gap-2">
+                  <Button
+                    variant="outline"
+                    onClick={() => {
+                      router.push("/scheduler/manage-shifts");
+                    }}
+                  >
+                    {t("createScheduleDialog.editShiftDemand")}
+                  </Button>
+                  <Button
+                    onClick={async () => {
+                      if (!selectedRange || !whoamiData) return;
 
-                setCreating(true);
-                try {
-                  const whoami = await apiGet<{
-                    hospitalId?: string;
-                    departmentId?: string;
-                    user?: { id?: string };
-                  }>("/api/whoami");
+                      const index = Number.parseInt(selectedRange, 10);
+                      if (Number.isNaN(index)) return;
 
-                  if (!whoami?.hospitalId || !whoami?.departmentId) {
-                    alert(t("errors.noHospitalOrDepartment"));
-                    return;
-                  }
+                      const availableRanges = getAvailableRanges(schedules);
+                      const range = availableRanges[index];
+                      if (!range) return;
 
-                  const name = await generateUniqueScheduleName(
-                    range.start,
-                    range.end
-                  );
+                      setCreating(true);
+                      try {
+                        if (
+                          !whoamiData?.hospitalId ||
+                          !whoamiData?.departmentId
+                        ) {
+                          alert(t("errors.noHospitalOrDepartment"));
+                          return;
+                        }
 
-                  const payload = {
-                    name,
-                    hospitalId: whoami.hospitalId,
-                    departmentId: whoami.departmentId,
-                    startDate: range.start.toISOString(),
-                    endDate: range.end.toISOString(),
-                    createdBy: whoami.user?.id,
-                  };
+                        const name = await generateUniqueScheduleName(
+                          range.start,
+                          range.end
+                        );
 
-                  const createdRaw = await apiPost<unknown>(
-                    "/api/schedules",
-                    payload
-                  );
+                        const payload = {
+                          name,
+                          hospitalId: whoamiData.hospitalId,
+                          departmentId: whoamiData.departmentId,
+                          startDate: range.start.toISOString(),
+                          endDate: range.end.toISOString(),
+                          createdBy: whoamiData.user?.id,
+                        };
 
-                  const id = extractIdFromCreateResponse(createdRaw);
+                        const createdRaw = await apiPost<unknown>(
+                          "/api/schedules",
+                          payload
+                        );
 
-                  if (!id) {
-                    alert(t("errors.noIdOnCreate"));
-                    return;
-                  }
+                        const id = extractIdFromCreateResponse(createdRaw);
+                        if (!id) {
+                          alert(t("errors.noIdOnCreate"));
+                          return;
+                        }
 
-                  qc.invalidateQueries({ queryKey: ["schedules"] });
-
-                  router.push(`/scheduler/schedules/${id}/draft?autogen=1`);
-                } catch (err) {
-                  console.error(err);
-                  alert(t("errors.createFailed"));
-                } finally {
-                  setCreating(false);
-                  setCreateDialogOpen(false);
-                  setSelectedRange(null);
-                }
-              }}
-              disabled={!selectedRange || creating}
-            >
-              {creating ? t("buttons.creating") : t("buttons.create")}
-            </Button>
+                        qc.invalidateQueries({ queryKey: ["schedules"] });
+                        router.push(
+                          `/scheduler/schedules/${id}/draft?autogen=1`
+                        );
+                      } catch (err) {
+                        console.error(err);
+                        alert(t("errors.createFailed"));
+                      } finally {
+                        setCreating(false);
+                        setCreateDialogOpen(false);
+                        setSelectedRange(null);
+                        setShowDemandCheck(false);
+                        setDemandData({
+                          demands: [],
+                          templates: [],
+                          loading: false,
+                        });
+                        setWhoamiData(null);
+                      }
+                    }}
+                    disabled={creating}
+                  >
+                    {creating
+                      ? t("buttons.creating")
+                      : t("createScheduleDialog.proceed")}
+                  </Button>
+                </div>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    setCreateDialogOpen(false);
+                    setSelectedRange(null);
+                  }}
+                >
+                  {t("createScheduleDialog.cancel")}
+                </Button>
+                <Button
+                  onClick={async () => {
+                    if (!selectedRange) return;
+                    const index = Number.parseInt(selectedRange, 10);
+                    if (Number.isNaN(index)) return;
+                    const availableRanges = getAvailableRanges(schedules);
+                    const range = availableRanges[index];
+                    if (range) {
+                      loadDemandData(range);
+                      setShowDemandCheck(true);
+                    }
+                  }}
+                  disabled={!selectedRange}
+                >
+                  {t("createScheduleDialog.next")}
+                </Button>
+              </>
+            )}
           </DialogFooter>
         </DialogContent>
       </Dialog>

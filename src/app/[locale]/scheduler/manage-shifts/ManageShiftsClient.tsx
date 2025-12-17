@@ -79,7 +79,7 @@ export default function ManageShiftsClient({
         setDepartments(data.departments || []);
       } catch (error) {
         console.error(error);
-        toast.error(t("common.error"));
+        toast.error(t("departments.loadError"));
       } finally {
         setLoading(false);
       }
@@ -161,7 +161,7 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
       setTemplates(data.templates || []);
     } catch (error) {
       console.error(error);
-      toast.error(t("common.error"));
+      toast.error(t("templates.loadError"));
     } finally {
       setLoading(false);
     }
@@ -189,19 +189,19 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
           errorData.error ||
           errorData.message ||
           "Failed to delete template with cascade";
-        toast.error(msg);
+        toast.error(t("templates.deleteError"));
         throw new Error(msg);
       }
       await loadTemplates();
       setCascadeModal({ show: false, templateId: null });
-      toast.success(t("common.success"));
+      toast.success(t("templates.deleteSuccess"));
     } catch (error) {
       console.error(error);
       if (
         error instanceof Error &&
         !error.message.includes("Failed to delete")
       ) {
-        toast.error(t("common.error"));
+        toast.error(t("templates.deleteError"));
       }
     }
   };
@@ -279,19 +279,19 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
                               errorData.error ||
                               errorData.message ||
                               "Failed to update template";
-                            toast.error(msg);
+                            toast.error(t("templates.updateError"));
                             throw new Error(msg);
                           }
                           await loadTemplates();
                           setEditingId(null);
-                          toast.success(t("common.success"));
+                          toast.success(t("templates.updateSuccess"));
                         } catch (error) {
                           console.error(error);
                           if (
                             error instanceof Error &&
                             !error.message.includes("Failed to update")
                           ) {
-                            toast.error(t("common.error"));
+                            toast.error(t("templates.updateError"));
                           }
                         }
                       }}
@@ -342,19 +342,19 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
                               errorData.error ||
                               errorData.message ||
                               "Failed to delete template";
-                            toast.error(msg);
+                            toast.error(t("templates.deleteError"));
                             throw new Error(msg);
                           }
 
                           await loadTemplates();
-                          toast.success(t("common.success"));
+                          toast.success(t("templates.deleteSuccess"));
                         } catch (error) {
                           console.error(error);
                           if (
                             error instanceof Error &&
                             !error.message.includes("Failed to delete")
                           ) {
-                            toast.error(t("common.error"));
+                            toast.error(t("templates.deleteError"));
                           }
                         }
                       }}
@@ -391,19 +391,19 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
                   errorData.error ||
                   errorData.message ||
                   "Failed to create template";
-                toast.error(msg);
+                toast.error(t("templates.createError"));
                 throw new Error(msg);
               }
               await loadTemplates();
               setIsCreating(false);
-              toast.success(t("common.success"));
+              toast.success(t("templates.createSuccess"));
             } catch (error) {
               console.error(error);
               if (
                 error instanceof Error &&
                 !error.message.includes("Failed to create")
               ) {
-                toast.error(t("common.error"));
+                toast.error(t("templates.createError"));
               }
             }
           }}
@@ -512,13 +512,30 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
       : 0;
     try {
       setRowApplying((prev) => ({ ...prev, [templateId]: true }));
-      await Promise.all(
-        dates.map((date) => handleDemandChange(date, templateId, value))
-      );
-      toast.success(t("common.success"));
+      const res = await fetch("/api/shift-demands/bulk-upsert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          departmentId,
+          items: dates.map((date) => ({
+            date,
+            templateCode: templates.find((t) => t.id === templateId)!.code,
+            required: value,
+          })),
+        }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        throw new Error(err.error || "Failed to save demand");
+      }
+      toast.success(t("demands.applyRowSuccess"));
+      await loadData();
       cancelRowEdit(templateId);
-    } catch {
-      // handleDemandChange already toasts on error
+    } catch (error) {
+      console.error(error);
+      toast.error(t("demands.applyRowError"));
+    } finally {
+      setRowApplying((prev) => ({ ...prev, [templateId]: false }));
     }
   };
 
@@ -526,19 +543,43 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
   const saveCellEdits = async (templateId: string) => {
     try {
       setRowSaving((s) => ({ ...s, [templateId]: true }));
+
       const drafts = rowDrafts[templateId] || {};
       const changes = dates.filter(
         (d) => drafts[d] !== currentDisplayFor(d, templateId)
       );
 
-      await Promise.all(
-        changes.map((d) => handleDemandChange(d, templateId, drafts[d] ?? 0))
-      );
+      if (changes.length === 0) {
+        // nothing to save
+        cancelRowEdit(templateId);
+        return;
+      }
 
-      toast.success(t("common.success"));
+      const res = await fetch("/api/shift-demands/bulk-upsert", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          departmentId,
+          mode: "merge",
+          items: changes.map((date) => ({
+            date,
+            templateCode: templates.find((t) => t.id === templateId)!.code,
+            required: drafts[date] ?? 0,
+          })),
+        }),
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to save cell edits");
+      }
+
+      toast.success(t("demands.saveCellsSuccess"));
+      await loadData();
       cancelRowEdit(templateId);
-    } catch {
-      // handleDemandChange already toasts on error
+    } catch (error) {
+      console.error(error);
+      toast.error(t("demands.saveCellsError"));
     } finally {
       setRowSaving((s) => ({ ...s, [templateId]: false }));
     }
@@ -569,7 +610,7 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
       setTemplates(templatesData.templates || []);
     } catch (error) {
       console.error(error);
-      toast.error(t("common.error"));
+      toast.error(t("demands.loadError"));
     } finally {
       setLoading(false);
     }
@@ -595,67 +636,6 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
     return demands.find(
       (d) => toYMD(d.date) === date && d.templateId === templateId
     );
-  };
-
-  const handleDemandChange = async (
-    date: string,
-    templateId: string,
-    required: number
-  ) => {
-    const key = `${date}-${templateId}`;
-
-    // optimistic UI
-    setOptimisticUpdates((prev) => ({ ...prev, [key]: required }));
-
-    try {
-      const res = await fetch("/api/shift-demands", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          departmentId,
-          date,
-          templateId,
-          required,
-        }),
-      });
-
-      if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save demand");
-      }
-
-      const { demand } = await res.json();
-      demand.date = new Date(demand.date).toISOString().slice(0, 10);
-
-      // merge result
-      setDemands((prev) => {
-        const idx = prev.findIndex((d) => d.id === demand.id);
-        if (idx >= 0) {
-          const copy = [...prev];
-          copy[idx] = demand;
-          return copy;
-        }
-        return [...prev, demand];
-      });
-    } catch (error) {
-      console.error(error);
-      toast.error(t("common.error"));
-
-      // rollback optimistic UI
-      setOptimisticUpdates((prev) => {
-        const next = { ...prev };
-        delete next[key];
-        return next;
-      });
-    } finally {
-      setTimeout(() => {
-        setOptimisticUpdates((prev) => {
-          const next = { ...prev };
-          delete next[key];
-          return next;
-        });
-      }, 500);
-    }
   };
 
   return (
@@ -1069,6 +1049,7 @@ function CreateTemplateDialog({
   ) => Promise<void>;
 }) {
   const t = useTranslations("ManageShifts");
+  const [isSaving, setIsSaving] = useState(false);
   const [formData, setFormData] = useState({
     code: "",
     startMinute: 480, // 8:00
@@ -1089,7 +1070,7 @@ function CreateTemplateDialog({
     return hours * 60 + minutes;
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     // Validation
     if (!formData.code.trim()) {
       toast.error(t("templates.validation.codeRequired"));
@@ -1101,13 +1082,19 @@ function CreateTemplateDialog({
       return;
     }
 
-    onSave({
-      departmentId,
-      code: formData.code.trim(),
-      startMinute: formData.startMinute,
-      endMinute: formData.endMinute,
-      isNight: formData.isNight,
-    });
+    try {
+      setIsSaving(true);
+      await onSave({
+        departmentId,
+        code: formData.code.trim(),
+        startMinute: formData.startMinute,
+        endMinute: formData.endMinute,
+        isNight: formData.isNight,
+      });
+    } catch (error) {
+      console.error(error);
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -1194,7 +1181,9 @@ function CreateTemplateDialog({
           <Button variant="outline" onClick={onClose}>
             {t("templates.cancel")}
           </Button>
-          <Button onClick={handleSave}>{t("templates.save")}</Button>
+          <Button onClick={handleSave} disabled={isSaving}>
+            {isSaving ? "Saving..." : t("templates.save")}
+          </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

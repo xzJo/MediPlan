@@ -99,7 +99,8 @@
       "confirm": "Confirm password"
     },
     "placeholders": {
-      "password": "At least 8 characters"
+      "password": "New password",
+      "confirmPassword": "Confirm password"
     },
     "buttons": {
       "setPassword": "Set password",
@@ -565,72 +566,63 @@
 
   "ManageShifts": {
     "title": "Manage shifts",
-    "selectDepartment": "Select department",
-    "noDepartment": "Please select a department to continue",
+    "noDepartment": "Please select a department to view shifts.",
     "tabs": {
-      "templates": "Shift templates",
-      "demands": "Shift demands"
+      "templates": "Templates",
+      "demands": "Demands"
+    },
+    "departments": {
+      "loadError": "Failed to load departments list."
     },
     "templates": {
-      "title": "Shift remplates",
+      "title": "Shift templates",
+      "create": "Create template",
       "code": "Code",
       "startTime": "Start time",
       "endTime": "End time",
-      "isNight": "Night?",
+      "isNight": "Overnight",
       "actions": "Actions",
-      "create": "Create template",
+      "noTemplates": "No shift templates found for this department.",
       "edit": "Edit",
       "delete": "Delete",
       "save": "Save",
       "cancel": "Cancel",
       "confirmDelete": "Are you sure you want to delete this template?",
-      "search": "Search by code...",
-      "noTemplates": "No templates found",
-      "loading": "Loading templates...",
+      "cascadeDeleteTitle": "Delete template",
+      "cascadeDeleteMessage": "This template has associated shift demands. Do you want to delete it and all related demands?",
+      "deleteWithCascade": "Delete with Demands",
       "validation": {
-        "codeRequired": "Code is required",
-        "codeUnique": "Code must be unique",
-        "startRequired": "Start time is required",
-        "endRequired": "End time is required",
-        "timeInvalid": "Invalid time format",
-        "endAfterStart": "End time must be after start time"
-      }
+        "codeRequired": "Template code is required.",
+        "endAfterStart": "End time must be after start time (unless it is an overnight shift)."
+      },
+      "loadError": "Failed to load shift templates.",
+      "createSuccess": "Shift template created successfully.",
+      "createError": "Failed to create shift template.",
+      "updateSuccess": "Shift template updated successfully.",
+      "updateError": "Failed to update shift template.",
+      "deleteSuccess": "Shift template deleted successfully.",
+      "deleteError": "Failed to delete shift template."
     },
     "demands": {
-      "title": "Shift demands",
-      "dateRange": "Date range",
-      "templateFilter": "Filter by template",
-      "allTemplates": "All templates",
-      "required": "Required",
-      "addRow": "Add row",
-      "bulkFill": "Bulk fill",
-      "deleteRows": "Delete rows",
-      "confirmDeleteRows": "Are you sure you want to delete selected rows?",
-      "noDemands": "No demands found",
-      "loading": "Loading demands...",
-      "saving": "Saving...",
-      "validation": {
-        "requiredInvalid": "Required must be 0-99"
-      },
-      "applyRow": "Apply",
-      "applying": "Applying…",
+      "title": "Shift Demands",
+      "dateRange": "Date Range",
+      "shift": "Shift",
       "edit": "Edit",
-      "editRow": "Edit row",
-      "editCells": "Edit cells",
-      "editingCells": "Editing cells…",
-      "shift": "Shift"
+      "editRow": "Edit whole row",
+      "editCells": "Edit specific cells",
+      "editingCells": "Editing cells",
+      "required": "Required staff",
+      "applyRow": "Apply to all",
+      "loadError": "Failed to load shift demands data.",
+      "applyRowSuccess": "Shift demands for the row updated successfully.",
+      "applyRowError": "Failed to update row demands.",
+      "saveCellsSuccess": "Shift demand changes saved successfully.",
+      "saveCellsError": "Failed to save shift demand changes."
     },
     "common": {
-      "loading": "Loading...",
-      "error": "Error",
-      "success": "Success",
-      "confirm": "Confirm",
-      "yes": "Yes",
-      "no": "No",
-      "edit": "Edit",
+      "actions": "Actions",
       "save": "Save",
-      "cancel": "Cancel",
-      "actions": "Actions"
+      "cancel": "Cancel"
     }
   },
 
@@ -828,7 +820,20 @@
       "noIdOnCreate": "Created schedule did not include an id. Check server response (see console).",
       "createFailed": "Failed to create schedule — check the console for details."
     },
-    "fallbackName": "Schedule {id}"
+    "fallbackName": "Schedule {id}",
+    "createScheduleDialog": {
+      "title": "Select schedule range",
+      "description": "Choose a date range for the new schedule.",
+      "selectRange": "Select a date range",
+      "noRange": "No available ranges",
+      "cancel": "Cancel",
+      "next": "Next",
+      "back": "Back",
+      "demandCheckMessage": "Review the shift demands for the selected range. ",
+      "shift": "Shift",
+      "editShiftDemand": "Edit shift demand",
+      "proceed": "Proceed"
+    }
   },
 
   "DraftSchedule": {
@@ -932,7 +937,8 @@
       "cancel": "Cancel"
     },
     "status": {
-      "refreshing": "Refreshing..."
+      "refreshing": "Refreshing...",
+      "reinterpreting": "Constraint is being re-interpreted…"
     },
     "menu": {
       "edit": "Edit",

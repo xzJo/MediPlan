@@ -106,6 +106,11 @@ export default function DraftScheduleClient({
     []
   );
 
+  // Active state
+  const [activeAction, setActiveAction] = useState<
+    "ADD_CONSTRAINT" | "VERIFY" | "APPLY" | "SAVE_VERSION" | "PUBLISH" | null
+  >(null);
+
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
     const data = constraintsQuery.data as unknown as ConstraintsQueryResult;
@@ -415,6 +420,9 @@ export default function DraftScheduleClient({
 
   /** Add new temporary constraint */
   function handleAddConstraint() {
+    if (activeAction) return; // prevent multiple clicks
+    setActiveAction("ADD_CONSTRAINT");
+
     const temp: DynamicConstraint = {
       id: `temp-${Date.now()}`,
       scheduleId: scheduleId ?? "",
@@ -437,6 +445,7 @@ export default function DraftScheduleClient({
 
     setConstraints((prev) => [temp, ...prev]);
     setEditingConstraints((prev) => [temp.id, ...prev]);
+    setActiveAction(null);
   }
 
   /** Save or create a constraint */
@@ -444,8 +453,8 @@ export default function DraftScheduleClient({
     id: string,
     updated: ConstraintSavePayload
   ) {
-    // New temp constraint: call NLP endpoint
-    if (id.startsWith("temp-") && updated.text?.trim()) {
+    // If text is provided, re-interpret via NLP (for new or existing constraints)
+    if (updated.text?.trim()) {
       setIsInterpreting(true);
 
       // Optimistic update: mark interpreting
@@ -469,7 +478,10 @@ export default function DraftScheduleClient({
           {
             method: "POST",
             headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ text: updated.text }),
+            body: JSON.stringify({
+              text: updated.text,
+              constraintId: id.startsWith("temp-") ? undefined : id,
+            }),
           }
         );
 
@@ -795,6 +807,9 @@ export default function DraftScheduleClient({
 
   /** Verify Constraints: call API and poll for updates */
   async function handleVerifyConstraints() {
+    if (activeAction) return;
+    setActiveAction("VERIFY");
+
     if (!scheduleId) return;
     setIsVerifying(true);
 
@@ -849,6 +864,7 @@ export default function DraftScheduleClient({
             ).length;
 
             setIsVerifying(false);
+            setActiveAction(null);
             toast.success(
               t("messages.verificationCompleted", {
                 verifiedCount,
@@ -870,6 +886,7 @@ export default function DraftScheduleClient({
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           setIsVerifying(false);
+          setActiveAction(null);
           toast.error(t("errors.verificationPollingFailed", { message: msg }));
         }
       };
@@ -1030,6 +1047,8 @@ export default function DraftScheduleClient({
 
   /** Apply Constraints: call API and poll for updates */
   async function handleApplyConstraints() {
+    setActiveAction("APPLY");
+
     if (!scheduleId) return;
     if (isApplying) return; // guard against double-clicks
 
@@ -1038,11 +1057,14 @@ export default function DraftScheduleClient({
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       toast.error(msg);
+    } finally {
+      setActiveAction(null);
     }
   }
 
   /** Publish Schedule: call API and update state */
   async function handlePublish() {
+    setActiveAction("PUBLISH");
     if (!scheduleId) return;
     setIsPublishing(true);
 
@@ -1070,6 +1092,7 @@ export default function DraftScheduleClient({
       toast.error(t("errors.publishFailed", { message: msg }));
     } finally {
       setIsPublishing(false);
+      setActiveAction(null);
     }
   }
 
@@ -1151,6 +1174,7 @@ export default function DraftScheduleClient({
 
   /** Save current assignments as a new version */
   async function handleSaveVersion() {
+    setActiveAction("SAVE_VERSION");
     if (!scheduleId) return;
 
     try {
@@ -1168,6 +1192,7 @@ export default function DraftScheduleClient({
             status: res.status,
           });
         toast.error(errMsg);
+        setActiveAction(null);
         return;
       }
 
@@ -1183,9 +1208,11 @@ export default function DraftScheduleClient({
       if (latest) {
         setSelectedVersion(latest);
       }
+      setActiveAction(null);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
       toast.error(t("errors.saveVersionFailed", { message: msg }));
+      setActiveAction(null);
     }
   }
 
@@ -1221,9 +1248,12 @@ export default function DraftScheduleClient({
         <div className="flex flex-wrap gap-2 justify-end">
           <Button
             variant="outline"
-            className="mr-0 md:mr-2"
+            className="mr-0"
             onClick={handleSaveVersion}
-            disabled={!hasConstraintChanges && !hasCalendarChanges}
+            disabled={
+              activeAction !== null ||
+              (!hasConstraintChanges && !hasCalendarChanges)
+            }
             size="sm"
           >
             {t("buttons.saveVersion")}
@@ -1231,7 +1261,7 @@ export default function DraftScheduleClient({
           <Button
             variant="outline"
             onClick={handlePublish}
-            disabled={isPublishing || !canPublish}
+            disabled={activeAction !== null || isPublishing || !canPublish}
             size="sm"
           >
             {scheduleData.status === "POSTED"
@@ -1272,7 +1302,7 @@ export default function DraftScheduleClient({
           <div className="flex flex-wrap gap-2">
             <Button
               onClick={handleAddConstraint}
-              disabled={isInterpreting}
+              disabled={activeAction !== null || isInterpreting}
               size="sm"
             >
               {t("buttons.addConstraint")}
@@ -1280,7 +1310,12 @@ export default function DraftScheduleClient({
             <Button
               variant="outline"
               onClick={handleVerifyConstraints}
-              disabled={isInterpreting || isVerifying || !hasPendingConstraints}
+              disabled={
+                activeAction !== null ||
+                isInterpreting ||
+                isVerifying ||
+                !hasPendingConstraints
+              }
               size="sm"
             >
               {isVerifying ? t("buttons.verifying") : t("buttons.verify")}
@@ -1288,7 +1323,12 @@ export default function DraftScheduleClient({
             <Button
               variant="outline"
               onClick={handleApplyConstraints}
-              disabled={isInterpreting || isApplying || !hasVerifiedConstraints}
+              disabled={
+                activeAction !== null ||
+                isInterpreting ||
+                isApplying ||
+                !hasVerifiedConstraints
+              }
               size="sm"
             >
               {isApplying ? t("buttons.applying") : t("buttons.apply")}

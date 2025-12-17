@@ -6,7 +6,7 @@ import { useRouter, usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Menu, X } from "lucide-react";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
+import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -170,7 +170,8 @@ export function TopNav() {
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Avatar className="cursor-pointer">
-                <AvatarFallback>{initials}</AvatarFallback>
+                <AvatarImage src={"https://robohash.org/shadcn"} />
+                <AvatarFallback>{initials || "U"}</AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
 
