@@ -85,7 +85,7 @@ export default function ScheduleListClient({
 }: ScheduleListClientProps) {
   const router = useRouter();
   const qc = useQueryClient();
-  const t = useTranslations("ScheduleList"); // <--- namespace
+  const t = useTranslations("ScheduleList");
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -567,16 +567,16 @@ export default function ScheduleListClient({
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Select Schedule Range</DialogTitle>
+            <DialogTitle>{t("createScheduleDialog.title")}</DialogTitle>
             <DialogDescription>
-              Choose a date range for the new schedule.
+              {t("createScheduleDialog.description")}
             </DialogDescription>
           </DialogHeader>
           {(() => {
             const availableRanges = getAvailableRanges(schedules);
             return availableRanges.length === 0 ? (
               <div className="text-sm text-muted-foreground">
-                No available ranges
+                {t("createScheduleDialog.noRange")}
               </div>
             ) : (
               <Select
@@ -584,7 +584,9 @@ export default function ScheduleListClient({
                 onValueChange={setSelectedRange}
               >
                 <SelectTrigger>
-                  <SelectValue placeholder="Select a date range" />
+                  <SelectValue
+                    placeholder={t("createScheduleDialog.selectRange")}
+                  />
                 </SelectTrigger>
                 <SelectContent>
                   {availableRanges.map((range, index) => (
@@ -617,7 +619,7 @@ export default function ScheduleListClient({
                 setSelectedRange(null);
               }}
             >
-              Cancel
+              {t("createScheduleDialog.cancel")}
             </Button>
             <Button
               onClick={async () => {

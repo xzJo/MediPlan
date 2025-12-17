@@ -820,7 +820,14 @@
       "noIdOnCreate": "Created schedule did not include an id. Check server response (see console).",
       "createFailed": "Failed to create schedule — check the console for details."
     },
-    "fallbackName": "Schedule {id}"
+    "fallbackName": "Schedule {id}",
+    "createScheduleDialog": {
+      "title": "Select schedule range",
+      "description": "Choose a date range for the new schedule.",
+      "selectRange": "Select a date range",
+      "noRange": "No available ranges",
+      "cancel": "Cancel"
+    }
   },
 
   "DraftSchedule": {

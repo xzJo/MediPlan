@@ -813,7 +813,14 @@
       "noIdOnCreate": "新建排班表返回结果中不包含 ID。请查看控制台获取详细信息。",
       "createFailed": "创建排班表失败。请查看控制台获取详细信息。"
     },
-    "fallbackName": "排班表 {id}"
+    "fallbackName": "排班表 {id}",
+    "createScheduleDialog": {
+      "title": "选择排班范围",
+      "description": "请选择新排班的日期范围。",
+      "selectRange": "选择排班日期范围",
+      "noRange": "无可用范围",
+      "cancel": "取消"
+    }
   },
 
   "DraftSchedule": {
