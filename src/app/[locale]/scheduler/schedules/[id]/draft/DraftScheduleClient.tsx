@@ -453,7 +453,9 @@ export default function DraftScheduleClient({
     id: string,
     updated: ConstraintSavePayload
   ) {
-    // If text is provided, re-interpret via NLP (for new or existing constraints)
+    const isNew = !originalConstraints.find((o) => o.id === id);
+
+    // If text is provided, use NLP route
     if (updated.text?.trim()) {
       setIsInterpreting(true);
 
@@ -480,7 +482,8 @@ export default function DraftScheduleClient({
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({
               text: updated.text,
-              constraintId: id.startsWith("temp-") ? undefined : id,
+              priority: updated.priority,
+              constraintId: isNew ? undefined : id,
             }),
           }
         );
@@ -556,13 +559,100 @@ export default function DraftScheduleClient({
       return;
     }
 
-    // Existing constraint: merge changes
-    setConstraints((prev) =>
-      prev.map((c) =>
-        c.id === id ? { ...c, ...(updated as Partial<DynamicConstraint>) } : c
-      )
-    );
-    setEditingConstraints((prev) => prev.filter((eid) => eid !== id));
+    // No text: use direct API
+    try {
+      if (isNew) {
+        // Create via direct API
+        const res = await fetch(`/api/schedules/${scheduleId}/constraints`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            priority: updated.priority,
+            description: updated.description,
+            notes: updated.notes,
+            scope: updated.scope,
+          }),
+        });
+
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(
+            body?.error ?? `Failed to create constraint (${res.status})`
+          );
+        }
+
+        const created = await res.json();
+        setConstraints((prev) =>
+          prev.map((c) =>
+            c.id === id
+              ? ({
+                  ...c,
+                  ...created,
+                  updatedAt: new Date().toISOString(),
+                } as DynamicConstraint)
+              : c
+          )
+        );
+      } else {
+        // Update via direct API
+        const res = await fetch(
+          `/api/schedules/${scheduleId}/constraints/${id}`,
+          {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              priority: updated.priority,
+              description: updated.description,
+              notes: updated.notes,
+              scope: updated.scope,
+            }),
+          }
+        );
+
+        if (!res.ok) {
+          const body = await res.json().catch(() => ({}));
+          throw new Error(
+            body?.error ?? `Failed to update constraint (${res.status})`
+          );
+        }
+
+        const updatedConstraint = await res.json();
+        setConstraints((prev) =>
+          prev.map((c) =>
+            c.id === id
+              ? ({
+                  ...c,
+                  ...updatedConstraint,
+                  updatedAt: new Date().toISOString(),
+                } as DynamicConstraint)
+              : c
+          )
+        );
+      }
+
+      setEditingConstraints((prev) => prev.filter((eid) => eid !== id));
+
+      // Refetch server constraints
+      try {
+        await constraintsQuery.refetch?.();
+      } catch {}
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : String(err);
+      setConstraints((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? ({
+                ...c,
+                jsonPayload: {
+                  ...((c.jsonPayload as Record<string, unknown>) ?? {}),
+                  _status: "ERROR",
+                  _error: msg,
+                },
+              } as DynamicConstraint)
+            : c
+        )
+      );
+    }
   }
 
   /** Delete constraint */
@@ -1334,6 +1424,12 @@ export default function DraftScheduleClient({
               {isApplying ? t("buttons.applying") : t("buttons.apply")}
             </Button>
           </div>
+
+          {isInterpreting && (
+            <div className="text-gray-500 text-sm">
+              {t("messages.isInterpreting")}
+            </div>
+          )}
 
           {/* Constraints list */}
           <div className="space-y-2">

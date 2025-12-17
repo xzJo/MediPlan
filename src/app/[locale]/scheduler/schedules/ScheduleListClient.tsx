@@ -218,7 +218,7 @@ export default function ScheduleListClient({
 
   async function generateUniqueScheduleName(start: Date, end: Date) {
     const displayStart = new Date(start);
-    displayStart.setDate(displayStart.getDate() + 1);
+    displayStart.setDate(displayStart.getDate());
 
     const base = `${formatDate(displayStart)}~${formatDate(end)}`;
 

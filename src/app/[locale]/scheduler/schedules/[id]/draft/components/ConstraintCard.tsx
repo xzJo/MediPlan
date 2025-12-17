@@ -124,7 +124,6 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
   const t = useTranslations("ConstraintCard");
   const { constraintsQuery } = useSchedule(scheduleId);
   const [isEdit, setIsEdit] = useState(editing);
-  const [isReinterpreting, setIsReinterpreting] = useState(false);
 
   // show jsonPayload.description if available, otherwise fallback to constraintKey
   const initialText =
@@ -151,15 +150,6 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
     setPriority(constraint.priority || "SOFT");
   }, [constraint]);
 
-  useEffect(() => {
-    if (
-      isReinterpreting &&
-      constraint.status !== ConstraintStatusEnum.INTERPRETING
-    ) {
-      setIsReinterpreting(false);
-    }
-  }, [constraint.status, isReinterpreting]);
-
   // Handle saving the constraint
   const handleSave = async () => {
     try {
@@ -170,8 +160,6 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
         // If parent handles saving (e.g., via NLP), just pass the text and priority
         onSave({ text, priority });
         setIsEdit(false);
-        toast.success(t("status.reinterpreting"));
-        setIsReinterpreting(true);
       } else {
         // Fallback: POST raw text to the NLP parsing route which will create a DynamicConstraint
         const res = await fetch(
@@ -199,8 +187,6 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
         // locally set to saved description (defensive in case parent does not immediately refetch)
         setText(returnedJsonPayload.description || text);
         setIsEdit(false);
-        toast.success(t("status.reinterpreting"));
-        setIsReinterpreting(true);
       }
     } catch (err) {
       setError((err as Error)?.message || t("errors.saveFailed"));
@@ -299,12 +285,6 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                     ?.fulfillment && (
                     <Badge {...fulfillmentData}>{fulfillmentData.text}</Badge>
                   )}
-
-                {isReinterpreting && (
-                  <Badge className="bg-blue-100 text-blue-800">
-                    {t("status.reinterpreting")}
-                  </Badge>
-                )}
 
                 {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
                   ?.verificationMessage && (

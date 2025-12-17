@@ -57,6 +57,19 @@ export interface DynamicConstraint {
     | (Record<string, unknown> & { fulfillment?: ConstraintFulfillment })
     | null;
   priority?: "HARD" | "SOFT";
+  description?: string | null;
+  notes?: string | null;
+  scope?: {
+    hospitalId?: string | null;
+    departmentId?: string | null;
+    levelId?: string | null;
+    levelIds?: string[] | null;
+    staffIds?: string[] | null;
+    shiftTemplateIds?: string[] | null;
+    dayOfWeek?: string[] | null;
+    startDate?: string | null;
+    endDate?: string | null;
+  } | null;
   status: ConstraintStatus;
   parsedAt?: string | null;
   createdBy?: string | null;

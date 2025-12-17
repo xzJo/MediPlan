@@ -216,6 +216,8 @@ def solve_with_cpsat(
             vars_map[(s["id"], date_iso, d["templateId"])]
             for s in staff_list
         ]
+        logger.debug("COVERAGE: demand for date=%s, template=%s, required=%d",
+                     date_iso, d["templateId"], int(d["required"]))
         model.Add(sum(keys) >= int(d["required"]))
 
     # ---------- UNAVAILABILITY HANDLING ----------
@@ -244,7 +246,7 @@ def solve_with_cpsat(
                 # full-day block
                 if info.get("full_day"):
                     logger.debug(
-                        "Forcing unavailable full-day: staff=%s date=%s template=%s",
+                        "UNAV_RULE: staff=%s date=%s template=%s -> UNAVAILABLE (INDEX FULL DAY)",
                         staff_id,
                         date_iso,
                         template_id,
@@ -257,7 +259,7 @@ def solve_with_cpsat(
                 tmpl_ids = info.get("template_ids") or set()
                 if template_id in tmpl_ids:
                     logger.debug(
-                        "Forcing unavailable partial: staff=%s date=%s template=%s",
+                        "UNAV_RULE: staff=%s date=%s template=%s -> UNAVAILABLE (INDEX PARTIAL)",
                         staff_id,
                         date_iso,
                         template_id,
@@ -266,19 +268,27 @@ def solve_with_cpsat(
                     unavailability_constraint_count += 1
                     continue
             else:
-                logger.debug("No unavailability found for staff %s on day %s", staff_id, day)
+                logger.debug("UNAV_RULE: staff=%s date=%s -> No index entry", staff_id, day)
 
 
             # fallback: date-level unavailability on staff
             if legacy_unav_dates and date_iso in legacy_unav_dates:
                 logger.debug(
-                    "Forcing legacy unavailable: staff=%s date=%s template=%s",
+                    "UNAV_RULE: staff=%s date=%s template=%s -> UNAVAILABLE (LEGACY)",
                     staff_id,
                     date_iso,
                     template_id,
                 )
                 model.Add(vars_map[(staff_id, date_iso, template_id)] == 0)
                 unavailability_constraint_count += 1
+            # No unavailability rule matched for this assignment
+            else:
+                logger.debug(
+                    "UNAV_RULE: staff=%s date=%s template=%s -> AVAILABLE",
+                    staff_id,
+                    date_iso,
+                    template_id,
+                )
 
     logger.info("Added %d unavailability constraints to the model", unavailability_constraint_count)
 
