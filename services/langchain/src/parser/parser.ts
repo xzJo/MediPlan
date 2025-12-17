@@ -163,11 +163,6 @@ export async function parseConstraint(
       parsedValidated.scope.departmentId = departmentId;
     }
 
-    console.log("parsedValidated2");
-    console.log(parsedValidated);
-    console.log("raw");
-    console.log(raw);
-
     return { parsed: parsedValidated, raw };
   };
 

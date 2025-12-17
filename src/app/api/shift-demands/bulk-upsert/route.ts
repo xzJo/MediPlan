@@ -3,11 +3,20 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { ShiftDemandBulkUpsertSchema } from "../schema";
 import { AppRole, JobRole } from "@/generated/prisma";
-import type { ShiftDemand, Prisma } from "@/generated/prisma";
 
 export const runtime = "nodejs";
+
+type BulkUpsertItem = {
+  date: string; // "2025-01-12"
+  templateCode: string; // stable external identifier
+  required: number; // integer >= 0
+};
+
+type BulkUpsertBody = {
+  departmentId: string;
+  items: BulkUpsertItem[];
+};
 
 type CookieValue = { value?: string } | undefined;
 type CookieStoreLike = {
@@ -94,243 +103,267 @@ async function validateSchedulerAccess(
   return false;
 }
 
-// function logOperation(
-//   operation: string,
-//   userId: string,
-//   hospitalId: string,
-//   departmentId: string,
-//   entity: string,
-//   entityId: string,
-//   before?: Record<string, unknown> | null,
-//   after?: Record<string, unknown>
-// ) {
-//   console.log(
-//     JSON.stringify({
-//       timestamp: new Date().toISOString(),
-//       operation,
-//       userId,
-//       hospitalId,
-//       departmentId,
-//       entity,
-//       entityId,
-//       before,
-//       after,
-//     })
-//   );
-// }
+// // function logOperation(
+// //   operation: string,
+// //   userId: string,
+// //   hospitalId: string,
+// //   departmentId: string,
+// //   entity: string,
+// //   entityId: string,
+// //   before?: Record<string, unknown> | null,
+// //   after?: Record<string, unknown>
+// // ) {
+// //   console.log(
+// //     JSON.stringify({
+// //       timestamp: new Date().toISOString(),
+// //       operation,
+// //       userId,
+// //       hospitalId,
+// //       departmentId,
+// //       entity,
+// //       entityId,
+// //       before,
+// //       after,
+// //     })
+// //   );
+// // }
 
-type UpsertOp = {
-  type: "upsert";
-  data: {
-    hospitalId: string;
-    departmentId: string;
-    date: Date;
-    templateId: string;
-    required: number;
-  };
-};
-
-type UpdateManyOp = {
-  type: "updateMany";
-  where: Prisma.ShiftDemandWhereInput; // <- precise Prisma where input
-  data: Prisma.ShiftDemandUpdateManyMutationInput;
-};
-
-type Operation = UpsertOp | UpdateManyOp;
+// type UpsertOp = {
+//   type: "upsert";
+//   data: {
+//     hospitalId: string;
+//     departmentId: string;
+//     date: Date;
+//     templateId: string;
+//     required: number;
+//   };
+// };
 
 export async function POST(req: NextRequest) {
+  /* ---------- Auth ---------- */
+  let userContext;
   try {
-    const userContext = await getUserContext();
+    userContext = await getUserContext();
+  } catch {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
 
-    // Only schedulers can bulk upsert demands
-    if (userContext.role !== AppRole.scheduler) {
-      return NextResponse.json(
-        { error: "Unauthorized: scheduler role required" },
-        { status: 403 }
-      );
-    }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { hospitalId, role, staff } = userContext;
 
-    const body = await req.json();
-    const validationResult = ShiftDemandBulkUpsertSchema.safeParse(body);
+  /* ---------- Body ---------- */
+  let body: BulkUpsertBody;
+  try {
+    body = (await req.json()) as BulkUpsertBody;
+  } catch {
+    return NextResponse.json(
+      { error: "Invalid JSON payload" },
+      { status: 400 }
+    );
+  }
 
-    if (!validationResult.success) {
-      return NextResponse.json(
-        {
-          error: "Validation failed",
-          details: validationResult.error.issues,
-        },
-        { status: 400 }
-      );
-    }
+  const { departmentId, items } = body;
 
-    const { departmentId, items, mode } = validationResult.data;
-
-    // Validate access to department
-    const hasAccess = await validateSchedulerAccess(userContext, departmentId);
-    if (!hasAccess) {
-      return NextResponse.json(
-        { error: "Not authorized for this department" },
-        { status: 403 }
-      );
-    }
-
-    // Get all template codes from items
-    const templateCodes = [...new Set(items.map((item) => item.templateId))];
-
-    // Validate all templates exist in department
-    const templates = await prisma.shiftTemplate.findMany({
-      where: {
-        hospitalId: userContext.hospitalId,
-        departmentId,
-        code: { in: templateCodes },
+  if (
+    !departmentId ||
+    typeof departmentId !== "string" ||
+    !Array.isArray(items) ||
+    items.length === 0
+  ) {
+    return NextResponse.json(
+      {
+        error:
+          "Invalid payload: departmentId must be a string, items must be a non-empty array",
       },
-    });
+      { status: 400 }
+    );
+  }
 
-    if (templates.length !== templateCodes.length) {
-      const foundCodes = templates.map((t) => t.code);
-      const missingCodes = templateCodes.filter(
-        (code) => !foundCodes.includes(code)
+  // Validate each item
+  for (let i = 0; i < items.length; i++) {
+    const item = items[i];
+    if (!item || typeof item !== "object") {
+      return NextResponse.json(
+        { error: `Invalid item at index ${i}: must be an object` },
+        { status: 400 }
       );
+    }
+    if (typeof item.date !== "string") {
+      return NextResponse.json(
+        { error: `Invalid date at index ${i}: must be a string` },
+        { status: 400 }
+      );
+    }
+    if (typeof item.templateCode !== "string") {
+      return NextResponse.json(
+        { error: `Invalid templateCode at index ${i}: must be a string` },
+        { status: 400 }
+      );
+    }
+    if (
+      typeof item.required !== "number" ||
+      !Number.isInteger(item.required) ||
+      item.required < 0
+    ) {
       return NextResponse.json(
         {
-          error: `Templates not found in department: ${missingCodes.join(
-            ", "
-          )}`,
+          error: `Invalid required at index ${i}: must be a non-negative integer`,
         },
         { status: 400 }
       );
     }
-
-    // Create template map for easy lookup
-    const templateMap = new Map(templates.map((t) => [t.code, t.id]));
-
-    // Process items
-    const results: Array<ShiftDemand & { template: { code: string } }> = [];
-    const operations: Operation[] = [];
-
-    if (mode === "merge") {
-      // Merge mode: upsert non-zeros, leave existing unchanged
-      for (const item of items) {
-        if (item.required > 0) {
-          const templateId = templateMap.get(item.templateId)!;
-          const date = new Date(item.date + "T00:00:00.000Z");
-
-          operations.push({
-            type: "upsert",
-            data: {
-              hospitalId: userContext.hospitalId,
-              departmentId,
-              date,
-              templateId,
-              required: item.required,
-            },
-          });
-        }
-      }
-    } else if (mode === "replace") {
-      // Replace mode: set not-specified to 0 within date range for each template
-      const dateRange = items.map(
-        (item) => new Date(item.date + "T00:00:00.000Z")
-      );
-      const minDate = new Date(Math.min(...dateRange.map((d) => d.getTime())));
-      const maxDate = new Date(Math.max(...dateRange.map((d) => d.getTime())));
-
-      // First, set all demands to 0 for the date range and templates
-      for (const template of templates) {
-        operations.push({
-          type: "updateMany",
-          where: {
-            hospitalId: userContext.hospitalId,
-            departmentId,
-            templateId: template.id,
-            date: {
-              gte: minDate,
-              lte: maxDate,
-            },
-          },
-          data: { required: 0 },
-        });
-      }
-
-      // Then upsert the specified values
-      for (const item of items) {
-        const templateId = templateMap.get(item.templateId)!;
-        const date = new Date(item.date + "T00:00:00.000Z");
-
-        operations.push({
-          type: "upsert",
-          data: {
-            hospitalId: userContext.hospitalId,
-            departmentId,
-            date,
-            templateId,
-            required: item.required,
-          },
-        });
-      }
-    }
-
-    // Execute operations in transaction
-    await prisma.$transaction(async (tx) => {
-      for (const op of operations) {
-        if (op.type === "upsert") {
-          const result = await tx.shiftDemand.upsert({
-            where: {
-              hospitalId_departmentId_date_templateId: {
-                hospitalId: userContext.hospitalId,
-                departmentId,
-                date: op.data.date,
-                templateId: op.data.templateId,
-              },
-            },
-            update: { required: op.data.required },
-            create: op.data,
-            include: {
-              template: { select: { code: true } },
-            },
-          });
-          results.push(result);
-        } else if (op.type === "updateMany") {
-          await tx.shiftDemand.updateMany({
-            where: op.where,
-            data: op.data,
-          });
-        }
-      }
-    });
-
-    // Log operation
-    // logOperation(
-    //   "BULK_UPSERT",
-    //   userContext.userId,
-    //   userContext.hospitalId,
-    //   departmentId,
-    //   "shift_demand",
-    //   `bulk-${Date.now()}`,
-    //   null,
-    //   { mode, itemsCount: items.length, operationsCount: operations.length }
-    // );
-
-    return NextResponse.json({
-      message: `Bulk upsert completed with ${mode} mode`,
-      processed: results.length,
-      demands: results,
-    });
-  } catch (error: unknown) {
-    console.error(error);
-    const err = error as Error;
-    if (err.message === "notAuthenticated") {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-    if (err.message === "hospitalNotFound") {
+    // Validate date format
+    const date = new Date(item.date + "T00:00:00.000Z");
+    if (isNaN(date.getTime())) {
       return NextResponse.json(
-        { error: "Hospital not found" },
-        { status: 404 }
+        { error: `Invalid date format at index ${i}: must be YYYY-MM-DD` },
+        { status: 400 }
       );
     }
+  }
+  const allowed = await validateSchedulerAccess(userContext, departmentId);
+
+  if (!allowed) {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
+  // Verify department exists and belongs to hospital
+  let department;
+  try {
+    department = await prisma.department.findUnique({
+      where: { id: departmentId, hospitalId },
+    });
+  } catch (error) {
+    console.error("Error fetching department:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }
     );
   }
+
+  if (!department) {
+    return NextResponse.json(
+      { error: "Department not found" },
+      { status: 400 }
+    );
+  }
+
+  if (items.length > 5000) {
+    return NextResponse.json({ error: "Too many items" }, { status: 400 });
+  }
+
+  /* ---------- Resolve templates ---------- */
+  const templateCodes = Array.from(new Set(items.map((i) => i.templateCode)));
+
+  let templates;
+  try {
+    templates = await prisma.shiftTemplate.findMany({
+      where: {
+        departmentId,
+        code: { in: templateCodes },
+      },
+      select: { id: true, code: true },
+    });
+  } catch (error) {
+    console.error("Error fetching shift templates:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+
+  if (templates.length !== templateCodes.length) {
+    return NextResponse.json(
+      { error: "Invalid template code supplied" },
+      { status: 400 }
+    );
+  }
+
+  const templateMap = new Map<string, string>(
+    templates.map((t) => [t.code, t.id])
+  );
+
+  /* ---------- Normalize ---------- */
+  const normalized = items.map((i) => ({
+    hospitalId,
+    departmentId,
+    templateId: templateMap.get(i.templateCode)!,
+    date: new Date(i.date + "T00:00:00.000Z"),
+    required: i.required,
+  }));
+
+  /* ---------- Split ---------- */
+  const toDelete = normalized.filter((i) => i.required === 0);
+  const toUpsert = normalized.filter((i) => i.required > 0);
+
+  /* ---------- Transaction ---------- */
+  try {
+    await prisma.$transaction(async (tx) => {
+      if (toDelete.length > 0) {
+        await tx.shiftDemand.deleteMany({
+          where: {
+            hospitalId,
+            departmentId,
+            OR: toDelete.map((i) => ({
+              templateId: i.templateId,
+              date: i.date,
+            })),
+          },
+        });
+      }
+
+      if (toUpsert.length > 0) {
+        // create missing rows
+        await tx.shiftDemand.createMany({
+          data: toUpsert,
+          skipDuplicates: true,
+        });
+
+        // update required values
+        const valuesPlaceholders = toUpsert
+          .map((_, i) => {
+            const offset = i * 5; // 5 values per row
+            return `($${offset + 1}::uuid, $${offset + 2}::uuid, $${
+              offset + 3
+            }, $${offset + 4}::date, $${offset + 5})`;
+          })
+          .join(",\n");
+
+        await tx.$executeRawUnsafe(
+          `
+        UPDATE "shift_demands" sd
+        SET "required" = v.required
+        FROM (
+          VALUES
+            ${valuesPlaceholders}
+        ) AS v("hospitalId","departmentId","templateId","date","required")
+        WHERE
+          sd."hospitalId" = v."hospitalId"
+          AND sd."departmentId" = v."departmentId"
+          AND sd."templateId" = v."templateId"
+          AND sd."date" = v."date"
+        `,
+          ...toUpsert.flatMap((i) => [
+            i.hospitalId,
+            i.departmentId,
+            i.templateId,
+            i.date,
+            i.required,
+          ])
+        );
+      }
+    });
+  } catch (error) {
+    console.error("Database transaction error:", error);
+    return NextResponse.json(
+      { error: "Internal server error" },
+      { status: 500 }
+    );
+  }
+
+  return NextResponse.json({
+    success: true,
+    updated: toUpsert.length,
+    deleted: toDelete.length,
+  });
 }
