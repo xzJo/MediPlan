@@ -1055,7 +1055,7 @@ export default function DraftScheduleClient({
       const msg = err instanceof Error ? err.message : String(err);
       toast.error(msg);
     } finally {
-      setActiveAction(null); // <- ensure reset
+      setActiveAction(null);
     }
   }
 
