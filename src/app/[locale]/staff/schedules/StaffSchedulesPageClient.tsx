@@ -140,6 +140,48 @@ export default function StaffSchedulesPageClient() {
     endMinute?: number;
   }> = []; // Not needed for read-only view
 
+  function downloadCSV(assignments: Assignment[]) {
+    if (!assignments.length) return;
+
+    const headers = ["Date", "Staff Name", "Template Code"];
+
+    const rows = assignments.map((a) => [a.date, a.staffName, a.templateCode]);
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.join(",")),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `schedule_${toLocalYMD(weekStart)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function onExport() {
+    const startStr = toLocalYMD(weekStart);
+    const end = new Date(weekStart);
+    end.setDate(weekStart.getDate() + 6);
+    const endStr = toLocalYMD(end);
+
+    fetch(`/api/staff/schedules?start=${startStr}&end=${endStr}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch assignments");
+        return res.json();
+      })
+      .then((data: { assignments: Assignment[] }) => {
+        downloadCSV(data.assignments);
+      })
+      .catch((err) => {
+        console.error(err);
+        alert("Failed to export schedule");
+      });
+  }
+
   return (
     <div className="w-full lg:max-w-xxl lg:mx-0 px-3 sm:px-4 md:px-0">
       {/* Title */}
@@ -174,6 +216,9 @@ export default function StaffSchedulesPageClient() {
             <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
           </Button>
         </div>
+        <Button variant="outline" onClick={() => onExport()}>
+          {t("buttons.export")}
+        </Button>
       </div>
 
       {authLoading ? (

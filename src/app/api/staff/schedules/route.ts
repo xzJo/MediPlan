@@ -1,3 +1,4 @@
+// src/app/api/staff/schedules/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
@@ -131,7 +132,7 @@ export async function GET(req: NextRequest) {
     try {
       startDate = validateDate(startParam);
       endDate = validateDate(endParam);
-    } catch (error) {
+    } catch {
       return NextResponse.json(
         { error: "Invalid date format. Use YYYY-MM-DD" },
         { status: 400 }

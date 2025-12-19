@@ -319,8 +319,8 @@ export default function ScheduleListClient({
   function onEdit(id: string) {
     router.push(`/scheduler/schedules/${id}/draft`);
   }
-  function onExport(id: string, format: "csv" | "xlsx") {
-    window.open(`/api/schedules/${id}/export?format=${format}`, "_blank");
+  function onExport(id: string) {
+    window.open(`/api/schedules/${id}/export`, "_blank");
   }
 
   return (
@@ -516,13 +516,8 @@ export default function ScheduleListClient({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onExport(s.id, "csv")}>
-                          {t("buttons.exportCsv")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => onExport(s.id, "xlsx")}
-                        >
-                          {t("buttons.exportXlsx")}
+                        <DropdownMenuItem onClick={() => onExport(s.id)}>
+                          {t("buttons.export")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           className="text-red-600"
@@ -608,13 +603,8 @@ export default function ScheduleListClient({
                         </Button>
                       </DropdownMenuTrigger>
                       <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onExport(s.id, "csv")}>
-                          {t("buttons.exportCsv")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          onClick={() => onExport(s.id, "xlsx")}
-                        >
-                          {t("buttons.exportXlsx")}
+                        <DropdownMenuItem onClick={() => onExport(s.id)}>
+                          {t("buttons.export")}
                         </DropdownMenuItem>
                         <DropdownMenuItem
                           className="text-red-600"

@@ -771,8 +771,7 @@
       "creating": "正在创建…",
       "edit": "编辑",
       "open": "打开",
-      "exportCsv": "导出为 CSV",
-      "exportXlsx": "导出为 Excel",
+      "export": "导出",
       "delete": "删除",
       "moreActions": "更多操作"
     },
@@ -951,6 +950,9 @@
   "StaffSchedules": {
     "title": "排班表",
     "loading": "正在加载…",
+    "buttons": {
+      "export": "导出"
+    },
     "noAssignments": "本周没有排班"
   }
 }

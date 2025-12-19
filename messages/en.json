@@ -778,8 +778,7 @@
       "creating": "Creating…",
       "edit": "Edit",
       "open": "Open",
-      "exportCsv": "Export CSV",
-      "exportXlsx": "Export XLSX",
+      "export": "Export",
       "delete": "Delete",
       "moreActions": "More actions"
     },
@@ -958,6 +957,9 @@
   "StaffSchedules": {
     "title": "Schedules",
     "loading": "Loading...",
+    "buttons": {
+      "export": "Export"
+    },
     "noAssignments": "No assignments for this week"
   }
 }
