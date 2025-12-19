@@ -38,14 +38,29 @@ export function LoginClient() {
     setLoading(true);
     setError(null);
 
+    const emailRes = await fetch("/api/check-email-exists", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: form.email }),
+    });
+
+    const emailJson = await emailRes.json();
+
+    if (!emailRes.ok || !emailJson.exists) {
+      setLoading(false);
+      setError({ code: "auth.email_not_exist" }); // new error code
+      return;
+    }
+
     const { data, error: sbError } = await supabase.auth.signInWithPassword({
       email: form.email,
       password: form.password,
     });
 
+    setLoading(false);
+
     if (sbError || !data.user) {
-      setLoading(false);
-      setError(fromSupabase(sbError));
+      setError({ code: "auth.invalid_password" });
       return;
     }
 

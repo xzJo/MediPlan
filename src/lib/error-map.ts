@@ -32,6 +32,8 @@ export function fromSupabase(e?: { code?: string } | null): AppError {
     case "over_email_send_rate_limit": // sample of another common one
     case "too_many_requests":
       return { code: "auth.rate_limited", values: { seconds: 60 } };
+    case "invalid_credentials":
+      return { code: "auth.invalid_password" };
     default:
       return { code: "common.network" };
   }
