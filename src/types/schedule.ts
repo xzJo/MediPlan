@@ -8,6 +8,7 @@ export type JobStatus =
 
 export type ConstraintStatus =
   | "INTERPRETING"
+  | "UPDATING"
   | "PENDING"
   | "VERIFIED"
   | "APPLIED"
