@@ -1,3 +1,4 @@
+// src/app/api/staff/schedules/route.ts
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
@@ -5,6 +6,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole, StatusSchedule } from "@/generated/prisma";
 import { Assignment } from "@/types/schedule";
 import { Prisma } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -84,6 +86,16 @@ function validateDate(dateStr: string): Date {
 
 export async function GET(req: NextRequest) {
   try {
+    const role = await getUserRole();
+
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (role !== "staff") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     // 1) Get current user context
     const userContext = await getUserContext();
 
@@ -120,7 +132,7 @@ export async function GET(req: NextRequest) {
     try {
       startDate = validateDate(startParam);
       endDate = validateDate(endParam);
-    } catch (error) {
+    } catch {
       return NextResponse.json(
         { error: "Invalid date format. Use YYYY-MM-DD" },
         { status: 400 }

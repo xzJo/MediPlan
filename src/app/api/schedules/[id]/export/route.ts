@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import ExcelJS from "exceljs";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -52,6 +53,16 @@ export async function GET(
   request: NextRequest,
   context: ExportRouteContext
 ): Promise<NextResponse> {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const { id } = await context.params;
 

@@ -290,7 +290,10 @@
     "auth": {
       "invalid_credentials": "Invalid email or password.",
       "rate_limited": "Too many attempts. Try again in {seconds} seconds.",
-      "unknown_role": "Unknown role."
+      "unknown_role": "Unknown role.",
+      "invalid_password": "Password is incorrect.",
+      "email_not_exist": "Email does not exist.",
+      "email_exists": "This email address is already registered. Please use a different email or log in."
     },
     "reset": {
       "invalid_link": "Invalid or expired link.",
@@ -775,13 +778,12 @@
       "creating": "Creating…",
       "edit": "Edit",
       "open": "Open",
-      "exportCsv": "Export CSV",
-      "exportXlsx": "Export XLSX",
+      "export": "Export",
       "delete": "Delete",
       "moreActions": "More actions"
     },
     "states": {
-      "loading": "Loading schedules…",
+      "loading": "Loading…",
       "loadError": "Failed to load schedules."
     },
     "tabs": {
@@ -955,6 +957,9 @@
   "StaffSchedules": {
     "title": "Schedules",
     "loading": "Loading...",
+    "buttons": {
+      "export": "Export"
+    },
     "noAssignments": "No assignments for this week"
   }
 }

@@ -36,6 +36,7 @@ type CalendarViewProps = {
     targetStaffId: string | null,
     targetTemplateId: string | null
   ) => void;
+  currentStaffId?: string;
 };
 
 // Local helper type to add a normalized ISO date field
@@ -50,6 +51,7 @@ export default function CalendarView({
   scheduleStartDate,
   scheduleEndDate,
   viewMode = "SHIFT",
+  currentStaffId,
   onAssignmentUpdate,
 }: CalendarViewProps) {
   const t = useTranslations("CalendarView");
@@ -347,26 +349,32 @@ export default function CalendarView({
                             </div>
                           ))}
 
-                          {cellAssignments.map((a) => (
-                            <div
-                              key={a.id}
-                              draggable={!a.locked}
-                              onDragStart={() => setDraggingId(a.id)}
-                              className={`p-1 rounded text-[10px] sm:text-xs border bg-white ${
-                                a.locked ? "opacity-60" : ""
-                              }`}
-                              title={`${a.staffName ?? a.staffId} • ${
-                                a.templateCode ?? a.templateId
-                              }`}
-                            >
-                              <div className="font-medium leading-tight">
-                                {a.templateCode ?? a.templateId}
+                          {cellAssignments.map((a) => {
+                            const isCurrentStaff = a.staffId === currentStaffId;
+
+                            return (
+                              <div
+                                key={a.id}
+                                draggable={!a.locked}
+                                onDragStart={() => setDraggingId(a.id)}
+                                className={`p-1 rounded text-[10px] sm:text-xs border ${
+                                  isCurrentStaff
+                                    ? "bg-blue-50 border-blue-200"
+                                    : "bg-white"
+                                } ${a.locked ? "opacity-60" : ""}`}
+                                title={`${a.staffName ?? a.staffId} • ${
+                                  a.templateCode ?? a.templateId
+                                }`}
+                              >
+                                <div className="font-medium leading-tight">
+                                  {a.templateCode ?? a.templateId}
+                                </div>
+                                <div className="text-muted-foreground text-[9px] sm:text-[11px] truncate">
+                                  {a.staffName}
+                                </div>
                               </div>
-                              <div className="text-muted-foreground text-[9px] sm:text-[11px] truncate">
-                                {a.staffName}
-                              </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </td>
                     );
@@ -391,23 +399,29 @@ export default function CalendarView({
                         onDrop={() => void handleDrop(iso, null, row.id)}
                       >
                         <div className="space-y-1">
-                          {cellAssignments.map((a) => (
-                            <div
-                              key={a.id}
-                              draggable={!a.locked}
-                              onDragStart={() => setDraggingId(a.id)}
-                              className={`p-1 rounded text-[10px] sm:text-xs border bg-white ${
-                                a.locked ? "opacity-60" : ""
-                              }`}
-                              title={`${a.staffName ?? a.staffId} • ${
-                                a.templateCode ?? row.code
-                              }`}
-                            >
-                              <div className="font-medium leading-tight truncate">
-                                {a.staffName ?? a.staffId}
+                          {cellAssignments.map((a) => {
+                            const isCurrentStaff = a.staffId === currentStaffId;
+
+                            return (
+                              <div
+                                key={a.id}
+                                draggable={!a.locked}
+                                onDragStart={() => setDraggingId(a.id)}
+                                className={`p-1 rounded text-[10px] sm:text-xs border ${
+                                  isCurrentStaff
+                                    ? "bg-blue-50 border-blue-200"
+                                    : "bg-white"
+                                } ${a.locked ? "opacity-60" : ""}`}
+                                title={`${a.staffName ?? a.staffId} • ${
+                                  a.templateCode ?? row.code
+                                }`}
+                              >
+                                <div className="font-medium leading-tight truncate">
+                                  {a.staffName ?? a.staffId}
+                                </div>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </td>
                     );

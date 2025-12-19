@@ -15,6 +15,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable}`}>
+      <link rel="icon" href="/favicon.png" />
       <body>{children}</body>
     </html>
   );

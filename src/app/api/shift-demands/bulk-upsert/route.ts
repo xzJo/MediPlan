@@ -4,6 +4,7 @@ import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole, JobRole } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -140,6 +141,16 @@ async function validateSchedulerAccess(
 // };
 
 export async function POST(req: NextRequest) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   /* ---------- Auth ---------- */
   let userContext;
   try {
@@ -149,7 +160,7 @@ export async function POST(req: NextRequest) {
   }
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const { hospitalId, role, staff } = userContext;
+  const { hospitalId, staff } = userContext;
 
   /* ---------- Body ---------- */
   let body: BulkUpsertBody;

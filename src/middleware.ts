@@ -4,6 +4,7 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 const intlMiddleware = createIntlMiddleware(routing);
@@ -15,11 +16,14 @@ export async function middleware(request: NextRequest) {
 
   const { pathname, origin, search } = request.nextUrl;
 
+  const currentLocale =
+    routing.locales.find((locale) => pathname.startsWith(`/${locale}`)) ||
+    routing.defaultLocale;
+
   // Locale-aware public routes
   const publicPaths = [
     "/",
     "/login",
-    "/register-admin",
     "/register-scheduler",
     "/accept-invite",
     "/request-password-reset",
@@ -82,16 +86,32 @@ export async function middleware(request: NextRequest) {
 
   // If user is not authenticated
   if (!session) {
-    const currentLocale =
-      routing.locales.find((locale) => pathname.startsWith(`/${locale}`)) ||
-      routing.defaultLocale;
-
     const loginUrl = new URL(`/${currentLocale}/login`, origin);
     if (pathname) {
       loginUrl.searchParams.set("next", pathname + (search || ""));
     }
 
     return NextResponse.redirect(loginUrl);
+  }
+
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.redirect(new URL(`/unauthorized`, origin));
+  }
+
+  const protectedRoutes = [
+    { prefix: "/staff-management", allowed: ["scheduler"] },
+    { prefix: "/scheduler", allowed: ["scheduler"] },
+    { prefix: "/staff", allowed: ["staff"] },
+  ];
+
+  const matched = protectedRoutes.find((r) =>
+    pathname.startsWith(`/${currentLocale}${r.prefix}`)
+  );
+
+  if (matched && !matched.allowed.includes(role)) {
+    return NextResponse.redirect(new URL(`/unauthorized`, origin));
   }
 
   return response;

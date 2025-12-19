@@ -455,6 +455,10 @@ export default function DraftScheduleClient({
   ) {
     const isNew = !originalConstraints.find((o) => o.id === id);
 
+    const optimisticStatus: ConstraintStatus = isNew
+      ? "INTERPRETING"
+      : "UPDATING";
+
     // If text is provided, use NLP route
     if (updated.text?.trim()) {
       setIsInterpreting(true);
@@ -465,10 +469,8 @@ export default function DraftScheduleClient({
           c.id === id
             ? ({
                 ...c,
-                jsonPayload: {
-                  ...((c.jsonPayload as Record<string, unknown>) ?? {}),
-                  _status: "INTERPRETING",
-                },
+                status: optimisticStatus,
+                updatedAt: new Date().toISOString(),
               } as DynamicConstraint)
             : c
         )
@@ -1424,12 +1426,6 @@ export default function DraftScheduleClient({
               {isApplying ? t("buttons.applying") : t("buttons.apply")}
             </Button>
           </div>
-
-          {isInterpreting && (
-            <div className="text-gray-500 text-sm">
-              {t("messages.isInterpreting")}
-            </div>
-          )}
 
           {/* Constraints list */}
           <div className="space-y-2">

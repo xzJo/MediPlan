@@ -7,6 +7,14 @@ import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
 
+type WhoAmIResponse = {
+  user: { id: string } | null;
+  staffId: string | null;
+  hospitalId: string | null;
+  departmentId: string | null;
+  error: string | null;
+};
+
 const getCurrentWeekMonday = (): Date => {
   const now = new Date();
   const day = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
@@ -61,9 +69,34 @@ const fetchAssignments = async (
 export default function StaffSchedulesPageClient() {
   const t = useTranslations("StaffSchedules");
 
+  const [staffId, setStaffId] = useState<string | null>(null);
+  const [authLoading, setAuthLoading] = useState(true);
   const [weekStart, setWeekStart] = useState<Date>(getCurrentWeekMonday);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    const loadWhoAmI = async () => {
+      try {
+        const res = await fetch("/api/whoami", { credentials: "include" });
+        const data = (await res.json()) as WhoAmIResponse;
+
+        if (!data.user || !data.staffId) {
+          // optional: redirect or show error
+          setStaffId(null);
+        } else {
+          setStaffId(data.staffId);
+        }
+      } catch (e) {
+        console.error("whoami failed", e);
+        setStaffId(null);
+      } finally {
+        setAuthLoading(false);
+      }
+    };
+
+    void loadWhoAmI();
+  }, []);
 
   useEffect(() => {
     const loadAssignments = async () => {
@@ -107,6 +140,48 @@ export default function StaffSchedulesPageClient() {
     endMinute?: number;
   }> = []; // Not needed for read-only view
 
+  function downloadCSV(assignments: Assignment[]) {
+    if (!assignments.length) return;
+
+    const headers = ["Date", "Staff Name", "Template Code"];
+
+    const rows = assignments.map((a) => [a.date, a.staffName, a.templateCode]);
+
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) => r.join(",")),
+    ].join("\n");
+
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.setAttribute("download", `schedule_${toLocalYMD(weekStart)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+  }
+
+  function onExport() {
+    const startStr = toLocalYMD(weekStart);
+    const end = new Date(weekStart);
+    end.setDate(weekStart.getDate() + 6);
+    const endStr = toLocalYMD(end);
+
+    fetch(`/api/staff/schedules?start=${startStr}&end=${endStr}`)
+      .then((res) => {
+        if (!res.ok) throw new Error("Failed to fetch assignments");
+        return res.json();
+      })
+      .then((data: { assignments: Assignment[] }) => {
+        downloadCSV(data.assignments);
+      })
+      .catch((err) => {
+        console.error(err);
+        alert("Failed to export schedule");
+      });
+  }
+
   return (
     <div className="w-full lg:max-w-xxl lg:mx-0 px-3 sm:px-4 md:px-0">
       {/* Title */}
@@ -141,25 +216,35 @@ export default function StaffSchedulesPageClient() {
             <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
           </Button>
         </div>
+        <Button variant="outline" onClick={() => onExport()}>
+          {t("buttons.export")}
+        </Button>
       </div>
 
-      {loading ? (
-        <div className="text-center py-6 sm:py-8 text-sm sm:text-base text-muted-foreground">
+      {authLoading ? (
+        <div className="text-center py-6 text-muted-foreground">
+          {t("loading")}
+        </div>
+      ) : !staffId ? (
+        <div className="text-center py-6 text-muted-foreground">
+          Unauthorized
+        </div>
+      ) : loading ? (
+        <div className="text-center py-6 text-muted-foreground">
           {t("loading")}
         </div>
       ) : assignments.length === 0 ? (
-        <div className="text-center py-6 sm:py-8 text-sm sm:text-base text-muted-foreground">
+        <div className="text-center py-6 text-muted-foreground">
           {t("noAssignments")}
         </div>
       ) : (
-        <div className="mt-2 sm:mt-4">
-          <CalendarView
-            scheduleId=""
-            assignments={assignments}
-            templates={templates}
-            locked={true}
-          />
-        </div>
+        <CalendarView
+          scheduleId=""
+          assignments={assignments}
+          templates={templates}
+          locked={true}
+          currentStaffId={staffId}
+        />
       )}
     </div>
   );

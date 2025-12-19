@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import type { Assignment } from "@/types/schedule";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -58,6 +59,15 @@ type VersionWithRelations = {
 };
 
 export async function GET(_req: NextRequest, context: VersionsRouteContext) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { id: scheduleId } = await context.params;
 
   try {
@@ -135,6 +145,15 @@ export async function GET(_req: NextRequest, context: VersionsRouteContext) {
 }
 
 export async function POST(req: NextRequest, context: VersionsRouteContext) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { id: scheduleId } = await context.params;
 
   try {

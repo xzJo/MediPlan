@@ -2,6 +2,7 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@supabase/supabase-js";
 import crypto from "node:crypto";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,6 +32,16 @@ function isAllowed(name: string, type: string) {
 }
 
 export async function POST(req: Request) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const form = await req.formData();
     const file = form.get("file");
@@ -59,7 +70,9 @@ export async function POST(req: Request) {
     const day = now.toISOString().slice(0, 10); // YYYY-MM-DD
     const rand = crypto.randomBytes(6).toString("hex");
     const safeName = (file.name || "upload").replace(/[^\w.\-]+/g, "_");
-    const path = `anon/${day}/${now.toISOString().replace(/[:.]/g, "-")}-${rand}-${safeName}`;
+    const path = `anon/${day}/${now
+      .toISOString()
+      .replace(/[:.]/g, "-")}-${rand}-${safeName}`;
 
     const { error } = await supabase.storage.from(BUCKET).upload(path, bytes, {
       contentType: file.type || "application/octet-stream",

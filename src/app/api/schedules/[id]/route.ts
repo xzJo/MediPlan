@@ -4,6 +4,7 @@ import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -84,6 +85,16 @@ async function getUserContext(): Promise<UserContext> {
 
 export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
   try {
+    const role = await getUserRole();
+
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (role !== "scheduler") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const userContext = await getUserContext();
     const { id: scheduleId } = await context.params;
 
@@ -166,11 +177,19 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
 }
 
 export async function DELETE(_req: NextRequest, context: ScheduleRouteContext) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const { id } = await context.params;
 
   try {
-    // OPTIONAL: add hospital/department authorization checks here
-
     await prisma.schedule.delete({
       where: { id },
     });

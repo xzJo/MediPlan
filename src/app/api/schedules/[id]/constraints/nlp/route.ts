@@ -3,7 +3,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { parseConstraint } from "@langchain/parser/parser";
 import { getServerSupabaseClient } from "@/utils/supabase/server";
 import { saveResolvedConstraint } from "../../../../../../../services/constraints/saveConstraint";
-
+import { getUserRole } from "@/lib/auth/getUserRole";
 import { prisma } from "@/lib/prisma";
 
 export async function POST(
@@ -15,6 +15,16 @@ export async function POST(
 
   try {
     // 1. Authorization check via internal API call
+    const role = await getUserRole();
+
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (role !== "scheduler") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const supabase = await getServerSupabaseClient();
     const {
       data: { session },
@@ -26,22 +36,6 @@ export async function POST(
     }
 
     const createdBy = user?.id || null;
-    const userId = user.id;
-
-    const roleRes = await fetch(`${req.nextUrl.origin}/api/get-user-role`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-
-    if (!roleRes.ok) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { ok, role } = await roleRes.json();
-    if (!ok || role !== "scheduler") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
 
     // 2. Parse request body
     const body = await req.json();

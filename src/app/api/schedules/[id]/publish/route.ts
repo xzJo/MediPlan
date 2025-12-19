@@ -3,6 +3,7 @@ import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -83,11 +84,14 @@ export async function POST(
     const userContext = await getUserContext();
 
     // 2) Validate user has scheduler role
-    if (userContext.role !== AppRole.scheduler) {
-      return NextResponse.json(
-        { error: "Unauthorized: scheduler role required" },
-        { status: 403 }
-      );
+    const role = await getUserRole();
+
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (role !== "scheduler") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
     // 3) Fetch schedule and latest version

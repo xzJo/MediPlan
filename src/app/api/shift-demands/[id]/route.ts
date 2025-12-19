@@ -6,6 +6,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { ShiftDemandUpdateSchema } from "../schema";
 import { AppRole, JobRole } from "@/generated/prisma";
 import { z } from "zod";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -132,6 +133,16 @@ export async function PUT(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const resolved = await params;
     const id = (resolved?.id ?? "") as string;
@@ -140,12 +151,6 @@ export async function PUT(
     }
 
     const userContext = await getUserContext();
-    if (userContext.role !== AppRole.scheduler) {
-      return NextResponse.json(
-        { error: "Unauthorized: scheduler role required" },
-        { status: 403 }
-      );
-    }
 
     const body = await req.json();
     const parse = UpdateDemandSchema.safeParse(body);
@@ -214,6 +219,16 @@ export async function PATCH(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const resolved = await params;
     const id = (resolved?.id ?? "") as string;
@@ -222,14 +237,6 @@ export async function PATCH(
     }
 
     const userContext = await getUserContext();
-
-    // Only schedulers can update demands
-    if (userContext.role !== AppRole.scheduler) {
-      return NextResponse.json(
-        { error: "Unauthorized: scheduler role required" },
-        { status: 403 }
-      );
-    }
 
     const body = await req.json();
     const validationResult = ShiftDemandUpdateSchema.safeParse(body);
@@ -320,6 +327,16 @@ export async function DELETE(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const resolved = await params;
     const id = (resolved?.id ?? "") as string;

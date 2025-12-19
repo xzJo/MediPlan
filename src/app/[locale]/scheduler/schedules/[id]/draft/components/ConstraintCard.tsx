@@ -19,13 +19,13 @@ import { Textarea } from "@/components/ui/textarea";
 import { Badge } from "@/components/ui/badge";
 import { Toggle } from "@/components/ui/toggle";
 import { useTranslations } from "next-intl";
-import { toast } from "sonner";
 
 // --- Types ---
 export type ConstraintPriority = "HARD" | "SOFT";
 
 export const ConstraintStatusEnum = {
   INTERPRETING: "INTERPRETING",
+  UPDATING: "UPDATING",
   PENDING: "PENDING",
   VERIFIED: "VERIFIED",
   APPLIED: "APPLIED",
@@ -57,6 +57,7 @@ export interface ConstraintCardProps {
 const statusVariant = (status?: ConstraintStatus) => {
   switch (status) {
     case "INTERPRETING":
+    case "UPDATING":
       return { className: "bg-gray-100 text-gray-800" };
     case "PENDING":
       return { className: "bg-yellow-100 text-yellow-800" };
@@ -141,14 +142,18 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
 
   // keep local text in sync when constraint prop changes (e.g., after refetch)
   useEffect(() => {
-    const newText =
-      (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-        ?.description ||
-      constraint?.constraintKey ||
-      "";
-    setText(newText);
+    const payloadDescription = (
+      constraint?.jsonPayload as ConstraintJsonPayload | undefined
+    )?.description;
+
+    // Only update text if not editing and payload has a description
+    if (!isEdit && payloadDescription) {
+      setText(payloadDescription);
+    }
+
+    // Always sync priority
     setPriority(constraint.priority || "SOFT");
-  }, [constraint]);
+  }, [constraint, isEdit]);
 
   // Handle saving the constraint
   const handleSave = async () => {
