@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { createServerClient } from "@supabase/ssr";
 import Redis from "ioredis";
 import { prisma } from "@/server/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -94,6 +95,15 @@ export async function POST(
   const { id: scheduleId } = await context.params;
 
   // 1) Get current user + hospitalId
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
   const { user, hospitalId } = await getCurrentUserContext();
 
   if (!user) {

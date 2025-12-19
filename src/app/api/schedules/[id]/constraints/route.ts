@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import { getServerSupabaseClient } from "@/utils/supabase/server";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 type ConstraintPayload = {
   description: string;
@@ -23,6 +24,16 @@ export async function GET(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const params = await context.params;
   const scheduleId = params.id;
   const constraints = await prisma.dynamicConstraint.findMany({
@@ -37,6 +48,16 @@ export async function POST(
   req: NextRequest,
   context: { params: Promise<{ id: string }> }
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const params = await context.params;
   const scheduleId = params.id;
 
@@ -53,23 +74,6 @@ export async function POST(
     }
 
     const createdBy = user?.id || null;
-    const userId = user.id;
-
-    const roleRes = await fetch(`${req.nextUrl.origin}/api/get-user-role`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId }),
-    });
-
-    if (!roleRes.ok) {
-      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-    }
-
-    const { ok, role } = await roleRes.json();
-    if (!ok || role !== "scheduler") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
     const body = await req.json();
     const { priority, description, notes, scope } = body;
 

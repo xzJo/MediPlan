@@ -66,9 +66,6 @@ export function LoginClient() {
 
     // 3) Route by role (fallback to an i18n error if unknown)
     switch (json.role) {
-      case "admin":
-        router.push("/admin");
-        break;
       case "scheduler":
         router.push("/scheduler");
         break;

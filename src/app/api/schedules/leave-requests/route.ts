@@ -4,6 +4,7 @@ import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole, JobRole } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -74,22 +75,18 @@ async function getUserContext(): Promise<UserContext> {
 }
 
 export async function GET(req: NextRequest) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const userContext = await getUserContext();
-
-    if (!userContext.staff) {
-      return NextResponse.json(
-        { error: "Staff profile required" },
-        { status: 403 }
-      );
-    }
-
-    if (userContext.role !== "scheduler") {
-      return NextResponse.json(
-        { error: "Not authorized to view approvals" },
-        { status: 403 }
-      );
-    }
 
     const { searchParams } = new URL(req.url);
     const cursor = searchParams.get("cursor");

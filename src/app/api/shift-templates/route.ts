@@ -4,6 +4,7 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { ShiftTemplateCreateSchema } from "./schema";
 import { AppRole, JobRole } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -154,6 +155,16 @@ async function validateSchedulerAccess(
 
 export async function GET(req: NextRequest) {
   try {
+    const role = await getUserRole();
+
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (role !== "scheduler") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     // console.log("[ShiftTemplates][GET] Incoming:", req.url);
 
     const userContext = await getUserContext();
@@ -254,15 +265,17 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const userContext = await getUserContext();
+    const role = await getUserRole();
 
-    // Only schedulers can create templates
-    if (userContext.role !== AppRole.scheduler) {
-      return NextResponse.json(
-        { error: "Unauthorized: scheduler role required" },
-        { status: 403 }
-      );
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    if (role !== "scheduler") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const userContext = await getUserContext();
 
     const body = await req.json();
     const validationResult = ShiftTemplateCreateSchema.safeParse(body);

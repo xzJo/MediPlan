@@ -5,6 +5,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole, StatusSchedule } from "@/generated/prisma";
 import { Assignment } from "@/types/schedule";
 import { Prisma } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -84,6 +85,16 @@ function validateDate(dateStr: string): Date {
 
 export async function GET(req: NextRequest) {
   try {
+    const role = await getUserRole();
+
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (role !== "staff") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     // 1) Get current user context
     const userContext = await getUserContext();
 

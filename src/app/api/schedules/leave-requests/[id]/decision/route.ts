@@ -5,6 +5,7 @@ import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { LeaveRequestDecisionSchema } from "@/lib/schemas/leaveRequests";
 import { AppRole, JobRole } from "@/generated/prisma";
 import { supabaseServer } from "@/lib/supabaseServer";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -89,12 +90,17 @@ export async function POST(
   ctx: { params: Promise<{ id: string }> }
 ) {
   try {
-    const userContext = await getUserContext();
+    const role = await getUserRole();
 
-    // Check role: scheduler or admin
-    if (userContext.role !== "scheduler" && userContext.role !== "admin") {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    if (role !== "scheduler") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
+    const userContext = await getUserContext();
 
     const { id } = await ctx.params;
     const body = await req.json();

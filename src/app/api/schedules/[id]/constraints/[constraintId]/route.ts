@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 type ConstraintPayload = {
   description: string;
@@ -21,6 +22,16 @@ export async function PUT(
   req: NextRequest,
   context: { params: Promise<{ id: string; constraintId: string }> }
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const params = await context.params;
     const { id: scheduleId, constraintId } = params;
@@ -73,6 +84,16 @@ export async function DELETE(
   req: NextRequest,
   context: { params: Promise<{ id: string; constraintId: string }> }
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   try {
     const params = await context.params;
     const { id: scheduleId, constraintId } = params;

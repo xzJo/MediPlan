@@ -4,6 +4,7 @@ import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { AppRole } from "@/generated/prisma";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -128,6 +129,16 @@ export async function POST(req: NextRequest) {
 
 export async function GET() {
   try {
+    const role = await getUserRole();
+
+    if (!role) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (role !== "scheduler") {
+      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+    }
+
     const userContext = await getUserContext();
 
     // Fetch schedules for the user's hospital

@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import Redis from "ioredis";
 import { prisma } from "@/server/prisma";
 import { getViewerContext } from "@/server/getCurrentHospitalId";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 
@@ -38,6 +39,16 @@ export async function POST(
   req: NextRequest,
   context: ApplyConstraintsRouteContext
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const { id: scheduleId } = await context.params;
 
   const { staffId, hospitalId } = await getViewerContext();

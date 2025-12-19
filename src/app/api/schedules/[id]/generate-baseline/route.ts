@@ -2,6 +2,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/prisma";
 import Redis from "ioredis";
+import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs"; // good practice for Redis + Prisma
 
@@ -41,6 +42,16 @@ export async function POST(
   req: NextRequest,
   context: GenerateBaselineRouteContext
 ) {
+  const role = await getUserRole();
+
+  if (!role) {
+    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  }
+
+  if (role !== "scheduler") {
+    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
+  }
+
   const { id: scheduleId } = await context.params;
 
   try {
