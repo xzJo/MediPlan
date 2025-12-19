@@ -284,7 +284,8 @@
     "auth": {
       "invalid_credentials": "邮箱或密码不正确。",
       "rate_limited": "尝试过多，请在 {seconds} 秒后重试。",
-      "unknown_role": "用户角色未知。"
+      "unknown_role": "用户角色未知。",
+      "email_exists": "该邮箱地址已被注册，请使用其他邮箱或直接登录。"
     },
     "reset": {
       "invalid_link": "链接无效或已过期。",

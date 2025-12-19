@@ -2,7 +2,7 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-
+import { createClient } from "@supabase/supabase-js";
 import { prisma } from "@/lib/prisma";
 import { AppRole, JobRole } from "@/generated/prisma";
 
@@ -66,6 +66,36 @@ export async function POST(req: Request) {
     }
   );
 
+  const supabaseAdmin = createClient(
+    process.env.NEXT_PUBLIC_SUPABASE_URL!,
+    process.env.SUPABASE_SERVICE_ROLE_KEY!
+  );
+
+  const { data, error } = await supabaseAdmin.auth.admin.listUsers({
+    page: 1,
+    perPage: 1000,
+  });
+
+  if (error) {
+    return NextResponse.json(
+      { ok: false, error: "auth_check_failed" },
+      { status: 500 }
+    );
+  }
+
+  const existingUser = data.users.find((u) => u.email === email);
+
+  if (existingUser) {
+    return NextResponse.json(
+      {
+        ok: false,
+        error: "email_exists",
+        detail: "This email address is already registered.",
+      },
+      { status: 409 }
+    );
+  }
+
   // 1) Sign the scheduler up in Supabase Auth
   const { data: signUpData, error: signUpError } = await supabase.auth.signUp({
     email,
@@ -76,6 +106,24 @@ export async function POST(req: Request) {
   });
 
   if (signUpError || !signUpData?.user) {
+    const msg = signUpError?.message?.toLowerCase() ?? "";
+    console.log("message from signUpError:");
+    console.log(msg);
+
+    if (
+      msg.includes("already") ||
+      msg.includes("exists") ||
+      msg.includes("registered")
+    ) {
+      return NextResponse.json(
+        {
+          ok: false,
+          error: "email_exists",
+          detail: "This email address is already registered.",
+        },
+        { status: 409 } // Conflict
+      );
+    }
     return NextResponse.json(
       {
         ok: false,

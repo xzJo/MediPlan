@@ -4,12 +4,21 @@ import type { AppError } from "@/types/error";
 export function fromApi(
   payload: { error?: string; detail?: string } | null | undefined
 ): AppError {
-  const known = new Set(["invalid_request", "sign_up_failed", "db_error"]);
-  const code =
-    payload?.error && known.has(payload.error)
-      ? payload.error
-      : "common.network";
-  // You can carry detail if you later want to surface it (e.g., in a tooltip/log)
+  let code: string;
+
+  switch (payload?.error) {
+    case "email_exists":
+      code = "auth.email_exists";
+      break;
+    case "invalid_request":
+    case "sign_up_failed":
+    case "db_error":
+      code = payload.error;
+      break;
+    default:
+      code = "common.network";
+  }
+
   return payload?.detail
     ? { code, values: { detail: payload.detail } }
     : { code };

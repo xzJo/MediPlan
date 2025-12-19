@@ -290,7 +290,8 @@
     "auth": {
       "invalid_credentials": "Invalid email or password.",
       "rate_limited": "Too many attempts. Try again in {seconds} seconds.",
-      "unknown_role": "Unknown role."
+      "unknown_role": "Unknown role.",
+      "email_exists": "This email address is already registered. Please use a different email or log in."
     },
     "reset": {
       "invalid_link": "Invalid or expired link.",
