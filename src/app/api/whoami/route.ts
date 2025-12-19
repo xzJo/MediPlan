@@ -31,6 +31,7 @@ export async function GET() {
     error,
   } = await supabase.auth.getUser();
 
+  let staffId: string | null = null;
   let hospitalId: string | null = null;
   let departmentId: string | null = null;
 
@@ -46,6 +47,7 @@ export async function GET() {
 
       // If profile has staffId, lookup staff directly
       if (profile?.staffId) {
+        staffId = profile.staffId;
         const staff = await prisma.staff.findUnique({
           where: { id: profile.staffId },
           select: { departmentId: true },
@@ -70,6 +72,7 @@ export async function GET() {
   const cookieNames = store.getAll?.()?.map((c) => c.name) ?? [];
   return NextResponse.json({
     user,
+    staffId,
     hospitalId,
     departmentId,
     error: error?.message ?? null,
