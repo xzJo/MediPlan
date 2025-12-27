@@ -605,7 +605,8 @@
       "updateSuccess": "Shift template updated successfully.",
       "updateError": "Failed to update shift template.",
       "deleteSuccess": "Shift template deleted successfully.",
-      "deleteError": "Failed to delete shift template."
+      "deleteError": "Failed to delete shift template.",
+      "deleteTitle": "Confirm delete?"
     },
     "demands": {
       "title": "Shift Demands",

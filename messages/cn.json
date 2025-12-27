@@ -599,7 +599,8 @@
       "updateSuccess": "班次模板更新成功。",
       "updateError": "更新班次模板失败。",
       "deleteSuccess": "班次模板已删除。",
-      "deleteError": "删除班次模板失败。"
+      "deleteError": "删除班次模板失败。",
+      "deleteTitle": "确认删除？"
     },
     "demands": {
       "title": "排班需求",
