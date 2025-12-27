@@ -412,6 +412,7 @@
     "uploading": "Uploading…",
     "uploadSuccess": "Upload successful. Redirecting...",
     "unsupportedFileType": "Unsupported file type",
+    "viewCsvTemplate": "View CSV template",
 
     "dialogs": {
       "delete": {
