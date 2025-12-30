@@ -56,10 +56,6 @@ export default function CalendarView({
 }: CalendarViewProps) {
   const t = useTranslations("CalendarView");
 
-  console.log("CalendarView assignments prop:", assignments);
-  console.log("CalendarView approvedLeaves prop:", approvedLeaves);
-  console.log("CalendarView viewMode:", viewMode);
-
   const scheduleRangeRef = useRef<{
     start?: string | Date | null;
     end?: string | Date | null;
