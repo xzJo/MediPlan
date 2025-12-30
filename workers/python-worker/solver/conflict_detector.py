@@ -150,6 +150,14 @@ def detect_constraint_conflicts(
         f"staff_count={len(staff_rows)}"
     )
 
+    # Log raw inputs details
+    logger.info(
+        f"Raw inputs: constraints_ids={[c.get('id') for c in constraints]}, "
+        f"unavailability_index={list(unavailability_index)}, "
+        f"shift_demands_dates={[d.get('date') for d in schedule_range.get('shift_demands', [])]}, "
+        f"staff_ids={[s.get('id') for s in staff_rows]}"
+    )
+
     shift_demands = schedule_range.get("shift_demands", [])
 
     # Normalize all schedule dates to ISO strings
@@ -189,8 +197,8 @@ def detect_constraint_conflicts(
     )
 
     # Normalize constraints
-    hard_avoid: Dict[Tuple[str, str, str], List[Tuple[str, bool]]] = {}
-    hard_force: Dict[Tuple[str, str, str], List[Tuple[str, bool]]] = {}
+    hard_avoid: Dict[Tuple[str, str], Dict[str, List[Tuple[str, bool]]]] = {}
+    hard_force: Dict[Tuple[str, str], Dict[str, List[Tuple[str, bool]]]] = {}
     min_shifts: Dict[str, Tuple[int, str, bool]] = {}
     max_shifts: Dict[str, Tuple[int, str, bool]] = {}
     avoid_staff_pairs: Dict[FrozenSet[str], List[Tuple[str, bool]]] = {}
@@ -250,10 +258,9 @@ def detect_constraint_conflicts(
             for sid in staff_ids:
                 for date_iso in dates_scoped:
                     for tid in template_ids:
-                        key = (sid, date_iso, tid)
-                        hard_avoid.setdefault(key, []).append((constraint_id, is_hard))
+                        hard_avoid.setdefault((sid, date_iso), {}).setdefault(tid, []).append((constraint_id, is_hard))
                         logger.info(
-                            f"  -> hard_avoid[{key}] append (id={constraint_id}, is_hard={is_hard})"
+                            f"  -> hard_avoid[{(sid, date_iso)}][{tid}] append (id={constraint_id}, is_hard={is_hard})"
                         )
 
         # LIMIT_STAFF_TO_TEMPLATES
@@ -288,10 +295,9 @@ def detect_constraint_conflicts(
             for sid in staff_ids:
                 for date_iso in dates_scoped:
                     for tid in template_ids:
-                        key = (sid, date_iso, tid)
-                        hard_force.setdefault(key, []).append((constraint_id, is_hard))
+                        hard_force.setdefault((sid, date_iso), {}).setdefault(tid, []).append((constraint_id, is_hard))
                         logger.info(
-                            f"  -> hard_force[{key}] append (id={constraint_id}, is_hard={is_hard})"
+                            f"  -> hard_force[{(sid, date_iso)}][{tid}] append (id={constraint_id}, is_hard={is_hard})"
                         )
 
         # MIN_SHIFTS_PER_WEEK
@@ -434,36 +440,50 @@ def detect_constraint_conflicts(
         f"max_skill_coverage={len(max_skill_coverage)}"
     )
 
+    # Log normalized structures
+    logger.info(
+        f"Normalized structures: hard_avoid_keys={list(hard_avoid.keys())}, "
+        f"normalized_unavailability_index={list(normalized_unavailability_index)}"
+    )
+
     # Detect conflicts
     conflicts: List[dict] = []
     logger.info("detect_constraint_conflicts: starting conflict checks")
 
     # 1. Avoid vs limit/force on same staff+date+template
-    for key, avoid_entries in hard_avoid.items():
-        if key in hard_force:
-            force_entries = hard_force[key]
-            all_entries = avoid_entries + force_entries
-            severity = _classify_severity(all_entries)
-            constraint_ids: List[str] = []
-            for cid, _ in all_entries:
-                if cid not in constraint_ids:
-                    constraint_ids.append(cid)
-            conflict = {
-                "constraintIds": constraint_ids,
-                "type": "avoid_vs_limit_on_template",
-                "severity": severity,
-                "message": (
-                    f"Staff {key[0]} is both forbidden and limited/forced to work on "
-                    f"{key[1]} for template {key[2]}"
-                ),
-            }
-            conflicts.append(conflict)
-            logger.info(
-                f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
-                f"| constraintIds={constraint_ids}"
-            )
+    logger.info(f"Starting conflict check: avoid_vs_limit, checking {len(hard_avoid)} staff-date pairs")
+    prev_len = len(conflicts)
+    for staff_date, avoid_tids in hard_avoid.items():
+        if staff_date in hard_force:
+            force_tids = hard_force[staff_date]
+            conflicting_avoid = []
+            conflicting_force = []
+            for avoid_tid, avoid_entries in avoid_tids.items():
+                for force_tid, force_entries in force_tids.items():
+                    if avoid_tid == force_tid or avoid_tid == "__WILDCARD_ALL__" or force_tid == "__WILDCARD_ALL__":
+                        conflicting_avoid.extend(avoid_entries)
+                        conflicting_force.extend(force_entries)
+            if conflicting_avoid and conflicting_force:
+                all_entries = conflicting_avoid + conflicting_force
+                severity = _classify_severity(all_entries)
+                constraint_ids = list(set(cid for cid, _ in all_entries))
+                conflict = {
+                    "constraintIds": constraint_ids,
+                    "type": "avoid_vs_limit_on_template",
+                    "severity": severity,
+                    "message": f"Staff {staff_date[0]} is both forbidden and limited/forced to work on {staff_date[1]} for conflicting templates",
+                }
+                conflicts.append(conflict)
+                logger.info(
+                    f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
+                    f"| constraintIds={constraint_ids}"
+                )
+
+    logger.info(f"Completed avoid_vs_limit check, added {len(conflicts) - prev_len} conflicts")
 
     # 2. Force/limit vs unavailability
+    logger.info(f"Starting conflict check: force_vs_unavailability, checking {len(hard_force)} entries")
+    prev_len = len(conflicts)
     for key, force_entries in hard_force.items():
         staff_id, date_iso, template_id = key
         
@@ -503,7 +523,11 @@ def detect_constraint_conflicts(
                 f"| constraintIds={constraint_ids}"
             )
 
+    logger.info(f"Completed force_vs_unavailability check, added {len(conflicts) - prev_len} conflicts")
+
     # 3. Min > Max shifts per week
+    logger.info(f"Starting conflict check: min_max_shifts, checking {len(min_shifts)} entries")
+    prev_len = len(conflicts)
     for staff_id, (min_val, min_id, min_is_hard) in min_shifts.items():
         if staff_id in max_shifts:
             max_val, max_id, max_is_hard = max_shifts[staff_id]
@@ -530,7 +554,11 @@ def detect_constraint_conflicts(
                     f"| constraintIds={[min_id, max_id]}"
                 )
 
+    logger.info(f"Completed min_max_shifts check, added {len(conflicts) - prev_len} conflicts")
+
     # 4. Avoid vs require staff pairs
+    logger.info(f"Starting conflict check: avoid_vs_require_pairs, checking {len(avoid_staff_pairs)} entries")
+    prev_len = len(conflicts)
     for pair, avoid_entries in avoid_staff_pairs.items():
         if pair in require_staff_pairs:
             require_entries = require_staff_pairs[pair]
@@ -549,7 +577,11 @@ def detect_constraint_conflicts(
                 f"| constraintIds={constraint_ids}"
             )
 
+    logger.info(f"Completed avoid_vs_require_pairs check, added {len(conflicts) - prev_len} conflicts")
+
     # 5. Min > Max skill coverage
+    logger.info(f"Starting conflict check: min_max_skill_coverage, checking {len(min_skill_coverage)} entries")
+    prev_len = len(conflicts)
     for key, min_list in min_skill_coverage.items():
         if key in max_skill_coverage:
             max_list = max_skill_coverage[key]
@@ -598,6 +630,8 @@ def detect_constraint_conflicts(
                     f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
                     f"| constraintIds={min_ids + max_ids}"
                 )
+
+    logger.info(f"Completed min_max_skill_coverage check, added {len(conflicts) - prev_len} conflicts")
 
     logger.info(f"detect_constraint_conflicts: completed, total_conflicts={len(conflicts)}")
     return conflicts

@@ -166,6 +166,13 @@ def handle_verify_constraints_batch(payload: dict):
         f"unavailability_count={len(unavailability_index)}, "
         f"staff_count={len(staff_rows)}"
     )
+
+    # DEBUG: Log inputs to conflict detector
+    logger.info(f"DEBUG: candidates ids and keys: {[(c.get('id'), c.get('constraintKey')) for c in candidates]}")
+    logger.info(f"DEBUG: unavailability_index sample: {list(unavailability_index)[:5] if unavailability_index else 'empty'}")
+    logger.info(f"DEBUG: shift_demands sample: {[(d.get('date'), d.get('templateId')) for d in shift_demands[:5]] if shift_demands else 'empty'}")
+    logger.info(f"DEBUG: staff_rows ids: {[s.get('id') for s in staff_rows[:5]] if staff_rows else 'empty'}")
+
     conflicts = detect_constraint_conflicts(
         constraints=candidates,
         unavailability_index=unavailability_index,

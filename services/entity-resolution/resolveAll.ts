@@ -213,11 +213,12 @@ export async function resolveAll(input: ParsedInput): Promise<ParsedInput> {
   delete scope.levelNames;
   delete scope.shiftCodes;
 
-  // 5) Special handling for AVOID_STAFF_PAIR
+  // 5) Special handling for AVOID_STAFF_PAIR and REQUIRE_STAFF_PAIR
   const { constraintKey } = input;
   if (
     typeof constraintKey === "string" &&
-    constraintKey === "AVOID_STAFF_PAIR" &&
+    (constraintKey === "AVOID_STAFF_PAIR" ||
+      constraintKey === "REQUIRE_STAFF_PAIR") &&
     input.params?.staffPairs &&
     Array.isArray(input.params.staffPairs)
   ) {
