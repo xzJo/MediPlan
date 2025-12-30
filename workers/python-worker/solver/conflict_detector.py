@@ -236,7 +236,6 @@ def detect_constraint_conflicts(
                         )
 
         # LIMIT_STAFF_TO_TEMPLATES
-        # LIMIT_STAFF_TO_TEMPLATES
         elif constraint_key == "LIMIT_STAFF_TO_TEMPLATES":
             staff_ids = _get_scoped_staff_ids(scope, helpers)
             dates_scoped = _get_scoped_dates(scope, helpers)
@@ -254,22 +253,6 @@ def detect_constraint_conflicts(
                     f"shiftTemplateIds, skipping"
                 )
                 continue
-
-            logger.info(
-                f"Constraint {constraint_id} (LIMIT_STAFF_TO_TEMPLATES): "
-                f"staff_ids={staff_ids}, dates_scoped={dates_scoped}, "
-                f"template_ids={template_ids}"
-            )
-
-            for sid in staff_ids:
-                for date_iso in dates_scoped:
-                    for tid in template_ids:
-                        key = (sid, date_iso, tid)
-                        hard_force.setdefault(key, []).append((constraint_id, is_hard))
-                        logger.info(
-                            f"  -> hard_force[{key}] append (id={constraint_id}, is_hard={is_hard})"
-                        )
-
 
             logger.info(
                 f"Constraint {constraint_id} (LIMIT_STAFF_TO_TEMPLATES): "
@@ -458,16 +441,18 @@ def detect_constraint_conflicts(
     # 2. Force/limit vs unavailability
     for key, force_entries in hard_force.items():
         staff_id, date_iso, template_id = key
-        if key in normalized_unavailability_index or (staff_id, date_iso, None) in normalized_unavailability_index:
+        # Handle specific unavailability and whole-day unavailability
+        is_unavailable = (
+            key in normalized_unavailability_index
+            or (staff_id, date_iso, None) in normalized_unavailability_index
+        )
+
+        if is_unavailable:
             # Treat unavailability as a HARD system constraint
             entries = force_entries + [("__UNAVAILABILITY__", True)]
             severity = _classify_severity(entries)
 
-            # Deduplicate IDs while preserving order (we’ll reuse this pattern below too)
-            constraint_ids: List[str] = []
-            for cid, _ in force_entries:
-                if cid not in constraint_ids:
-                    constraint_ids.append(cid)
+            constraint_ids: List[str] = [cid for cid, _ in force_entries]
 
             conflict = {
                 "constraintIds": constraint_ids,
@@ -479,10 +464,6 @@ def detect_constraint_conflicts(
                 ),
             }
             conflicts.append(conflict)
-            logger.info(
-                f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
-                f"| constraintIds={constraint_ids}"
-            )
             logger.info(
                 f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
                 f"| constraintIds={constraint_ids}"
