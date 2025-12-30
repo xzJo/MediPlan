@@ -880,6 +880,11 @@
       "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。",
       "isInterpreting": "分析约束中…"
     },
+    "loading": {
+      "generatingBaseline": "正在生成基线...",
+      "verifyingConstraints": "正在校验约束...",
+      "applyingConstraints": "正在应用约束..."
+    },
     "errors": {
       "createConstraintHttp": "创建约束失败",
       "generateBaselineHttp": "生成基线任务入队失败",

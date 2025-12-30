@@ -887,6 +887,11 @@
       "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied.",
       "isInterpreting": "Interpreting constraint…"
     },
+    "loading": {
+      "generatingBaseline": "Generating baseline...",
+      "verifyingConstraints": "Verifying constraints...",
+      "applyingConstraints": "Applying constraints..."
+    },
     "errors": {
       "createConstraintHttp": "Failed to create constraint",
       "generateBaselineHttp": "Failed to enqueue generate baseline",

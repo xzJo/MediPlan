@@ -111,6 +111,11 @@ export default function DraftScheduleClient({
     "ADD_CONSTRAINT" | "VERIFY" | "APPLY" | "SAVE_VERSION" | "PUBLISH" | null
   >(null);
 
+  // Regeneration step state
+  const [regenerationStep, setRegenerationStep] = useState<
+    "generating" | "verifying" | "applying" | null
+  >(null);
+
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
     const data = constraintsQuery.data as unknown as ConstraintsQueryResult;
@@ -1053,10 +1058,13 @@ export default function DraftScheduleClient({
   }
 
   /** Internal function to apply constraints and wait for completion */
-  async function applyConstraintsAndWait(): Promise<void> {
+  async function applyConstraintsAndWait(
+    constraintsToApply?: DynamicConstraint[]
+  ): Promise<void> {
     console.log("apply constraints and wait");
     return new Promise(async (resolve, reject) => {
-      const verifiedConstraints = constraints.filter(
+      const sourceConstraints = constraintsToApply ?? constraints;
+      const verifiedConstraints = sourceConstraints.filter(
         (c) => c.status === "VERIFIED"
       );
 
@@ -1271,14 +1279,90 @@ export default function DraftScheduleClient({
     if (!scheduleId) return;
     try {
       // 1. Generate a new baseline version
+      setRegenerationStep("generating");
       await generateBaselineAndWait();
 
-      // 2. After a successful baseline generation, re-apply constraints
-      await applyConstraintsAndWait();
+      // 2. Set all constraint states to pending in database
+      await fetch(`/api/schedules/${scheduleId}/constraints/reset-status`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+      });
 
-      // 3. Toast
+      // Sync UI
+      await constraintsQuery.refetch?.();
+
+      // 3. Perform verify-batch
+      setRegenerationStep("verifying");
+      const verifyRes = await fetch(
+        `/api/schedules/${scheduleId}/constraints/verify-batch`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+        }
+      );
+
+      if (!verifyRes.ok) {
+        const body = await verifyRes.json().catch(() => ({}));
+        const errMsg =
+          body?.error ??
+          t("errors.verifyStartHttp", { status: verifyRes.status });
+        throw new Error(errMsg);
+      }
+
+      // Poll for verification completion
+      const pollInterval = 2000; // 2s
+      const timeoutMs = 120_000; // 2 minutes
+      const startTime = Date.now();
+
+      const latestConstraintsAfterVerify = await new Promise<
+        DynamicConstraint[]
+      >((resolve, reject) => {
+        const doPoll = async () => {
+          try {
+            const result = await constraintsQuery.refetch?.();
+            const data = result?.data as ConstraintsQueryResult;
+
+            let latest: DynamicConstraint[] = [];
+
+            if (!data) latest = [];
+            else if (Array.isArray(data)) latest = data;
+            else if (typeof data === "object" && "constraints" in data) {
+              latest = Object.values(
+                (data as { constraints: DynamicConstraint[] }).constraints ?? []
+              );
+            }
+
+            const hasPending = latest.some((c) => c.status === "PENDING");
+
+            if (!hasPending) {
+              // Verification completed
+              resolve(latest);
+              return;
+            }
+
+            if (Date.now() - startTime >= timeoutMs) {
+              reject(new Error(t("errors.verificationTimeout")));
+              return;
+            }
+
+            setTimeout(doPoll, pollInterval);
+          } catch (err) {
+            reject(err);
+          }
+        };
+
+        setTimeout(doPoll, pollInterval);
+      });
+
+      // 4. Apply constraints
+      setRegenerationStep("applying");
+      await applyConstraintsAndWait(latestConstraintsAfterVerify);
+
+      // 5. Toast
+      setRegenerationStep(null);
       toast.success(t("messages.regenerateWithUnavailabilitySuccess"));
     } catch (err) {
+      setRegenerationStep(null);
       const msg = err instanceof Error ? err.message : String(err);
       toast.error(
         t("errors.regenerateWithUnavailabilityFailed", { message: msg })
@@ -1367,6 +1451,21 @@ export default function DraftScheduleClient({
       setActiveAction(null);
     }
   }
+
+  const loadingLabel =
+    regenerationStep === "generating"
+      ? t("loading.generatingBaseline")
+      : regenerationStep === "verifying"
+      ? t("loading.verifyingConstraints")
+      : regenerationStep === "applying"
+      ? t("loading.applyingConstraints")
+      : generating
+      ? t("loading.generatingBaseline")
+      : isVerifying
+      ? t("loading.verifyingConstraints")
+      : isApplying
+      ? t("loading.applyingConstraints")
+      : undefined;
 
   return (
     <div className="w-full lg:max-w-xxl lg:mx-0">
@@ -1540,6 +1639,10 @@ export default function DraftScheduleClient({
               </div>
             )}
 
+            {(generating || isVerifying || isApplying || regenerationStep) && (
+              <Loader size="sm" label={loadingLabel} className="mb-2" />
+            )}
+
             {/* Use CalendarView and pass normalized assignments + approved leaves */}
             <CalendarView
               scheduleId={scheduleId}
@@ -1552,11 +1655,6 @@ export default function DraftScheduleClient({
               viewMode={viewMode}
               onAssignmentUpdate={handleAssignmentUpdate}
             />
-            {generating && (
-              <div className="text-xs text-muted-foreground flex items-center gap-2 mt-2">
-                <Loader />
-              </div>
-            )}
           </div>
         </div>
       </div>
