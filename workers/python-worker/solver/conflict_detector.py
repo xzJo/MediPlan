@@ -64,25 +64,32 @@ def _get_scoped_dates(scope: dict, helpers: dict) -> List[str]:
     """
     all_dates: List[str] = helpers["dates"]
 
-    start = scope.get("startDate")
-    end = scope.get("endDate")
+    # 🔧 FIX: Normalize scope dates to ISO format
+    start_raw = scope.get("startDate")
+    end_raw = scope.get("endDate")
+    start = _to_iso_date(start_raw) if start_raw else None
+    end = _to_iso_date(end_raw) if end_raw else None
+    
     allowed_dow = scope.get("dayOfWeek")
 
     logger.info(
-        f"_get_scoped_dates: incoming scope startDate={start}, endDate={end}, "
-        f"dayOfWeek={allowed_dow}"
+        f"_get_scoped_dates: incoming scope startDate={start_raw} (normalized={start}), "
+        f"endDate={end_raw} (normalized={end}), dayOfWeek={allowed_dow}"
     )
 
     result: List[str] = []
     for date_iso in all_dates:
         if start and date_iso < start:
+            logger.debug(f"  Skipping {date_iso}: before start {start}")
             continue
         if end and date_iso > end:
+            logger.debug(f"  Skipping {date_iso}: after end {end}")
             continue
 
         if allowed_dow:
             dow = helpers["date_to_dow"].get(date_iso)
             if not dow or dow not in allowed_dow:
+                logger.debug(f"  Skipping {date_iso}: dow {dow} not in {allowed_dow}")
                 continue
 
         result.append(date_iso)
@@ -150,13 +157,21 @@ def detect_constraint_conflicts(
     dates: List[str] = sorted({_to_iso_date(value) for value in raw_dates})
     date_to_dow = {date_iso: _compute_dow(date_iso) for date_iso in dates}
 
+    template_ids_per_date: Dict[str, Set[str]] = {}
+    for d in shift_demands:
+        date_iso = _to_iso_date(d["date"])
+        template_id = d.get("templateId")
+        if template_id:
+            template_ids_per_date.setdefault(date_iso, set()).add(template_id)
+
+    logger.info(f"template_ids_per_date: {dict(template_ids_per_date)}")
+
     # Staff universe = all staff in schedule
     all_staff_ids = {s["id"] for s in staff_rows}
     staff_map = {sid: {} for sid in all_staff_ids}
 
-    # 🔧 FIX: normalize unavailability_index dates to 'YYYY-MM-DD'
     normalized_unavailability_index: Set[Tuple[str, str, str]] = {
-        (staff_id, _to_iso_date(date_str), template_id)
+        (staff_id, _to_iso_date(date_str), template_id if template_id else None)
         for (staff_id, date_str, template_id) in unavailability_index
     }
 
@@ -209,8 +224,15 @@ def detect_constraint_conflicts(
             # Handle shiftTemplateIds: null/missing = wildcard, empty array = skip
             template_ids = scope.get("shiftTemplateIds")
             if template_ids is None:
-                # Wildcard: forbid all templates
-                template_ids = ["__WILDCARD_ALL__"]
+                # Get actual template IDs from the schedule for these dates
+                # If no dates scoped, use all templates from all dates
+                if dates_scoped:
+                    actual_templates = set()
+                    for date_iso in dates_scoped:
+                        actual_templates.update(template_ids_per_date.get(date_iso, set()))
+                    template_ids = list(actual_templates) if actual_templates else ["__WILDCARD_ALL__"]
+                else:
+                    template_ids = ["__WILDCARD_ALL__"]
             elif len(template_ids) == 0:
                 # Empty array: constraint has no effect, skip
                 logger.info(
@@ -218,7 +240,6 @@ def detect_constraint_conflicts(
                     f"shiftTemplateIds, skipping"
                 )
                 continue
-            # else: use the explicit template IDs
 
             logger.info(
                 f"Constraint {constraint_id} (FORBID_STAFF_ON_TEMPLATE): "
@@ -242,11 +263,15 @@ def detect_constraint_conflicts(
 
             template_ids = scope.get("shiftTemplateIds")
 
-            # Treat None as wildcard (any template), but keep empty list as "no effect"
+            # 🔧 FIX: Similar handling for wildcards
             if template_ids is None:
-                # Wildcard: staff is limited to working (if scheduled) on these dates,
-                # on any template.
-                template_ids = ["__WILDCARD_ALL__"]
+                if dates_scoped:
+                    actual_templates = set()
+                    for date_iso in dates_scoped:
+                        actual_templates.update(template_ids_per_date.get(date_iso, set()))
+                    template_ids = list(actual_templates) if actual_templates else ["__WILDCARD_ALL__"]
+                else:
+                    template_ids = ["__WILDCARD_ALL__"]
             elif isinstance(template_ids, list) and len(template_ids) == 0:
                 logger.warning(
                     f"Constraint {constraint_id} (LIMIT_STAFF_TO_TEMPLATES) has empty "
@@ -441,10 +466,19 @@ def detect_constraint_conflicts(
     # 2. Force/limit vs unavailability
     for key, force_entries in hard_force.items():
         staff_id, date_iso, template_id = key
-        # Handle specific unavailability and whole-day unavailability
+        
+        # 🔧 FIX: Check for unavailability with proper wildcard handling
+        # Check both specific template unavailability and whole-day unavailability (None)
         is_unavailable = (
-            key in normalized_unavailability_index
+            (staff_id, date_iso, template_id) in normalized_unavailability_index
             or (staff_id, date_iso, None) in normalized_unavailability_index
+        )
+
+        logger.debug(
+            f"Checking unavailability for {key}: "
+            f"specific={(staff_id, date_iso, template_id) in normalized_unavailability_index}, "
+            f"whole_day={(staff_id, date_iso, None) in normalized_unavailability_index}, "
+            f"is_unavailable={is_unavailable}"
         )
 
         if is_unavailable:
@@ -564,7 +598,6 @@ def detect_constraint_conflicts(
                     f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
                     f"| constraintIds={min_ids + max_ids}"
                 )
-
 
     logger.info(f"detect_constraint_conflicts: completed, total_conflicts={len(conflicts)}")
     return conflicts
