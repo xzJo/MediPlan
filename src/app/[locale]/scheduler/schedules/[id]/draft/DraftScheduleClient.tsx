@@ -800,7 +800,7 @@ export default function DraftScheduleClient({
           pollRef.current = null;
         }
 
-        pollRef.current = window.setInterval(async () => {
+        const poll = async () => {
           try {
             // 1) If we have a job id, poll job status endpoint
             if (returnedJobId) {
@@ -813,7 +813,7 @@ export default function DraftScheduleClient({
                   if (status === "SUCCESS") {
                     // Stop polling
                     if (pollRef.current) {
-                      window.clearInterval(pollRef.current);
+                      window.clearTimeout(pollRef.current);
                       pollRef.current = null;
                     }
                     setGenerating(false);
@@ -840,7 +840,7 @@ export default function DraftScheduleClient({
 
                   if (status === "FAILED") {
                     if (pollRef.current) {
-                      window.clearInterval(pollRef.current);
+                      window.clearTimeout(pollRef.current);
                       pollRef.current = null;
                     }
                     setGenerating(false);
@@ -889,7 +889,7 @@ export default function DraftScheduleClient({
                 );
                 if (latestAssignments.length > initialAssignmentCount) {
                   if (pollRef.current) {
-                    window.clearInterval(pollRef.current);
+                    window.clearTimeout(pollRef.current);
                     pollRef.current = null;
                   }
                   setGenerating(false);
@@ -910,7 +910,7 @@ export default function DraftScheduleClient({
                 (versionsQuery.data as ScheduleVersion[] | undefined) ?? [];
               if (latestVersions.length > initialVersionCount) {
                 if (pollRef.current) {
-                  window.clearInterval(pollRef.current);
+                  window.clearTimeout(pollRef.current);
                   pollRef.current = null;
                 }
                 setGenerating(false);
@@ -924,7 +924,7 @@ export default function DraftScheduleClient({
             // 4) Timeout handling
             if (Date.now() - startTime > timeoutMs) {
               if (pollRef.current) {
-                window.clearInterval(pollRef.current);
+                window.clearTimeout(pollRef.current);
                 pollRef.current = null;
               }
               const timeoutMsg = t("errors.generateBaselineTimeout");
@@ -933,10 +933,12 @@ export default function DraftScheduleClient({
               reject(new Error(timeoutMsg));
               return;
             }
+            pollRef.current = window.setTimeout(poll, pollInterval);
           } catch (pollErr) {
             console.error("poll error", pollErr);
           }
-        }, pollInterval);
+        };
+        pollRef.current = window.setTimeout(poll, pollInterval);
       } catch (err) {
         const msg = err instanceof Error ? err.message : String(err);
         setJobError(msg);
@@ -1080,6 +1082,7 @@ export default function DraftScheduleClient({
       }
 
       const constraintIds = verifiedConstraints.map((c) => c.id);
+      console.log("DEBUG: Applying constraints:", constraintIds);
 
       setIsApplying(true);
 
@@ -1113,28 +1116,52 @@ export default function DraftScheduleClient({
           pollRef.current = null;
         }
 
-        pollRef.current = window.setInterval(async () => {
+        const poll = async () => {
           try {
+            console.log("DEBUG: Polling for apply constraints completion...");
             // Refetch constraints and versions
             const result = await constraintsQuery.refetch?.();
             const versionsResult = await versionsQuery.refetch?.();
+            console.log("DEBUG: Refetched constraints and versions");
 
-            const data =
+            // Log the refetched data
+            const polledData =
               (result?.data as ConstraintsQueryResult) ??
               (constraintsQuery.data as ConstraintsQueryResult);
-
-            let latest: DynamicConstraint[] = [];
-
-            if (!data) latest = [];
-            else if (Array.isArray(data)) latest = data;
-            else if (typeof data === "object" && "constraints" in data) {
-              latest = Object.values(
-                (data as { constraints: DynamicConstraint[] }).constraints ?? []
+            let polledConstraints: DynamicConstraint[] = [];
+            if (!polledData) polledConstraints = [];
+            else if (Array.isArray(polledData)) polledConstraints = polledData;
+            else if (
+              typeof polledData === "object" &&
+              "constraints" in polledData
+            ) {
+              polledConstraints = Object.values(
+                (polledData as { constraints: DynamicConstraint[] })
+                  .constraints ?? []
               );
             }
+            console.log(
+              "DEBUG: Polled constraints count:",
+              polledConstraints.length,
+              "statuses:",
+              polledConstraints.map((c) => ({ id: c.id, status: c.status }))
+            );
+
+            // Check versions
+            const freshVersions =
+              (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
+            console.log("DEBUG: Fresh versions count:", freshVersions.length);
 
             // Only look at the constraints we attempted to apply
-            const relevant = latest.filter((c) => constraintIds.includes(c.id));
+            const relevant = polledConstraints.filter((c) =>
+              constraintIds.includes(c.id)
+            );
+            console.log(
+              "DEBUG: Relevant constraints count:",
+              relevant.length,
+              "statuses:",
+              relevant.map((c) => ({ id: c.id, status: c.status }))
+            );
 
             const selectNewestVersion = () => {
               const freshVersions =
@@ -1142,13 +1169,17 @@ export default function DraftScheduleClient({
               const latestVersion = pickLatestVersion(freshVersions);
               if (latestVersion) {
                 setSelectedVersion(latestVersion);
+                console.log("DEBUG: Selected new version:", latestVersion.id);
               }
             };
 
             // If for some reason we can't find them anymore, just stop polling
             if (relevant.length === 0) {
+              console.log(
+                "DEBUG: No relevant constraints found, stopping poll"
+              );
               if (pollRef.current) {
-                window.clearInterval(pollRef.current);
+                window.clearTimeout(pollRef.current);
                 pollRef.current = null;
               }
               setIsApplying(false);
@@ -1161,10 +1192,14 @@ export default function DraftScheduleClient({
             const allNoLongerVerified = relevant.every(
               (c) => c.status !== "VERIFIED"
             );
+            console.log("DEBUG: All no longer verified:", allNoLongerVerified);
 
             if (allNoLongerVerified) {
+              console.log(
+                "DEBUG: Constraints applied successfully, stopping poll"
+              );
               if (pollRef.current) {
-                window.clearInterval(pollRef.current);
+                window.clearTimeout(pollRef.current);
                 pollRef.current = null;
               }
               setIsApplying(false);
@@ -1176,17 +1211,19 @@ export default function DraftScheduleClient({
             // Timeout handling
             if (Date.now() - startTime >= timeoutMs) {
               if (pollRef.current) {
-                window.clearInterval(pollRef.current);
+                window.clearTimeout(pollRef.current);
                 pollRef.current = null;
               }
               setIsApplying(false);
               reject(new Error(t("errors.applyTimeout")));
               return;
             }
+            // Continue polling
+            pollRef.current = window.setTimeout(poll, pollInterval);
           } catch (err) {
             const msg = err instanceof Error ? err.message : String(err);
             if (pollRef.current) {
-              window.clearInterval(pollRef.current);
+              window.clearTimeout(pollRef.current);
               pollRef.current = null;
             }
             setIsApplying(false);
@@ -1198,7 +1235,10 @@ export default function DraftScheduleClient({
               )
             );
           }
-        }, pollInterval);
+        };
+
+        // Kick off the polling loop
+        pollRef.current = window.setTimeout(poll, pollInterval);
       } catch (err) {
         setIsApplying(false);
         reject(err);
@@ -1261,7 +1301,7 @@ export default function DraftScheduleClient({
   useEffect(() => {
     return () => {
       if (pollRef.current) {
-        window.clearInterval(pollRef.current);
+        window.clearTimeout(pollRef.current);
         pollRef.current = null;
       }
     };
