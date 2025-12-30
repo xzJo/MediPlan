@@ -152,8 +152,14 @@ export async function GET() {
       },
     });
 
-    // For each schedule, calculate latestUnavailabilityUpdatedAt
-    const schedulesWithUnavailability = await Promise.all(
+    // Calculate latest staff change timestamp (using createdAt)
+    const latestStaffUpdatedAt = await prisma.staff.aggregate({
+      where: { hospitalId: userContext.hospitalId },
+      _max: { createdAt: true },
+    });
+
+    // For each schedule, calculate timestamps
+    const schedulesWithTimestamps = await Promise.all(
       schedules.map(async (schedule) => {
         const latestUnavailabilityUpdatedAt =
           await prisma.leaveRequest.aggregate({
@@ -181,18 +187,38 @@ export async function GET() {
             },
           });
 
+        const latestShiftTemplateUpdatedAt =
+          await prisma.shiftTemplate.aggregate({
+            where: { departmentId: schedule.departmentId },
+            _max: { updatedAt: true },
+          });
+
+        const latestShiftDemandUpdatedAt = await prisma.shiftDemand.aggregate({
+          where: {
+            departmentId: schedule.departmentId,
+            date: { gte: schedule.startDate, lte: schedule.endDate },
+          },
+          _max: { updatedAt: true },
+        });
+
         return {
           ...schedule,
           latestUnavailabilityUpdatedAt:
             latestUnavailabilityUpdatedAt._max.updatedAt?.toISOString() || null,
           latestVersionCreatedAt:
             schedule.versions[0]?.createdAt?.toISOString() || null,
+          latestStaffUpdatedAt:
+            latestStaffUpdatedAt._max.createdAt?.toISOString() || null,
+          latestShiftTemplateUpdatedAt:
+            latestShiftTemplateUpdatedAt._max.updatedAt?.toISOString() || null,
+          latestShiftDemandUpdatedAt:
+            latestShiftDemandUpdatedAt._max.updatedAt?.toISOString() || null,
         };
       })
     );
 
     // Return the schedules in a JSON response
-    return NextResponse.json(schedulesWithUnavailability);
+    return NextResponse.json(schedulesWithTimestamps);
   } catch (error: unknown) {
     console.error("Error fetching schedules:", error);
     const err = error as Error;

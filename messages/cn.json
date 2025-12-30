@@ -777,6 +777,11 @@
       "delete": "删除",
       "moreActions": "更多操作"
     },
+    "alerts": {
+      "changeDetection": {
+        "title": "⚠️ 发现变更"
+      }
+    },
     "states": {
       "loading": "正在加载中…",
       "loadError": "加载排班表失败。"
@@ -860,8 +865,9 @@
       "byStaff": "按人员"
     },
     "alerts": {
-      "unavailability": {
-        "message": "有新的已批准请假未纳入",
+      "changeDetection": {
+        "title": "⚠️ 发现变更",
+        "message": "有未纳入当前排班的变更",
         "buttonIdle": "重新生成排班",
         "buttonBusy": "正在重新生成排班…"
       }

@@ -227,6 +227,9 @@ export default function DraftScheduleClient({
       }[];
       assignments?: Assignment[];
       latestUnavailabilityUpdatedAt?: string;
+      latestStaffChangeAt?: string;
+      latestShiftTemplateChangeAt?: string;
+      latestShiftDemandChangeAt?: string;
     }) ?? {};
 
   const isVersionStaleDueToUnavailability = useMemo(() => {
@@ -252,6 +255,63 @@ export default function DraftScheduleClient({
 
     return latestDate > versionDate;
   }, [scheduleData.latestUnavailabilityUpdatedAt, selectedVersion?.createdAt]);
+
+  const isVersionStaleDueToStaff = useMemo(() => {
+    const latestStaffChangeAt = scheduleData.latestStaffChangeAt;
+    const selectedVersionCreatedAt = selectedVersion?.createdAt;
+    if (!latestStaffChangeAt || !selectedVersionCreatedAt) {
+      return false;
+    }
+    const latestDate = new Date(latestStaffChangeAt);
+    const versionDate = new Date(selectedVersionCreatedAt);
+    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+      return false;
+    }
+    return latestDate > versionDate;
+  }, [scheduleData.latestStaffChangeAt, selectedVersion?.createdAt]);
+
+  const isVersionStaleDueToShiftTemplates = useMemo(() => {
+    const latestShiftTemplateChangeAt =
+      scheduleData.latestShiftTemplateChangeAt;
+    const selectedVersionCreatedAt = selectedVersion?.createdAt;
+    if (!latestShiftTemplateChangeAt || !selectedVersionCreatedAt) {
+      return false;
+    }
+    const latestDate = new Date(latestShiftTemplateChangeAt);
+    const versionDate = new Date(selectedVersionCreatedAt);
+    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+      return false;
+    }
+    return latestDate > versionDate;
+  }, [scheduleData.latestShiftTemplateChangeAt, selectedVersion?.createdAt]);
+
+  const isVersionStaleDueToShiftDemands = useMemo(() => {
+    const latestShiftDemandChangeAt = scheduleData.latestShiftDemandChangeAt;
+    const selectedVersionCreatedAt = selectedVersion?.createdAt;
+    if (!latestShiftDemandChangeAt || !selectedVersionCreatedAt) {
+      return false;
+    }
+    const latestDate = new Date(latestShiftDemandChangeAt);
+    const versionDate = new Date(selectedVersionCreatedAt);
+    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+      return false;
+    }
+    return latestDate > versionDate;
+  }, [scheduleData.latestShiftDemandChangeAt, selectedVersion?.createdAt]);
+
+  const isVersionStale = useMemo(() => {
+    return (
+      isVersionStaleDueToUnavailability ||
+      isVersionStaleDueToStaff ||
+      isVersionStaleDueToShiftTemplates ||
+      isVersionStaleDueToShiftDemands
+    );
+  }, [
+    isVersionStaleDueToUnavailability,
+    isVersionStaleDueToStaff,
+    isVersionStaleDueToShiftTemplates,
+    isVersionStaleDueToShiftDemands,
+  ]);
 
   // raw assignments from the API (may be undefined)
   const rawAssignments = useMemo<Assignment[]>(() => {
@@ -1365,10 +1425,10 @@ export default function DraftScheduleClient({
         </div>
       </div>
 
-      {isVersionStaleDueToUnavailability && (
-        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+      {isVersionStale && (
+        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            {t("alerts.unavailability.message")}{" "}
+            {t("alerts.changeDetection.message")}{" "}
             <span className="font-semibold"> {currentVersionLabel}</span>
           </div>
           <Button
@@ -1378,8 +1438,8 @@ export default function DraftScheduleClient({
             disabled={generating || isApplying || isVerifying || isInterpreting}
           >
             {generating
-              ? t("alerts.unavailability.buttonBusy")
-              : t("alerts.unavailability.buttonIdle")}
+              ? t("alerts.changeDetection.buttonBusy")
+              : t("alerts.changeDetection.buttonIdle")}
           </Button>
         </div>
       )}
