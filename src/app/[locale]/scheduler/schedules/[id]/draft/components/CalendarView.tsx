@@ -37,6 +37,8 @@ type CalendarViewProps = {
     targetTemplateId: string | null
   ) => void;
   currentStaffId?: string;
+  onAssignmentDelete?: (assignmentId: string) => void;
+  isScheduler?: boolean;
 };
 
 // Local helper type to add a normalized ISO date field
@@ -53,6 +55,8 @@ export default function CalendarView({
   viewMode = "SHIFT",
   currentStaffId,
   onAssignmentUpdate,
+  onAssignmentDelete,
+  isScheduler = false,
 }: CalendarViewProps) {
   const t = useTranslations("CalendarView");
 
@@ -426,6 +430,20 @@ export default function CalendarView({
               ))}
         </tbody>
       </table>
+      {isScheduler && (
+        <div
+          className="mt-2 p-4 border-2 border-dashed border-grey-300 bg-grey-100 text-grey-700 text-center text-sm"
+          onDragOver={(e) => e.preventDefault()}
+          onDrop={() => {
+            if (draggingId && onAssignmentDelete) {
+              onAssignmentDelete(draggingId);
+              setDraggingId(null);
+            }
+          }}
+        >
+          {t("deleteDragHint")}
+        </div>
+      )}
     </div>
   );
 }

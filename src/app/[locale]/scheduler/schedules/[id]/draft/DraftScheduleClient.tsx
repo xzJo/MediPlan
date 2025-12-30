@@ -10,6 +10,7 @@ import {
   DynamicConstraint,
   ScheduleVersion,
 } from "@/types/schedule";
+import { supabase } from "@/lib/supabaseClient";
 import ConstraintCard from "./components/ConstraintCard";
 import { Button } from "@/components/ui/button";
 import {
@@ -103,6 +104,9 @@ export default function DraftScheduleClient({
   const [currentAssignments, setCurrentAssignments] = useState<Assignment[]>(
     []
   );
+
+  // User role state
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   // Active state
   const [activeAction, setActiveAction] = useState<
@@ -213,6 +217,31 @@ export default function DraftScheduleClient({
       cancelled = true;
     };
   }, [scheduleId]);
+
+  /** Fetch user role */
+  useEffect(() => {
+    const checkRole = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      const user = session?.session?.user;
+
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+
+      const res = await fetch("/api/get-user-role", {
+        method: "POST",
+        body: JSON.stringify({ userId: user.id }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await res.json();
+
+      setUserRole(data.role ?? null);
+    };
+
+    checkRole();
+  }, [router]);
 
   const scheduleData =
     (scheduleQuery.data as unknown as {
@@ -1413,6 +1442,12 @@ export default function DraftScheduleClient({
     setCurrentAssignments(updated);
   }
 
+  const isScheduler = userRole === "scheduler";
+
+  const handleAssignmentDelete = (assignmentId: string) => {
+    setCurrentAssignments((prev) => prev.filter((a) => a.id !== assignmentId));
+  };
+
   /** Save current assignments as a new version */
   async function handleSaveVersion() {
     setActiveAction("SAVE_VERSION");
@@ -1659,6 +1694,8 @@ export default function DraftScheduleClient({
               scheduleEndDate={scheduleData.endDate}
               viewMode={viewMode}
               onAssignmentUpdate={handleAssignmentUpdate}
+              onAssignmentDelete={handleAssignmentDelete}
+              isScheduler={isScheduler}
             />
           </div>
         </div>
