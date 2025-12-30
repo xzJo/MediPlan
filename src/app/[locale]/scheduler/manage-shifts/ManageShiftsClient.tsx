@@ -149,6 +149,10 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
     };
     message?: string;
   }>({ show: false, templateId: null });
+  const [simpleDelete, setSimpleDelete] = useState<{
+    show: boolean;
+    templateId: string | null;
+  }>({ show: false, templateId: null });
 
   const loadTemplates = useCallback(async () => {
     try {
@@ -295,68 +299,12 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
                           }
                         }
                       }}
-                      onDelete={async () => {
-                        if (!confirm(t("templates.confirmDelete"))) return;
-                        try {
-                          // First attempt without cascade
-                          const res = await fetch(
-                            `/api/shift-templates/${template.id}`,
-                            {
-                              method: "DELETE",
-                            }
-                          );
-
-                          if (res.status === 409) {
-                            const errorData = await res.json();
-                            // Check if it has dependent counts
-                            if (
-                              errorData.demands !== undefined ||
-                              errorData.assignments !== undefined
-                            ) {
-                              // Show detailed cascade modal with counts
-                              setCascadeModal({
-                                show: true,
-                                templateId: template.id,
-                                counts: {
-                                  demands: errorData.demands || 0,
-                                  assignments: errorData.assignments || 0,
-                                  unavailabilities:
-                                    errorData.unavailabilities || 0,
-                                },
-                                message: errorData.message,
-                              });
-                              return;
-                            } else {
-                              // Show simple cascade modal for legacy demands-only case
-                              setCascadeModal({
-                                show: true,
-                                templateId: template.id,
-                              });
-                              return;
-                            }
-                          }
-
-                          if (!res.ok) {
-                            const errorData = await res.json();
-                            const msg =
-                              errorData.error ||
-                              errorData.message ||
-                              "Failed to delete template";
-                            toast.error(t("templates.deleteError"));
-                            throw new Error(msg);
-                          }
-
-                          await loadTemplates();
-                          toast.success(t("templates.deleteSuccess"));
-                        } catch (error) {
-                          console.error(error);
-                          if (
-                            error instanceof Error &&
-                            !error.message.includes("Failed to delete")
-                          ) {
-                            toast.error(t("templates.deleteError"));
-                          }
-                        }
+                      onDelete={() => {
+                        // Show confirmation modal first - don't make API call yet
+                        setSimpleDelete({
+                          show: true,
+                          templateId: template.id,
+                        });
                       }}
                     />
                   ))}
@@ -419,6 +367,49 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
           }
           counts={cascadeModal.counts}
           message={cascadeModal.message}
+        />
+      )}
+
+      {/* Simple Delete Modal - Now makes the API call on confirm */}
+      {simpleDelete.show && simpleDelete.templateId && (
+        <SimpleDeleteModal
+          onClose={() => setSimpleDelete({ show: false, templateId: null })}
+          onConfirm={async () => {
+            try {
+              const res = await fetch(
+                `/api/shift-templates/${simpleDelete.templateId}`,
+                { method: "DELETE" }
+              );
+
+              // Check for dependencies (409 conflict)
+              if (res.status === 409) {
+                const errorData = await res.json();
+                setSimpleDelete({ show: false, templateId: null });
+                setCascadeModal({
+                  show: true,
+                  templateId: simpleDelete.templateId,
+                  counts: {
+                    demands: errorData.demands || 0,
+                    assignments: errorData.assignments || 0,
+                    unavailabilities: errorData.unavailabilities || 0,
+                  },
+                  message: errorData.message,
+                });
+                return;
+              }
+
+              if (!res.ok) {
+                throw new Error("Failed to delete template");
+              }
+
+              await loadTemplates();
+              toast.success(t("templates.deleteSuccess"));
+            } catch {
+              toast.error(t("templates.deleteError"));
+            } finally {
+              setSimpleDelete({ show: false, templateId: null });
+            }
+          }}
         />
       )}
     </div>
@@ -901,7 +892,7 @@ function ShiftTemplateRow({
   onEdit: () => void;
   onCancel: () => void;
   onSave: (updated: Partial<ShiftTemplate>) => Promise<void>;
-  onDelete: () => Promise<void>;
+  onDelete: () => void;
 }) {
   const t = useTranslations("ManageShifts");
   const [formData, setFormData] = useState({
@@ -1216,7 +1207,7 @@ function CascadeDeleteModal({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogOverlay className="bg-black/40 backdrop-blur-sm" />
+      <DialogOverlay className="bg-black/40 " />
 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
@@ -1283,6 +1274,41 @@ function CascadeDeleteModal({
             (counts!.assignments > 0 || counts!.unavailabilities > 0)
               ? "Delete All Records"
               : t("templates.deleteWithCascade") || "Delete with Demands"}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function SimpleDeleteModal({
+  onClose,
+  onConfirm,
+}: {
+  onClose: () => void;
+  onConfirm: () => void;
+}) {
+  const t = useTranslations("ManageShifts");
+
+  return (
+    <Dialog open onOpenChange={(open) => !open && onClose()}>
+      <DialogOverlay className="bg-black/40" />
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>{t("templates.deleteTitle")}</DialogTitle>
+        </DialogHeader>
+
+        <p className="text-sm text-gray-600">
+          {t("templates.confirmDelete") ||
+            "Are you sure you want to delete this template?"}
+        </p>
+
+        <DialogFooter className="gap-2">
+          <Button variant="outline" onClick={onClose}>
+            {t("templates.cancel")}
+          </Button>
+          <Button variant="destructive" onClick={onConfirm}>
+            {t("templates.delete")}
           </Button>
         </DialogFooter>
       </DialogContent>

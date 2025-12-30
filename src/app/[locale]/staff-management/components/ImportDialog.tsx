@@ -93,6 +93,9 @@ export function ImportDialog({
     }
   };
 
+  const CSV_TEMPLATE_URL =
+    "https://docs.google.com/spreadsheets/d/1GrOhY2g4fv3dCvbVjq0ami7vaF3BH6plk8BJwMSesAg/edit?usp=sharing";
+
   return (
     <Dialog
       open={open}
@@ -111,6 +114,13 @@ export function ImportDialog({
           <DialogDescription>
             {t("importDialogHelp") ||
               "Upload a CSV or Excel file (.csv, .xls, .xlsx). You’ll map the columns on the next screen."}
+            <button
+              type="button"
+              onClick={() => window.open(CSV_TEMPLATE_URL, "_blank")}
+              className="text-sm font-medium text-primary underline underline-offset-4"
+            >
+              {t("viewCsvTemplate") || "View CSV template (Google Sheets)"}
+            </button>
           </DialogDescription>
         </DialogHeader>
 

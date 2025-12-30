@@ -100,6 +100,21 @@ function ClientDateTime({
   return <>{format.dateTime(new Date(date), options)}</>;
 }
 
+function hasChanges(s: Schedule): boolean {
+  if (!s.latestVersionCreatedAt) return false;
+  const versionTime = new Date(s.latestVersionCreatedAt);
+  return !!(
+    (s.latestUnavailabilityUpdatedAt &&
+      new Date(s.latestUnavailabilityUpdatedAt) > versionTime) ||
+    (s.latestStaffUpdatedAt &&
+      new Date(s.latestStaffUpdatedAt) > versionTime) ||
+    (s.latestShiftTemplateUpdatedAt &&
+      new Date(s.latestShiftTemplateUpdatedAt) > versionTime) ||
+    (s.latestShiftDemandUpdatedAt &&
+      new Date(s.latestShiftDemandUpdatedAt) > versionTime)
+  );
+}
+
 /* ---------- Main Component ---------- */
 export default function ScheduleListClient({
   initialSchedules,
@@ -367,14 +382,11 @@ export default function ScheduleListClient({
                   <div className="min-w-0">
                     <div className="font-medium break-words">
                       {s.name ?? t("fallbackName", { id: s.id })}
-                      {s.latestUnavailabilityUpdatedAt &&
-                        s.latestVersionCreatedAt &&
-                        new Date(s.latestUnavailabilityUpdatedAt) >
-                          new Date(s.latestVersionCreatedAt) && (
-                          <span className="text-amber-900 text-xs ml-2">
-                            ⚠️ New unavailability
-                          </span>
-                        )}
+                      {hasChanges(s) && (
+                        <span className="text-amber-900 text-xs ml-2">
+                          {t("alerts.changeDetection.title")}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
                       {t("labels.lastEdited")}{" "}
@@ -457,14 +469,11 @@ export default function ScheduleListClient({
                   <div className="min-w-0">
                     <div className="font-medium break-words">
                       {s.name ?? t("fallbackName", { id: s.id })}
-                      {s.latestUnavailabilityUpdatedAt &&
-                        s.latestVersionCreatedAt &&
-                        new Date(s.latestUnavailabilityUpdatedAt) >
-                          new Date(s.latestVersionCreatedAt) && (
-                          <span className="text-amber-900 text-xs ml-2">
-                            ⚠️ New unavailability
-                          </span>
-                        )}
+                      {hasChanges(s) && (
+                        <span className="text-amber-900 text-xs ml-2">
+                          {t("alerts.changeDetection.title")}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
                       {t("labels.postedOn")}{" "}
@@ -550,6 +559,11 @@ export default function ScheduleListClient({
                   <div className="min-w-0">
                     <div className="font-medium break-words">
                       {s.name ?? t("fallbackName", { id: s.id })}
+                      {hasChanges(s) && (
+                        <span className="text-amber-900 text-xs ml-2">
+                          {t("alerts.changeDetection.title")}
+                        </span>
+                      )}
                     </div>
                     <div className="text-xs text-muted-foreground mt-1">
                       {s.status === "POSTED"

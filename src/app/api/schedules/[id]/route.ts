@@ -148,12 +148,48 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
       },
     });
 
+    const latestStaffChangeAt = await prisma.staff.aggregate({
+      where: {
+        hospitalId: schedule.hospitalId,
+        departmentId: schedule.departmentId,
+      },
+      _max: {
+        createdAt: true,
+      },
+    });
+
+    const latestShiftTemplateChangeAt = await prisma.shiftTemplate.aggregate({
+      where: {
+        hospitalId: schedule.hospitalId,
+        departmentId: schedule.departmentId,
+      },
+      _max: {
+        updatedAt: true,
+      },
+    });
+
+    const latestShiftDemandChangeAt = await prisma.shiftDemand.aggregate({
+      where: {
+        hospitalId: schedule.hospitalId,
+        departmentId: schedule.departmentId,
+      },
+      _max: {
+        updatedAt: true,
+      },
+    });
+
     const responseData = {
       ...schedule,
       latestUnavailabilityUpdatedAt:
         latestUnavailabilityUpdatedAt._max.updatedAt?.toISOString() || null,
       latestVersionCreatedAt:
         schedule.versions[0]?.createdAt?.toISOString() || null,
+      latestStaffChangeAt:
+        latestStaffChangeAt._max.createdAt?.toISOString() || null,
+      latestShiftTemplateChangeAt:
+        latestShiftTemplateChangeAt._max.updatedAt?.toISOString() || null,
+      latestShiftDemandChangeAt:
+        latestShiftDemandChangeAt._max.updatedAt?.toISOString() || null,
     };
 
     return NextResponse.json(responseData);

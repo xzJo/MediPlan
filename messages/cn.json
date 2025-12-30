@@ -406,6 +406,7 @@
     "uploading": "正在上传…",
     "uploadSuccess": "上传成功。页面跳转中。",
     "unsupportedFileType": "不支持的文件类型",
+    "viewCsvTemplate": "查看 CSV 模板",
 
     "dialogs": {
       "delete": {
@@ -598,7 +599,8 @@
       "updateSuccess": "班次模板更新成功。",
       "updateError": "更新班次模板失败。",
       "deleteSuccess": "班次模板已删除。",
-      "deleteError": "删除班次模板失败。"
+      "deleteError": "删除班次模板失败。",
+      "deleteTitle": "确认删除？"
     },
     "demands": {
       "title": "排班需求",
@@ -775,6 +777,11 @@
       "delete": "删除",
       "moreActions": "更多操作"
     },
+    "alerts": {
+      "changeDetection": {
+        "title": "⚠️ 发现变更"
+      }
+    },
     "states": {
       "loading": "正在加载中…",
       "loadError": "加载排班表失败。"
@@ -858,8 +865,9 @@
       "byStaff": "按人员"
     },
     "alerts": {
-      "unavailability": {
-        "message": "有新的已批准请假未纳入",
+      "changeDetection": {
+        "title": "⚠️ 发现变更",
+        "message": "有未纳入当前排班的变更",
         "buttonIdle": "重新生成排班",
         "buttonBusy": "正在重新生成排班…"
       }
@@ -871,6 +879,11 @@
       "saveVersionSuccess": "版本保存成功",
       "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。",
       "isInterpreting": "分析约束中…"
+    },
+    "loading": {
+      "generatingBaseline": "正在生成基线...",
+      "verifyingConstraints": "正在校验约束...",
+      "applyingConstraints": "正在应用约束..."
     },
     "errors": {
       "createConstraintHttp": "创建约束失败",

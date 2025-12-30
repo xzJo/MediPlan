@@ -412,6 +412,7 @@
     "uploading": "Uploading…",
     "uploadSuccess": "Upload successful. Redirecting...",
     "unsupportedFileType": "Unsupported file type",
+    "viewCsvTemplate": "View CSV template",
 
     "dialogs": {
       "delete": {
@@ -604,7 +605,8 @@
       "updateSuccess": "Shift template updated successfully.",
       "updateError": "Failed to update shift template.",
       "deleteSuccess": "Shift template deleted successfully.",
-      "deleteError": "Failed to delete shift template."
+      "deleteError": "Failed to delete shift template.",
+      "deleteTitle": "Confirm delete?"
     },
     "demands": {
       "title": "Shift Demands",
@@ -782,6 +784,11 @@
       "delete": "Delete",
       "moreActions": "More actions"
     },
+    "alerts": {
+      "changeDetection": {
+        "title": "⚠️ Changes detected"
+      }
+    },
     "states": {
       "loading": "Loading…",
       "loadError": "Failed to load schedules."
@@ -865,8 +872,9 @@
       "byStaff": "By staff"
     },
     "alerts": {
-      "unavailability": {
-        "message": "There are new approved leaves that were not considered in",
+      "changeDetection": {
+        "title": "⚠️ Changes detected",
+        "message": "There are changes that were not considered in",
         "buttonIdle": "Regenerate schedule",
         "buttonBusy": "Regenerating schedule..."
       }
@@ -878,6 +886,11 @@
       "saveVersionSuccess": "Version saved successfully",
       "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied.",
       "isInterpreting": "Interpreting constraint…"
+    },
+    "loading": {
+      "generatingBaseline": "Generating baseline...",
+      "verifyingConstraints": "Verifying constraints...",
+      "applyingConstraints": "Applying constraints..."
     },
     "errors": {
       "createConstraintHttp": "Failed to create constraint",
