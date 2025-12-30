@@ -439,7 +439,8 @@ export default function DraftScheduleClient({
 
   // Computed values for button enable conditions
   const hasPendingConstraints = useMemo(
-    () => constraints.some((c) => c.status === "PENDING"),
+    () =>
+      constraints.some((c) => c.status === "PENDING" || c.status === "ERROR"),
     [constraints]
   );
   const hasVerifiedConstraints = useMemo(
