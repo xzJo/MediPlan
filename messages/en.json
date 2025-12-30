@@ -928,7 +928,8 @@
     },
     "tooltips": {
       "approvedLeave": "Approved leave"
-    }
+    },
+    "deleteDragHint": "Drag here to delete"
   },
 
   "ConstraintCard": {

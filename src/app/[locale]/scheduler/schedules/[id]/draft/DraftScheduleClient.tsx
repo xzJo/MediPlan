@@ -10,6 +10,7 @@ import {
   DynamicConstraint,
   ScheduleVersion,
 } from "@/types/schedule";
+import { supabase } from "@/lib/supabaseClient";
 import ConstraintCard from "./components/ConstraintCard";
 import { Button } from "@/components/ui/button";
 import {
@@ -88,8 +89,6 @@ export default function DraftScheduleClient({
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [jobId, setJobId] = useState<string | null>(null);
   const [jobError, setJobError] = useState<string | null>(null);
-  console.log("job error");
-  console.log(jobError);
   const pollRef = useRef<number | null>(null);
 
   // approved leaves for this hospital (for scheduler calendar)
@@ -105,6 +104,9 @@ export default function DraftScheduleClient({
   const [currentAssignments, setCurrentAssignments] = useState<Assignment[]>(
     []
   );
+
+  // User role state
+  const [userRole, setUserRole] = useState<string | null>(null);
 
   // Active state
   const [activeAction, setActiveAction] = useState<
@@ -216,6 +218,31 @@ export default function DraftScheduleClient({
     };
   }, [scheduleId]);
 
+  /** Fetch user role */
+  useEffect(() => {
+    const checkRole = async () => {
+      const { data: session } = await supabase.auth.getSession();
+      const user = session?.session?.user;
+
+      if (!user) {
+        router.replace("/login");
+        return;
+      }
+
+      const res = await fetch("/api/get-user-role", {
+        method: "POST",
+        body: JSON.stringify({ userId: user.id }),
+        headers: { "Content-Type": "application/json" },
+      });
+
+      const data = await res.json();
+
+      setUserRole(data.role ?? null);
+    };
+
+    checkRole();
+  }, [router]);
+
   const scheduleData =
     (scheduleQuery.data as unknown as {
       startDate?: string;
@@ -245,9 +272,6 @@ export default function DraftScheduleClient({
     console.log("selected", selectedVersionCreatedAt);
 
     if (!latestUnavailabilityUpdatedAt || !selectedVersionCreatedAt) {
-      console.log(
-        "no latestUnavailabilityUpdatedAt or selectedVersionCreatedAt"
-      );
       return false;
     }
 
@@ -334,12 +358,6 @@ export default function DraftScheduleClient({
     scheduleData.assignments,
   ]);
 
-  // Debug logs
-  console.log("DraftPage debug - scheduleData:", scheduleData);
-  console.log("DraftPage debug - rawAssignments:", rawAssignments);
-  console.log("DraftPage debug - versions:", versions);
-  console.log("DraftPage debug - selectedVersion:", selectedVersion);
-
   // Build maps for templates and staff names (if backend returned them)
   const templatesFromServer = useMemo(
     () => scheduleData.shiftTemplates ?? [],
@@ -398,7 +416,6 @@ export default function DraftScheduleClient({
         locked: !!a.locked,
       } as Assignment;
     });
-    console.log("DraftPage debug - normalizedAssignments:", normalized);
     return normalized;
   }, [rawAssignments, templatesMap, staffMap]);
 
@@ -1082,7 +1099,6 @@ export default function DraftScheduleClient({
       }
 
       const constraintIds = verifiedConstraints.map((c) => c.id);
-      console.log("DEBUG: Applying constraints:", constraintIds);
 
       setIsApplying(true);
 
@@ -1118,11 +1134,9 @@ export default function DraftScheduleClient({
 
         const poll = async () => {
           try {
-            console.log("DEBUG: Polling for apply constraints completion...");
             // Refetch constraints and versions
             const result = await constraintsQuery.refetch?.();
             const versionsResult = await versionsQuery.refetch?.();
-            console.log("DEBUG: Refetched constraints and versions");
 
             // Log the refetched data
             const polledData =
@@ -1140,27 +1154,14 @@ export default function DraftScheduleClient({
                   .constraints ?? []
               );
             }
-            console.log(
-              "DEBUG: Polled constraints count:",
-              polledConstraints.length,
-              "statuses:",
-              polledConstraints.map((c) => ({ id: c.id, status: c.status }))
-            );
 
             // Check versions
             const freshVersions =
               (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
-            console.log("DEBUG: Fresh versions count:", freshVersions.length);
 
             // Only look at the constraints we attempted to apply
             const relevant = polledConstraints.filter((c) =>
               constraintIds.includes(c.id)
-            );
-            console.log(
-              "DEBUG: Relevant constraints count:",
-              relevant.length,
-              "statuses:",
-              relevant.map((c) => ({ id: c.id, status: c.status }))
             );
 
             const selectNewestVersion = () => {
@@ -1169,15 +1170,11 @@ export default function DraftScheduleClient({
               const latestVersion = pickLatestVersion(freshVersions);
               if (latestVersion) {
                 setSelectedVersion(latestVersion);
-                console.log("DEBUG: Selected new version:", latestVersion.id);
               }
             };
 
             // If for some reason we can't find them anymore, just stop polling
             if (relevant.length === 0) {
-              console.log(
-                "DEBUG: No relevant constraints found, stopping poll"
-              );
               if (pollRef.current) {
                 window.clearTimeout(pollRef.current);
                 pollRef.current = null;
@@ -1192,12 +1189,8 @@ export default function DraftScheduleClient({
             const allNoLongerVerified = relevant.every(
               (c) => c.status !== "VERIFIED"
             );
-            console.log("DEBUG: All no longer verified:", allNoLongerVerified);
 
             if (allNoLongerVerified) {
-              console.log(
-                "DEBUG: Constraints applied successfully, stopping poll"
-              );
               if (pollRef.current) {
                 window.clearTimeout(pollRef.current);
                 pollRef.current = null;
@@ -1449,6 +1442,12 @@ export default function DraftScheduleClient({
     setCurrentAssignments(updated);
   }
 
+  const isScheduler = userRole === "scheduler";
+
+  const handleAssignmentDelete = (assignmentId: string) => {
+    setCurrentAssignments((prev) => prev.filter((a) => a.id !== assignmentId));
+  };
+
   /** Save current assignments as a new version */
   async function handleSaveVersion() {
     setActiveAction("SAVE_VERSION");
@@ -1695,6 +1694,8 @@ export default function DraftScheduleClient({
               scheduleEndDate={scheduleData.endDate}
               viewMode={viewMode}
               onAssignmentUpdate={handleAssignmentUpdate}
+              onAssignmentDelete={handleAssignmentDelete}
+              isScheduler={isScheduler}
             />
           </div>
         </div>
