@@ -929,7 +929,8 @@
     "tooltips": {
       "approvedLeave": "Approved leave"
     },
-    "deleteDragHint": "Drag here to delete"
+    "deleteDragHint": "Drag here to delete",
+    "staffListTitle": "Available staff:"
   },
 
   "ConstraintCard": {

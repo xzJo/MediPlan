@@ -245,11 +245,12 @@ export default function DraftScheduleClient({
 
   const scheduleData =
     (scheduleQuery.data as unknown as {
+      hospitalId?: string;
+      departmentId?: string;
       startDate?: string;
       endDate?: string;
       status?: string;
       locked?: boolean;
-      // optional: server can return staff list and templates
       staff?: { id: string; name?: string }[];
       shiftTemplates?: {
         id: string;
@@ -1442,6 +1443,37 @@ export default function DraftScheduleClient({
     setCurrentAssignments(updated);
   }
 
+  /** Handle creating new assignments from staff chips */
+  function handleAssignmentCreate(
+    staffId: string,
+    dateIso: string,
+    templateId: string
+  ) {
+    const leaveKey = `${staffId}:${dateIso}`;
+    if (leaveByStaffAndDate.has(leaveKey)) {
+      toast.error(t("errors.leaveConflict"));
+      return;
+    }
+
+    const staffName = staffMap.get(staffId) ?? staffId;
+    const template = templatesMap.get(templateId);
+    const templateCode = template?.code ?? templateId;
+
+    const newAssignment: Assignment = {
+      id: `temp-${Date.now()}-${staffId}-${dateIso}`,
+      hospitalId: scheduleData.hospitalId ?? "",
+      departmentId: scheduleData.departmentId ?? "",
+      staffId,
+      staffName,
+      templateId,
+      templateCode,
+      date: dateIso,
+      locked: false,
+    };
+
+    setCurrentAssignments((prev) => [...prev, newAssignment]);
+  }
+
   const isScheduler = userRole === "scheduler";
 
   const handleAssignmentDelete = (assignmentId: string) => {
@@ -1693,7 +1725,9 @@ export default function DraftScheduleClient({
               scheduleStartDate={scheduleData.startDate}
               scheduleEndDate={scheduleData.endDate}
               viewMode={viewMode}
+              staff={scheduleData.staff ?? []}
               onAssignmentUpdate={handleAssignmentUpdate}
+              onAssignmentCreate={handleAssignmentCreate}
               onAssignmentDelete={handleAssignmentDelete}
               isScheduler={isScheduler}
             />
