@@ -922,7 +922,8 @@
     "tooltips": {
       "approvedLeave": "已批准的{kind}请假"
     },
-    "deleteDragHint": "拖动到此处删除"
+    "deleteDragHint": "拖动到此处删除",
+    "staffListTitle": "员工:"
   },
 
   "ConstraintCard": {

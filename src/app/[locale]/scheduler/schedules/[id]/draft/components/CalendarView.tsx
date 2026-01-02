@@ -30,11 +30,17 @@ type CalendarViewProps = {
   scheduleStartDate?: string | Date | null;
   scheduleEndDate?: string | Date | null;
   viewMode?: CalendarViewMode;
+  staff?: Array<{ id: string; name?: string }>;
   onAssignmentUpdate?: (
     draggedId: string,
     targetDateIso: string,
     targetStaffId: string | null,
     targetTemplateId: string | null
+  ) => void;
+  onAssignmentCreate?: (
+    staffId: string,
+    dateIso: string,
+    templateId: string
   ) => void;
   currentStaffId?: string;
   onAssignmentDelete?: (assignmentId: string) => void;
@@ -53,8 +59,10 @@ export default function CalendarView({
   scheduleStartDate,
   scheduleEndDate,
   viewMode = "SHIFT",
-  currentStaffId,
+  staff = [],
   onAssignmentUpdate,
+  onAssignmentCreate,
+  currentStaffId,
   onAssignmentDelete,
   isScheduler = false,
 }: CalendarViewProps) {
@@ -253,7 +261,19 @@ export default function CalendarView({
     targetStaffId: string | null,
     targetTemplateId: string | null
   ) {
-    if (!draggingId || !onAssignmentUpdate) return;
+    if (!draggingId) return;
+
+    // Handle new staff assignment creation
+    if (draggingId.startsWith("new-staff-")) {
+      const staffId = draggingId.replace("new-staff-", "");
+      if (targetTemplateId && onAssignmentCreate) {
+        onAssignmentCreate(staffId, targetDateIso, targetTemplateId);
+      }
+      setDraggingId(null);
+      return;
+    }
+
+    if (!onAssignmentUpdate) return;
 
     const dragged = normalizedAssignments.find((a) => a.id === draggingId);
     if (!dragged) {
@@ -430,9 +450,29 @@ export default function CalendarView({
               ))}
         </tbody>
       </table>
+      {isScheduler && viewMode === "SHIFT" && staff.length > 0 && (
+        <div>
+          <div className="flex flex-wrap gap-1 px-2 items-center ">
+            <div className="text-xs sm:text-sm align-center pr-2 font-medium">
+              {t("staffListTitle")}
+            </div>
+            {staff.map((s) => (
+              <div
+                key={s.id}
+                draggable
+                onDragStart={() => setDraggingId(`new-staff-${s.id}`)}
+                className={`p-1 rounded text-[10px] sm:text-xs border font-medium`}
+                title={s.name ?? s.id}
+              >
+                {s.name ?? s.id}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
       {isScheduler && (
         <div
-          className="mt-2 p-4 border-2 border-dashed border-grey-300 bg-grey-100 text-grey-700 text-center text-sm"
+          className="mt-2 p-4 border-2 border-dashed border-grey-300 bg-grey-100 text-grey-700 text-center text-sm font-medium"
           onDragOver={(e) => e.preventDefault()}
           onDrop={() => {
             if (draggingId && onAssignmentDelete) {

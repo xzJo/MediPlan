@@ -107,6 +107,17 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
           take: 1,
         },
         jobs: true,
+        department: {
+          include: {
+            staff: {
+              select: {
+                id: true,
+                name: true,
+                role: true,
+              },
+            },
+          },
+        },
       },
     });
 
@@ -178,8 +189,13 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
       },
     });
 
+    const staffData = (schedule.department?.staff ?? [])
+      .filter((s) => s.role === "STAFF")
+      .map(({ id, name }) => ({ id, name }));
+
     const responseData = {
       ...schedule,
+      staff: staffData,
       latestUnavailabilityUpdatedAt:
         latestUnavailabilityUpdatedAt._max.updatedAt?.toISOString() || null,
       latestVersionCreatedAt:
