@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Menu, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -63,6 +63,7 @@ function TopNavSkeleton() {
 
 export function TopNav() {
   const t = useTranslations("TopNav");
+  const locale = useLocale();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -109,7 +110,7 @@ export function TopNav() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    router.replace("/login");
+    window.location.href = `/${locale}/login`;
   };
 
   if (!profile) {
