@@ -24,7 +24,17 @@ export function fromApi(
     : { code };
 }
 
-export function fromSupabase(e?: { code?: string } | null): AppError {
+type SupabaseAuthError = {
+  code?: string;
+  message?: string;
+};
+
+export function fromSupabase(e?: SupabaseAuthError | null): AppError {
+  const msg = e?.message?.toLowerCase() ?? "";
+
+  if (msg.includes("different") && msg.includes("password")) {
+    return { code: "auth.same_password" };
+  }
   switch (e?.code) {
     case "invalid_credentials":
     case "email_not_confirmed":

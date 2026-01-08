@@ -154,7 +154,14 @@
     "updating": "Updating...",
     "success": "Password updated successfully. You have been signed out.",
     "invalidSession": "Invalid or expired link.",
-    "checkingLink": "Checking link..."
+    "checkingLink": "Checking link...",
+    "passwordReqChar": "At least 8 characters",
+    "passwordReqUppercase": "At least one uppercase letter",
+    "passwordReqLowercase": "At least one lowercase letter",
+    "passwordReqNum": "At least one number",
+    "resetPassword": "Reset password",
+    "resettingPassword": "Resetting...",
+    "passwordInvalid": "Please meet all password requirements."
   },
 
   "Unauthorized": {
@@ -293,7 +300,8 @@
       "unknown_role": "Unknown role.",
       "invalid_password": "Password is incorrect.",
       "email_not_exist": "Email does not exist.",
-      "email_exists": "This email address is already registered. Please use a different email or log in."
+      "email_exists": "This email address is already registered. Please use a different email or log in.",
+      "same_password": "New password must be different from your current password."
     },
     "reset": {
       "invalid_link": "Invalid or expired link.",
