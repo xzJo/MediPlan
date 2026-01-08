@@ -25,7 +25,7 @@ type NavLink = {
 
 interface UserProfile {
   name: string;
-  role: "admin" | "staff" | "scheduler";
+  role: "staff" | "scheduler";
 }
 
 function stripLocale(path: string) {
@@ -71,10 +71,8 @@ export function TopNav() {
 
   // Role-based navigation
   const roleLinks: Record<UserProfile["role"], NavLink[]> = {
-    admin: [{ href: "/staff-management", label: t("staff") }],
-
     scheduler: [
-      { href: "/staff-management", label: t("staff") },
+      { href: "/scheduler/staff-management", label: t("staff") },
       { href: "/scheduler/leave-approvals", label: t("leaveApprovals") },
       { href: "/scheduler/manage-shifts", label: t("manageShifts") },
       { href: "/scheduler/schedules", label: t("schedules") },
@@ -180,13 +178,6 @@ export function TopNav() {
                 {profile.name || t("myAccount")}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {profile.role === "admin" && (
-                <DropdownMenuItem asChild>
-                  <Link href="/admin/manage-hospital">
-                    {t("manageHospital")}
-                  </Link>
-                </DropdownMenuItem>
-              )}
               {profile.role === "scheduler" && (
                 <DropdownMenuItem asChild>
                   <Link href="/scheduler/manage-department">

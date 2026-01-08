@@ -18,7 +18,6 @@ import AuthSideImage from "@/components/AuthSideImage";
 
 export function ResetPasswordClient() {
   const t = useTranslations("ResetPassword");
-  const tVal = useTranslations("Validation");
   const router = useRouter();
 
   const [form, setForm] = useState({

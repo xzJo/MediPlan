@@ -3,7 +3,7 @@ import { redirect } from "next/navigation";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 
-import AddManuallyClient from "@/app/[locale]/staff-management/add-manually/AddManuallyClient";
+import AddManuallyClient from "./AddManuallyClient";
 import { prisma } from "@/lib/prisma";
 import { AppRole } from "@/generated/prisma";
 
