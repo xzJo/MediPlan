@@ -329,7 +329,8 @@
       "nameRequired": "姓名为必填项",
       "emailInvalid": "请输入有效的电子邮箱地址",
       "experienceMin": "工作年限不能小于 0",
-      "noRows": "没有可保存的行"
+      "noRows": "没有可保存的行",
+      "phoneLength": "电话号码长度有误"
     },
     "table": {
       "name": "姓名*",

@@ -335,7 +335,8 @@
       "nameRequired": "Name is required",
       "emailInvalid": "Please enter a valid email address",
       "experienceMin": "Experience must be at least 0",
-      "noRows": "No rows to save"
+      "noRows": "No rows to save",
+      "phoneLength": "Invalid phone length"
     },
     "table": {
       "name": "Name*",

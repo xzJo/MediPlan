@@ -290,7 +290,7 @@ export function StaffListClient({
           </DropdownMenuTrigger>
           <DropdownMenuContent>
             <DropdownMenuItem asChild>
-              <Link href={`/staff-management/add-manually`}>
+              <Link href={`/scheduler/staff-management/add-manually`}>
                 {t("addManually")}
               </Link>
             </DropdownMenuItem>
