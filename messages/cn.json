@@ -922,7 +922,8 @@
       "shift": "班次"
     },
     "labels": {
-      "onLeave": "请假"
+      "onLeave": "请假",
+      "unmet": " 不足"
     },
     "leaveKinds": {
       "fullDay": "全天",

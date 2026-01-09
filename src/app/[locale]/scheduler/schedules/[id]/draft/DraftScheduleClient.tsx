@@ -55,6 +55,12 @@ type DraftScheduleClientProps = {
   autoGenerateFlag?: string | null;
 };
 
+type ShiftDemand = {
+  templateId: string;
+  date: string;
+  required: number;
+};
+
 /** Client component */
 export default function DraftScheduleClient({
   scheduleId,
@@ -99,6 +105,8 @@ export default function DraftScheduleClient({
 
   // Calendar view mode (by staff / by shift)
   const [viewMode, setViewMode] = useState<CalendarViewMode>("SHIFT");
+
+  const [shiftDemands, setShiftDemands] = useState<ShiftDemand[]>([]);
 
   // Local state for current assignments
   const [currentAssignments, setCurrentAssignments] = useState<Assignment[]>(
@@ -264,6 +272,58 @@ export default function DraftScheduleClient({
       latestShiftTemplateChangeAt?: string;
       latestShiftDemandChangeAt?: string;
     }) ?? {};
+
+  const scheduleDepartmentId = scheduleData.departmentId;
+  const scheduleStartDate = scheduleData.startDate;
+  const scheduleEndDate = scheduleData.endDate;
+
+  useEffect(() => {
+    // Only fetch if we have the necessary scope info
+    if (!scheduleDepartmentId || !scheduleStartDate || !scheduleEndDate) return;
+
+    let cancelled = false;
+
+    const fetchDemands = async () => {
+      if (!scheduleDepartmentId || !scheduleStartDate || !scheduleEndDate)
+        return;
+
+      try {
+        const formattedStart = scheduleStartDate.includes("T")
+          ? scheduleStartDate.split("T")[0]
+          : scheduleStartDate;
+        const formattedEnd = scheduleEndDate.includes("T")
+          ? scheduleEndDate.split("T")[0]
+          : scheduleEndDate;
+
+        const params = new URLSearchParams({
+          departmentId: scheduleDepartmentId,
+          dateFrom: formattedStart,
+          dateTo: formattedEnd,
+        });
+
+        const res = await fetch(`/api/shift-demands?${params.toString()}`);
+
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && data.demands) {
+            setShiftDemands(data.demands);
+          }
+          console.log("shift demands" + data);
+        } else {
+          // Optional: Log API errors
+          console.error("Fetch demands failed", res.status);
+        }
+      } catch (error) {
+        console.error("Failed to fetch shift demands", error);
+      }
+    };
+
+    fetchDemands();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [scheduleDepartmentId, scheduleStartDate, scheduleEndDate]);
 
   const isVersionStaleDueToUnavailability = useMemo(() => {
     const latestUnavailabilityUpdatedAt =
@@ -1726,6 +1786,7 @@ export default function DraftScheduleClient({
               scheduleEndDate={scheduleData.endDate}
               viewMode={viewMode}
               staff={scheduleData.staff ?? []}
+              shiftDemands={shiftDemands}
               onAssignmentUpdate={handleAssignmentUpdate}
               onAssignmentCreate={handleAssignmentCreate}
               onAssignmentDelete={handleAssignmentDelete}

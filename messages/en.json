@@ -929,7 +929,8 @@
       "shift": "Shift"
     },
     "labels": {
-      "onLeave": "On leave"
+      "onLeave": "On leave",
+      "unmet": " Unmet"
     },
     "leaveKinds": {
       "fullDay": "full-day",
