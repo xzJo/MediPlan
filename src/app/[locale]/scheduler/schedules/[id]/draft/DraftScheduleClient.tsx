@@ -1153,7 +1153,6 @@ export default function DraftScheduleClient({
         console.log(
           "applyConstraintsAndWait: no VERIFIED constraints, skipping apply step."
         );
-        // make sure UI state is not stuck in 'applying'
         setIsApplying(false);
         resolve();
         return;
@@ -1173,12 +1172,21 @@ export default function DraftScheduleClient({
           }
         );
 
+        const body = await res.json().catch(() => ({}));
+
         if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
           const errMsg =
             body?.error ?? t("errors.applyStartHttp", { status: res.status });
+          console.log(errMsg);
           setIsApplying(false);
           reject(new Error(errMsg));
+          return;
+        }
+
+        const returnedJobId = body.jobId as string | undefined;
+        if (!returnedJobId) {
+          setIsApplying(false);
+          reject(new Error(t("errors.applyNoJobId")));
           return;
         }
 
@@ -1187,7 +1195,6 @@ export default function DraftScheduleClient({
         const timeoutMs = 120_000; // 2 minutes
         const startTime = Date.now();
 
-        // clear prior poll if any
         if (pollRef.current) {
           window.clearInterval(pollRef.current);
           pollRef.current = null;
@@ -1195,71 +1202,51 @@ export default function DraftScheduleClient({
 
         const poll = async () => {
           try {
-            // Refetch constraints and versions
-            const result = await constraintsQuery.refetch?.();
-            const versionsResult = await versionsQuery.refetch?.();
-
-            // Log the refetched data
-            const polledData =
-              (result?.data as ConstraintsQueryResult) ??
-              (constraintsQuery.data as ConstraintsQueryResult);
-            let polledConstraints: DynamicConstraint[] = [];
-            if (!polledData) polledConstraints = [];
-            else if (Array.isArray(polledData)) polledConstraints = polledData;
-            else if (
-              typeof polledData === "object" &&
-              "constraints" in polledData
-            ) {
-              polledConstraints = Object.values(
-                (polledData as { constraints: DynamicConstraint[] })
-                  .constraints ?? []
+            const jobRes = await fetch(`/api/jobs/${returnedJobId}`);
+            if (!jobRes.ok) {
+              // Non-200 from job endpoint, keep polling until timeout
+              console.warn(
+                "Job status endpoint returned non-OK",
+                jobRes.status
               );
-            }
+            } else {
+              const jobJson = await jobRes.json();
+              const status: string | undefined = jobJson?.result?.status;
+              const feasibility: boolean | undefined =
+                jobJson?.result?.feasible;
 
-            // Check versions
-            const freshVersions =
-              (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
+              const handleJobCompletion = async (isFeasible: boolean) => {
+                if (pollRef.current) {
+                  window.clearTimeout(pollRef.current);
+                  pollRef.current = null;
+                }
+                setIsApplying(false);
 
-            // Only look at the constraints we attempted to apply
-            const relevant = polledConstraints.filter((c) =>
-              constraintIds.includes(c.id)
-            );
+                if (isFeasible) {
+                  const versionsResult = await versionsQuery.refetch?.();
+                  const freshVersions =
+                    (versionsResult?.data as ScheduleVersion[] | undefined) ??
+                    [];
+                  const latestVersion = pickLatestVersion(freshVersions);
+                  if (latestVersion) {
+                    setSelectedVersion(latestVersion);
+                  }
+                }
 
-            const selectNewestVersion = () => {
-              const freshVersions =
-                (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
-              const latestVersion = pickLatestVersion(freshVersions);
-              if (latestVersion) {
-                setSelectedVersion(latestVersion);
+                await constraintsQuery.refetch?.();
+                resolve();
+              };
+
+              if (feasibility === true) {
+                await handleJobCompletion(true);
+                return;
               }
-            };
 
-            // If for some reason we can't find them anymore, just stop polling
-            if (relevant.length === 0) {
-              if (pollRef.current) {
-                window.clearTimeout(pollRef.current);
-                pollRef.current = null;
+              if (status === "infeasible") {
+                toast.warning(t("errors.applyInfeasible"));
+                await handleJobCompletion(false);
+                return;
               }
-              setIsApplying(false);
-              selectNewestVersion();
-              resolve();
-              return;
-            }
-
-            // Check if all those constraints have left VERIFIED status
-            const allNoLongerVerified = relevant.every(
-              (c) => c.status !== "VERIFIED"
-            );
-
-            if (allNoLongerVerified) {
-              if (pollRef.current) {
-                window.clearTimeout(pollRef.current);
-                pollRef.current = null;
-              }
-              setIsApplying(false);
-              selectNewestVersion();
-              resolve();
-              return;
             }
 
             // Timeout handling
@@ -1272,6 +1259,7 @@ export default function DraftScheduleClient({
               reject(new Error(t("errors.applyTimeout")));
               return;
             }
+
             // Continue polling
             pollRef.current = window.setTimeout(poll, pollInterval);
           } catch (err) {
@@ -1281,17 +1269,10 @@ export default function DraftScheduleClient({
               pollRef.current = null;
             }
             setIsApplying(false);
-            reject(
-              new Error(
-                t("errors.applyPollingFailed", {
-                  message: msg,
-                })
-              )
-            );
+            reject(new Error(t("errors.applyPollingFailed", { message: msg })));
           }
         };
 
-        // Kick off the polling loop
         pollRef.current = window.setTimeout(poll, pollInterval);
       } catch (err) {
         setIsApplying(false);
