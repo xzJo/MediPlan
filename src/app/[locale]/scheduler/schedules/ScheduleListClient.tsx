@@ -101,9 +101,12 @@ function ClientDateTime({
 }
 
 function hasChanges(s: Schedule): boolean {
-  if (!s.latestVersionCreatedAt) return false;
+  if (!s.latestVersionCreatedAt) {
+    console.log("[ScheduleListClient hasChanges]", "Result:", false);
+    return false;
+  }
   const versionTime = new Date(s.latestVersionCreatedAt);
-  return !!(
+  const result = !!(
     (s.latestUnavailabilityUpdatedAt &&
       new Date(s.latestUnavailabilityUpdatedAt) > versionTime) ||
     (s.latestStaffUpdatedAt &&
@@ -113,6 +116,7 @@ function hasChanges(s: Schedule): boolean {
     (s.latestShiftDemandUpdatedAt &&
       new Date(s.latestShiftDemandUpdatedAt) > versionTime)
   );
+  return result;
 }
 
 /* ---------- Main Component ---------- */
@@ -144,7 +148,7 @@ export default function ScheduleListClient({
     queryKey: ["schedules"],
     queryFn: () => apiGet<Schedule[]>("/api/schedules"),
     initialData: initialSchedules,
-    refetchOnWindowFocus: false,
+    refetchOnWindowFocus: true,
   });
 
   const schedules = schedulesQuery.data ?? [];

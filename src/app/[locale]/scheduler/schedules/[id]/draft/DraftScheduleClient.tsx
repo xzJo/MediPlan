@@ -268,9 +268,9 @@ export default function DraftScheduleClient({
       }[];
       assignments?: Assignment[];
       latestUnavailabilityUpdatedAt?: string;
-      latestStaffChangeAt?: string;
-      latestShiftTemplateChangeAt?: string;
-      latestShiftDemandChangeAt?: string;
+      latestStaffUpdatedAt?: string;
+      latestShiftTemplateUpdatedAt?: string;
+      latestShiftDemandUpdatedAt?: string;
     }) ?? {};
 
   const scheduleDepartmentId = scheduleData.departmentId;
@@ -308,7 +308,6 @@ export default function DraftScheduleClient({
           if (!cancelled && data.demands) {
             setShiftDemands(data.demands);
           }
-          console.log("shift demands" + data);
         } else {
           // Optional: Log API errors
           console.error("Fetch demands failed", res.status);
@@ -329,8 +328,6 @@ export default function DraftScheduleClient({
     const latestUnavailabilityUpdatedAt =
       scheduleData.latestUnavailabilityUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    console.log("latest", latestUnavailabilityUpdatedAt);
-    console.log("selected", selectedVersionCreatedAt);
 
     if (!latestUnavailabilityUpdatedAt || !selectedVersionCreatedAt) {
       return false;
@@ -347,55 +344,61 @@ export default function DraftScheduleClient({
   }, [scheduleData.latestUnavailabilityUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStaleDueToStaff = useMemo(() => {
-    const latestStaffChangeAt = scheduleData.latestStaffChangeAt;
+    const latestStaffUpdatedAt = scheduleData.latestStaffUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestStaffChangeAt || !selectedVersionCreatedAt) {
+    if (!latestStaffUpdatedAt || !selectedVersionCreatedAt) {
       return false;
     }
-    const latestDate = new Date(latestStaffChangeAt);
+    const latestDate = new Date(latestStaffUpdatedAt);
     const versionDate = new Date(selectedVersionCreatedAt);
     if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
       return false;
     }
     return latestDate > versionDate;
-  }, [scheduleData.latestStaffChangeAt, selectedVersion?.createdAt]);
+  }, [scheduleData.latestStaffUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStaleDueToShiftTemplates = useMemo(() => {
-    const latestShiftTemplateChangeAt =
-      scheduleData.latestShiftTemplateChangeAt;
+    const latestShiftTemplateUpdatedAt =
+      scheduleData.latestShiftTemplateUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestShiftTemplateChangeAt || !selectedVersionCreatedAt) {
+    if (!latestShiftTemplateUpdatedAt || !selectedVersionCreatedAt) {
       return false;
     }
-    const latestDate = new Date(latestShiftTemplateChangeAt);
+    const latestDate = new Date(latestShiftTemplateUpdatedAt);
     const versionDate = new Date(selectedVersionCreatedAt);
     if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
       return false;
     }
     return latestDate > versionDate;
-  }, [scheduleData.latestShiftTemplateChangeAt, selectedVersion?.createdAt]);
+  }, [scheduleData.latestShiftTemplateUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStaleDueToShiftDemands = useMemo(() => {
-    const latestShiftDemandChangeAt = scheduleData.latestShiftDemandChangeAt;
+    const latestShiftDemandUpdatedAt = scheduleData.latestShiftDemandUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestShiftDemandChangeAt || !selectedVersionCreatedAt) {
+
+    if (!latestShiftDemandUpdatedAt || !selectedVersionCreatedAt) {
       return false;
     }
-    const latestDate = new Date(latestShiftDemandChangeAt);
+    const latestDate = new Date(latestShiftDemandUpdatedAt);
     const versionDate = new Date(selectedVersionCreatedAt);
     if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
       return false;
     }
-    return latestDate > versionDate;
-  }, [scheduleData.latestShiftDemandChangeAt, selectedVersion?.createdAt]);
+    const result = latestDate > versionDate;
+    return result;
+  }, [scheduleData.latestShiftDemandUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStale = useMemo(() => {
-    return (
+    const result =
       isVersionStaleDueToUnavailability ||
       isVersionStaleDueToStaff ||
       isVersionStaleDueToShiftTemplates ||
-      isVersionStaleDueToShiftDemands
+      isVersionStaleDueToShiftDemands;
+    console.log(
+      "[DraftScheduleClient staleness] isVersionStale result:",
+      result
     );
+    return result;
   }, [
     isVersionStaleDueToUnavailability,
     isVersionStaleDueToStaff,
@@ -1637,24 +1640,28 @@ export default function DraftScheduleClient({
         </div>
       </div>
 
-      {isVersionStale && (
-        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            {t("alerts.changeDetection.message")}{" "}
-            <span className="font-semibold"> {currentVersionLabel}</span>
+      {isVersionStale &&
+        (console.log("Alert rendered because isVersionStale is true"),
+        (
+          <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              {t("alerts.changeDetection.message")}{" "}
+              <span className="font-semibold"> {currentVersionLabel}</span>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleRegenerateWithNewUnavailability}
+              disabled={
+                generating || isApplying || isVerifying || isInterpreting
+              }
+            >
+              {generating
+                ? t("alerts.changeDetection.buttonBusy")
+                : t("alerts.changeDetection.buttonIdle")}
+            </Button>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleRegenerateWithNewUnavailability}
-            disabled={generating || isApplying || isVerifying || isInterpreting}
-          >
-            {generating
-              ? t("alerts.changeDetection.buttonBusy")
-              : t("alerts.changeDetection.buttonIdle")}
-          </Button>
-        </div>
-      )}
+        ))}
 
       {/* Main Panels */}
       <div className="flex flex-col gap-6 xl:flex-row mt-4">

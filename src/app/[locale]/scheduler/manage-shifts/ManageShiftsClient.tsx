@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
+import { useQueryClient, QueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,6 +58,7 @@ export default function ManageShiftsClient({
 }) {
   const searchParams = useSearchParams();
   const t = useTranslations("ManageShifts");
+  const qc = useQueryClient();
 
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
   const [departments, setDepartments] = useState<Department[]>([]);
@@ -114,11 +116,11 @@ export default function ManageShiftsClient({
           </TabsList>
 
           <TabsContent value="templates" className="space-y-4">
-            <ShiftTemplatesTab departmentId={selectedDepartmentId} />
+            <ShiftTemplatesTab departmentId={selectedDepartmentId} qc={qc} />
           </TabsContent>
 
           <TabsContent value="demands" className="space-y-4">
-            <ShiftDemandsTab departmentId={selectedDepartmentId} />
+            <ShiftDemandsTab departmentId={selectedDepartmentId} qc={qc} />
           </TabsContent>
         </Tabs>
       ) : (
@@ -133,7 +135,13 @@ export default function ManageShiftsClient({
 }
 
 // Shift Templates Tab
-function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
+function ShiftTemplatesTab({
+  departmentId,
+  qc,
+}: {
+  departmentId: string;
+  qc: QueryClient;
+}) {
   const t = useTranslations("ManageShifts");
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
   const [loading, setLoading] = useState(true);
@@ -197,6 +205,8 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
         throw new Error(msg);
       }
       await loadTemplates();
+      await qc.invalidateQueries({ queryKey: ["schedules"] });
+      await qc.invalidateQueries({ queryKey: ["schedule"] });
       setCascadeModal({ show: false, templateId: null });
       toast.success(t("templates.deleteSuccess"));
     } catch (error) {
@@ -403,6 +413,8 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
               }
 
               await loadTemplates();
+              await qc.invalidateQueries({ queryKey: ["schedules"] });
+              await qc.invalidateQueries({ queryKey: ["schedule"] });
               toast.success(t("templates.deleteSuccess"));
             } catch {
               toast.error(t("templates.deleteError"));
@@ -416,7 +428,13 @@ function ShiftTemplatesTab({ departmentId }: { departmentId: string }) {
   );
 }
 
-function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
+function ShiftDemandsTab({
+  departmentId,
+  qc,
+}: {
+  departmentId: string;
+  qc: QueryClient;
+}) {
   const t = useTranslations("ManageShifts");
   const [demands, setDemands] = useState<ShiftDemand[]>([]);
   const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
@@ -521,6 +539,8 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
       }
       toast.success(t("demands.applyRowSuccess"));
       await loadData();
+      await qc.invalidateQueries({ queryKey: ["schedules"] });
+      await qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
     } catch (error) {
       console.error(error);
@@ -567,6 +587,8 @@ function ShiftDemandsTab({ departmentId }: { departmentId: string }) {
 
       toast.success(t("demands.saveCellsSuccess"));
       await loadData();
+      await qc.invalidateQueries({ queryKey: ["schedules"] });
+      await qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
     } catch (error) {
       console.error(error);
