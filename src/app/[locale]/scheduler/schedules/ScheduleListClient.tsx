@@ -102,7 +102,6 @@ function ClientDateTime({
 
 function hasChanges(s: Schedule): boolean {
   if (!s.latestVersionCreatedAt) {
-    console.log("[ScheduleListClient hasChanges]", "Result:", false);
     return false;
   }
   const versionTime = new Date(s.latestVersionCreatedAt);

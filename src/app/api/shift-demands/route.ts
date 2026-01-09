@@ -274,6 +274,7 @@ export async function POST(req: NextRequest) {
       },
       update: {
         required,
+        updatedAt: new Date(date + "T00:00:00.000Z"),
       },
       create: {
         hospitalId: userContext.hospitalId,

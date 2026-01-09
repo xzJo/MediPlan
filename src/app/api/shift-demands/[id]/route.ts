@@ -181,7 +181,10 @@ export async function PUT(
 
     const updated = await prisma.shiftDemand.update({
       where: { id },
-      data: { required: parse.data.required },
+      data: {
+        required: parse.data.required,
+        updatedAt: new Date(),
+      },
       include: { template: { select: { code: true } } },
     });
 
@@ -285,7 +288,10 @@ export async function PATCH(
     // Update demand
     const updatedDemand = await prisma.shiftDemand.update({
       where: { id },
-      data: updateData,
+      data: {
+        ...updateData,
+        updatedAt: new Date(),
+      },
       include: {
         template: { select: { code: true } },
       },
