@@ -295,6 +295,19 @@ export default function CalendarView({
     if (draggingId.startsWith("new-staff-")) {
       const staffId = draggingId.replace("new-staff-", "");
       if (targetTemplateId && onAssignmentCreate) {
+        // Prevent duplicate assignment in shift mode
+        if (viewMode === "SHIFT") {
+          const alreadyAssigned = normalizedAssignments.some(
+            (a) =>
+              a.staffId === staffId &&
+              a.templateId === targetTemplateId &&
+              a.dateIso === targetDateIso
+          );
+          if (alreadyAssigned) {
+            setDraggingId(null);
+            return;
+          }
+        }
         onAssignmentCreate(staffId, targetDateIso, targetTemplateId);
       }
       setDraggingId(null);
@@ -317,6 +330,21 @@ export default function CalendarView({
 
     const finalStaffId = targetStaffId ?? dragged.staffId;
     const finalTemplateId = targetTemplateId ?? dragged.templateId;
+
+    // Prevent duplicate assignment in shift mode
+    if (viewMode === "SHIFT") {
+      const alreadyAssigned = normalizedAssignments.some(
+        (a) =>
+          a.id !== draggingId &&
+          a.staffId === finalStaffId &&
+          a.templateId === finalTemplateId &&
+          a.dateIso === targetDateIso
+      );
+      if (alreadyAssigned) {
+        setDraggingId(null);
+        return;
+      }
+    }
 
     onAssignmentUpdate(
       draggingId,
