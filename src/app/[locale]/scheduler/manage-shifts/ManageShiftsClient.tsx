@@ -1,9 +1,9 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState } from "react";
 import { useTranslations } from "next-intl";
 import { useSearchParams } from "next/navigation";
-import { useQueryClient, QueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, QueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -24,11 +24,6 @@ import { Pencil } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
-
-type Department = {
-  id: string;
-  name: string;
-};
 
 type ShiftTemplate = {
   id: string;
@@ -60,35 +55,25 @@ export default function ManageShiftsClient({
   const t = useTranslations("ManageShifts");
   const qc = useQueryClient();
 
+  const { data: departments = [], isLoading: loading } = useQuery({
+    queryKey: ["departments"],
+    queryFn: async () => {
+      const res = await fetch("/api/departments");
+      if (!res.ok) throw new Error("Failed to load departments");
+      const data = await res.json();
+      return data.departments || [];
+    },
+    staleTime: 5 * 60 * 1000, // 5 minutes
+  });
+
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [departments, setDepartments] = useState<Department[]>([]);
   const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
-  const [loading, setLoading] = useState(true);
 
   // Initialize selected department from URL or default
   useEffect(() => {
     const deptId = searchParams.get("departmentId") || departmentId;
     setSelectedDepartmentId(deptId);
   }, [searchParams, departmentId]);
-
-  // Load departments
-  useEffect(() => {
-    const loadDepartments = async () => {
-      try {
-        const res = await fetch("/api/departments");
-        if (!res.ok) throw new Error("Failed to load departments");
-        const data = await res.json();
-        setDepartments(data.departments || []);
-      } catch (error) {
-        console.error(error);
-        toast.error(t("departments.loadError"));
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    loadDepartments();
-  }, [t]);
 
   if (loading) {
     return (
@@ -143,8 +128,6 @@ function ShiftTemplatesTab({
   qc: QueryClient;
 }) {
   const t = useTranslations("ManageShifts");
-  const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [isCreating, setIsCreating] = useState(false);
   const [cascadeModal, setCascadeModal] = useState<{
@@ -162,27 +145,18 @@ function ShiftTemplatesTab({
     templateId: string | null;
   }>({ show: false, templateId: null });
 
-  const loadTemplates = useCallback(async () => {
-    try {
-      setLoading(true);
+  const { data: templates = [], isLoading: loading } = useQuery({
+    queryKey: ["shift-templates", departmentId],
+    queryFn: async () => {
       const res = await fetch(
         `/api/shift-templates?departmentId=${departmentId}`
       );
       if (!res.ok) throw new Error("Failed to load templates");
       const data = await res.json();
-      setTemplates(data.templates || []);
-    } catch (error) {
-      console.error(error);
-      toast.error(t("templates.loadError"));
-    } finally {
-      setLoading(false);
-    }
-  }, [departmentId, t]);
-
-  // Load templates
-  useEffect(() => {
-    loadTemplates();
-  }, [loadTemplates]);
+      return data.templates || [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
   const handleCascadeDelete = async (
     templateId: string,
@@ -204,7 +178,9 @@ function ShiftTemplatesTab({
         toast.error(t("templates.deleteError"));
         throw new Error(msg);
       }
-      await loadTemplates();
+      await qc.invalidateQueries({
+        queryKey: ["shift-templates", departmentId],
+      });
       await qc.invalidateQueries({ queryKey: ["schedules"] });
       await qc.invalidateQueries({ queryKey: ["schedule"] });
       setCascadeModal({ show: false, templateId: null });
@@ -264,7 +240,7 @@ function ShiftTemplatesTab({
                   </tr>
                 </thead>
                 <tbody>
-                  {filteredTemplates.map((template) => (
+                  {filteredTemplates.map((template: ShiftTemplate) => (
                     <ShiftTemplateRow
                       key={template.id}
                       template={template}
@@ -296,7 +272,9 @@ function ShiftTemplatesTab({
                             toast.error(t("templates.updateError"));
                             throw new Error(msg);
                           }
-                          await loadTemplates();
+                          await qc.invalidateQueries({
+                            queryKey: ["shift-templates", departmentId],
+                          });
                           setEditingId(null);
                           toast.success(t("templates.updateSuccess"));
                         } catch (error) {
@@ -352,7 +330,9 @@ function ShiftTemplatesTab({
                 toast.error(t("templates.createError"));
                 throw new Error(msg);
               }
-              await loadTemplates();
+              await qc.invalidateQueries({
+                queryKey: ["shift-templates", departmentId],
+              });
               setIsCreating(false);
               toast.success(t("templates.createSuccess"));
             } catch (error) {
@@ -412,7 +392,9 @@ function ShiftTemplatesTab({
                 throw new Error("Failed to delete template");
               }
 
-              await loadTemplates();
+              await qc.invalidateQueries({
+                queryKey: ["shift-templates", departmentId],
+              });
               await qc.invalidateQueries({ queryKey: ["schedules"] });
               await qc.invalidateQueries({ queryKey: ["schedule"] });
               toast.success(t("templates.deleteSuccess"));
@@ -436,9 +418,6 @@ function ShiftDemandsTab({
   qc: QueryClient;
 }) {
   const t = useTranslations("ManageShifts");
-  const [demands, setDemands] = useState<ShiftDemand[]>([]);
-  const [templates, setTemplates] = useState<ShiftTemplate[]>([]);
-  const [loading, setLoading] = useState(true);
   const [startDate, setStartDate] = useState(() => {
     const today = new Date();
     return today.toISOString().split("T")[0];
@@ -528,7 +507,9 @@ function ShiftDemandsTab({
           departmentId,
           items: dates.map((date) => ({
             date,
-            templateCode: templates.find((t) => t.id === templateId)!.code,
+            templateCode: templates.find(
+              (template: ShiftTemplate) => template.id === templateId
+            )!.code,
             required: value,
           })),
         }),
@@ -538,7 +519,10 @@ function ShiftDemandsTab({
         throw new Error(err.error || "Failed to save demand");
       }
       toast.success(t("demands.applyRowSuccess"));
-      await loadData();
+      await qc.invalidateQueries({
+        queryKey: ["shift-demands", departmentId],
+      });
+
       await qc.invalidateQueries({ queryKey: ["schedules"] });
       await qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
@@ -574,7 +558,9 @@ function ShiftDemandsTab({
           mode: "merge",
           items: changes.map((date) => ({
             date,
-            templateCode: templates.find((t) => t.id === templateId)!.code,
+            templateCode: templates.find(
+              (template: ShiftTemplate) => template.id === templateId
+            )!.code,
             required: drafts[date] ?? 0,
           })),
         }),
@@ -586,7 +572,10 @@ function ShiftDemandsTab({
       }
 
       toast.success(t("demands.saveCellsSuccess"));
-      await loadData();
+      await qc.invalidateQueries({
+        queryKey: ["shift-demands", departmentId],
+      });
+
       await qc.invalidateQueries({ queryKey: ["schedules"] });
       await qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
@@ -598,41 +587,36 @@ function ShiftDemandsTab({
     }
   };
 
-  const loadData = useCallback(async () => {
-    try {
-      setLoading(true);
-      const [demandsRes, templatesRes] = await Promise.all([
-        fetch(
-          `/api/shift-demands?departmentId=${departmentId}&dateFrom=${startDate}&dateTo=${endDate}`
-        ),
-        fetch(`/api/shift-templates?departmentId=${departmentId}`),
-      ]);
-
-      if (!demandsRes.ok || !templatesRes.ok)
-        throw new Error("Failed to load data");
-
-      const demandsData = await demandsRes.json();
-      const templatesData = await templatesRes.json();
-
-      setDemands(
-        (demandsData.demands || []).map((d: ShiftDemand) => ({
-          ...d,
-          date: new Date(d.date).toISOString().slice(0, 10),
-        }))
+  const { data: templates = [], isLoading: templatesLoading } = useQuery({
+    queryKey: ["shift-templates", departmentId],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/shift-templates?departmentId=${departmentId}`
       );
-      setTemplates(templatesData.templates || []);
-    } catch (error) {
-      console.error(error);
-      toast.error(t("demands.loadError"));
-    } finally {
-      setLoading(false);
-    }
-  }, [departmentId, startDate, endDate, t]);
+      if (!res.ok) throw new Error("Failed to load templates");
+      const data = await res.json();
+      return data.templates || [];
+    },
+    staleTime: 5 * 60 * 1000,
+  });
 
-  // Load data
-  useEffect(() => {
-    loadData();
-  }, [loadData]);
+  const { data: demands = [], isLoading: demandsLoading } = useQuery({
+    queryKey: ["shift-demands", departmentId, startDate, endDate],
+    queryFn: async () => {
+      const res = await fetch(
+        `/api/shift-demands?departmentId=${departmentId}&dateFrom=${startDate}&dateTo=${endDate}`
+      );
+      if (!res.ok) throw new Error("Failed to load demands");
+      const data = await res.json();
+      return (data.demands || []).map((d: ShiftDemand) => ({
+        ...d,
+        date: new Date(d.date).toISOString().slice(0, 10),
+      }));
+    },
+    placeholderData: (prev) => prev,
+  });
+
+  const loading = templatesLoading || demandsLoading;
 
   const filteredTemplates = templates;
 
@@ -647,7 +631,7 @@ function ShiftDemandsTab({
 
   const getDemandForDateAndTemplate = (date: string, templateId: string) => {
     return demands.find(
-      (d) => toYMD(d.date) === date && d.templateId === templateId
+      (d: ShiftDemand) => toYMD(d.date) === date && d.templateId === templateId
     );
   };
 
@@ -723,7 +707,7 @@ function ShiftDemandsTab({
                 </thead>
 
                 <tbody>
-                  {filteredTemplates.map((template) => {
+                  {filteredTemplates.map((template: ShiftTemplate) => {
                     return (
                       <tr
                         key={template.id}

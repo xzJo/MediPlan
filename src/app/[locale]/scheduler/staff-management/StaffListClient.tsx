@@ -22,10 +22,10 @@ import {
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import Link from "next/link";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 // Props passed from server component (page.tsx)
 interface StaffListClientProps {
-  initialItems: StaffItem[]; // initial staff list
   initialDepartments: Option[]; // departments for filters / selects
   initialLevels: Option[]; // levels for filters / selects
   initialCanInvite: boolean; // permission flag
@@ -33,7 +33,6 @@ interface StaffListClientProps {
 }
 
 export function StaffListClient({
-  initialItems,
   initialDepartments,
   initialLevels,
   initialCanInvite,
@@ -41,7 +40,16 @@ export function StaffListClient({
   const t = useTranslations("StaffList"); // i18n translations
 
   /** ====== MAIN STATE ====== */
-  const [items, setItems] = useState<StaffItem[]>(initialItems); // staff list
+  const { data: items = [] } = useQuery<StaffItem[]>({
+    queryKey: ["staff-list"],
+    queryFn: async (): Promise<StaffItem[]> => {
+      const res = await fetch("/api/staff");
+      if (!res.ok) throw new Error("Failed to load staff");
+      return res.json() as Promise<StaffItem[]>;
+    },
+    staleTime: 5 * 60 * 1000,
+  });
+  const queryClient = useQueryClient();
   const [deps] = useState<Option[]>(initialDepartments); // departments
   const [levels] = useState<Option[]>(initialLevels); // levels
   const [canInvite] = useState(initialCanInvite); // invite permission
@@ -189,32 +197,7 @@ export function StaffListClient({
     startTransition(async () => {
       const res = await updateStaffBulk(payload);
       if (res.ok) {
-        // Update local items list with new values
-        const nameBy = (arr: Option[], id?: string | null) =>
-          id ? arr.find((o) => o.id === id)?.name ?? null : null;
-
-        setItems((prev) =>
-          prev.map((it) => {
-            const upd = editMap[it.id];
-            if (!upd) return it;
-            return {
-              ...it,
-              name: upd.name,
-              role: upd.role,
-              staffId: upd.staffId || null,
-              email: upd.email.toLowerCase(),
-              phone: upd.phone || null,
-              experience:
-                upd.experience === "" || typeof upd.experience === "undefined"
-                  ? null
-                  : Number(upd.experience),
-              departmentId: upd.departmentId || null,
-              levelId: upd.levelId || null,
-              departmentName: nameBy(deps, upd.departmentId),
-              levelName: nameBy(levels, upd.levelId),
-            };
-          })
-        );
+        queryClient.invalidateQueries({ queryKey: ["staff-list"] });
         cancelEdit();
       }
     });
@@ -231,13 +214,14 @@ export function StaffListClient({
     startTransition(async () => {
       const res = await deleteStaffBulk(deleteIds);
       if (res.ok) {
-        // Remove deleted items locally
-        setItems((prev) => prev.filter((it) => !deleteIds.includes(it.id)));
+        queryClient.invalidateQueries({ queryKey: ["staff-list"] });
+
         setSelected((prev) => {
           const next = new Set(prev);
           deleteIds.forEach((id) => next.delete(id));
           return next;
         });
+
         setDeleteOpen(false);
         setDeleteIds([]);
       }
