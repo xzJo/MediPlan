@@ -7,7 +7,7 @@ interface AuthSideImageProps {
 }
 
 export default function AuthSideImage({
-  src = "/images/auth-side.png",
+  src = "/images/auth.jpg",
   alt = "Stethoscope with a red heart on white background",
   className = "",
 }: AuthSideImageProps) {
