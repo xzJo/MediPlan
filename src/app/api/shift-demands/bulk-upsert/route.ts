@@ -343,7 +343,9 @@ export async function POST(req: NextRequest) {
         await tx.$executeRawUnsafe(
           `
         UPDATE "shift_demands" sd
-        SET "required" = v.required
+        SET 
+          "required" = v.required,
+          "updatedAt" = now()
         FROM (
           VALUES
             ${valuesPlaceholders}
@@ -370,6 +372,22 @@ export async function POST(req: NextRequest) {
       { error: "Internal server error" },
       { status: 500 }
     );
+  }
+
+  // Log updatedAt for validation
+  if (toUpsert.length > 0) {
+    const sample = await prisma.shiftDemand.findUnique({
+      where: {
+        hospitalId_departmentId_date_templateId: {
+          hospitalId: toUpsert[0].hospitalId,
+          departmentId: toUpsert[0].departmentId,
+          date: toUpsert[0].date,
+          templateId: toUpsert[0].templateId,
+        },
+      },
+      select: { updatedAt: true },
+    });
+    console.log("Sample updatedAt after bulk upsert:", sample?.updatedAt);
   }
 
   return NextResponse.json({

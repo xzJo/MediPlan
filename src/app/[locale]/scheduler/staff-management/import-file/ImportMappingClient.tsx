@@ -264,7 +264,7 @@ export default function ImportMappingClient({
           toast.success(msg);
         }
       }
-      router.push("/staff-management");
+      router.push("/scheduler/staff-management");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : t("toasts.importFailed");
       toast.error(msg);

@@ -14,7 +14,7 @@ import LocaleToggle from "@/components/LocaleToggle";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import type { AppError } from "@/types/error";
-import { fromSupabase, fromApi } from "@/lib/error-map";
+import { fromApi } from "@/lib/error-map";
 import ErrorText from "@/components/ErrorText";
 import AuthSideImage from "@/components/AuthSideImage";
 
@@ -82,10 +82,10 @@ export function LoginClient() {
     // 3) Route by role (fallback to an i18n error if unknown)
     switch (json.role) {
       case "scheduler":
-        router.push("/scheduler");
+        router.push("/scheduler/staff-management");
         break;
       case "staff":
-        router.push("/staff");
+        router.push("/staff/schedules");
         break;
       default:
         setError({ code: "auth.unknown_role" });

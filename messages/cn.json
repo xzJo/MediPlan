@@ -154,7 +154,14 @@
     "updating": "更新中…",
     "success": "密码更新成功。您已退出登录。",
     "invalidSession": "无效或过期的链接。",
-    "checkingLink": "正在检查链接…"
+    "checkingLink": "正在检查链接…",
+    "passwordReqChar": "至少 8 个字符",
+    "passwordReqUppercase": "至少包含一个小写字母",
+    "passwordReqLowercase": "至少包含一个大写字母",
+    "passwordReqNum": "至少包含一个数字",
+    "resetPassword": "重置密码",
+    "resettingPassword": "正在重置密码…",
+    "passwordInvalid": "请先满足所有密码要求。"
   },
 
   "Unauthorized": {
@@ -287,7 +294,8 @@
       "unknown_role": "用户角色未知。",
       "invalid_password": "密码错误。",
       "email_not_exist": "邮箱不存在。",
-      "email_exists": "该邮箱地址已被注册，请使用其他邮箱或直接登录。"
+      "email_exists": "该邮箱地址已被注册，请使用其他邮箱或直接登录。",
+      "same_password": "新密码必须与当前密码不同。"
     },
     "reset": {
       "invalid_link": "链接无效或已过期。",
@@ -321,7 +329,8 @@
       "nameRequired": "姓名为必填项",
       "emailInvalid": "请输入有效的电子邮箱地址",
       "experienceMin": "工作年限不能小于 0",
-      "noRows": "没有可保存的行"
+      "noRows": "没有可保存的行",
+      "phoneLength": "电话号码长度有误"
     },
     "table": {
       "name": "姓名*",
@@ -892,11 +901,14 @@
       "generateBaselineTimeout": "生成基线超时，任务可能仍在后台运行。",
       "verifyStartHttp": "启动校验失败",
       "verificationTimeout": "校验超时，任务可能仍在后台运行。",
-      "verificationPollingFailed": "校验轮询失败：{message}",
-      "verificationFailed": "校验失败：{message}",
+      "verificationPollingFailed": "校验轮询失败",
+      "verificationFailed": "校验失败",
+      "applyInfeasible": "无法应用约束。",
       "applyStartHttp": "启动应用约束失败",
       "applyTimeout": "应用约束超时，任务可能仍在后台运行。",
       "applyPollingFailed": "应用约束轮询失败：{message}",
+      "applyNoJobId": "应用约束失败",
+      "applyFailed": "应用约束失败",
       "publishHttp": "发布失败",
       "publishFailed": "发布失败：{message}",
       "regenerateWithUnavailabilityFailed": "重新生成排班失败：{message}",
@@ -913,7 +925,8 @@
       "shift": "班次"
     },
     "labels": {
-      "onLeave": "请假"
+      "onLeave": "请假",
+      "unmet": " 不足"
     },
     "leaveKinds": {
       "fullDay": "全天",

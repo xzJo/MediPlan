@@ -1,4 +1,3 @@
-// apps/mediplan/app/schedules/[id]/draft/components/CalendarView.tsx
 "use client";
 
 import React, { useMemo, useState, useRef } from "react";
@@ -12,6 +11,13 @@ type CalendarLeave = {
   startDate: string | Date;
   endDate: string | Date | null;
   status: string;
+};
+
+// 1. Define the Shape of a Demand
+export type ShiftDemand = {
+  templateId: string;
+  date: string | Date;
+  required: number;
 };
 
 type CalendarViewMode = "STAFF" | "SHIFT";
@@ -31,6 +37,8 @@ type CalendarViewProps = {
   scheduleEndDate?: string | Date | null;
   viewMode?: CalendarViewMode;
   staff?: Array<{ id: string; name?: string }>;
+  // 2. Add the new prop
+  shiftDemands?: ShiftDemand[];
   onAssignmentUpdate?: (
     draggedId: string,
     targetDateIso: string,
@@ -60,6 +68,8 @@ export default function CalendarView({
   scheduleEndDate,
   viewMode = "SHIFT",
   staff = [],
+  // 3. Destructure the new prop
+  shiftDemands = [],
   onAssignmentUpdate,
   onAssignmentCreate,
   currentStaffId,
@@ -113,6 +123,27 @@ export default function CalendarView({
       }),
     [assignments]
   );
+
+  // 4. Create a Map for O(1) lookup of demands: "templateId:YYYY-MM-DD" -> required count
+  const demandsMap = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const d of shiftDemands) {
+      let dateIso: string;
+      const raw = d.date;
+
+      if (raw instanceof Date) {
+        dateIso = isoDay(raw);
+      } else if (typeof raw === "string") {
+        dateIso = raw.split("T")[0].split(" ")[0];
+      } else {
+        dateIso = isoDay(new Date(String(raw)));
+      }
+
+      const key = `${d.templateId}:${dateIso}`;
+      map.set(key, d.required);
+    }
+    return map;
+  }, [shiftDemands]);
 
   // Staff rows – just unique staffId + name (for STAFF view)
   const staffRows = useMemo(() => {
@@ -172,7 +203,6 @@ export default function CalendarView({
     const effectiveStart = scheduleRangeRef.current.start ?? null;
     const effectiveEnd = scheduleRangeRef.current.end ?? null;
 
-    // 1) If we have assignments, anchor the window to earliest assignment date
     if (hasAssignments) {
       const assignmentDates = normalizedAssignments
         .map((a) => a.dateIso)
@@ -192,7 +222,6 @@ export default function CalendarView({
       return result;
     }
 
-    // 2) No assignments yet, but we know (or remember) the schedule range
     if (effectiveStart) {
       const start = parseToDate(effectiveStart);
       start.setHours(0, 0, 0, 0);
@@ -217,7 +246,6 @@ export default function CalendarView({
       return arr;
     }
 
-    // 3) Fallback: nothing known – default to next Monday week
     const { start } = nextMondayRange(7);
     const arr: string[] = [];
     for (let i = 0; i < 7; i++) {
@@ -267,6 +295,19 @@ export default function CalendarView({
     if (draggingId.startsWith("new-staff-")) {
       const staffId = draggingId.replace("new-staff-", "");
       if (targetTemplateId && onAssignmentCreate) {
+        // Prevent duplicate assignment in shift mode
+        if (viewMode === "SHIFT") {
+          const alreadyAssigned = normalizedAssignments.some(
+            (a) =>
+              a.staffId === staffId &&
+              a.templateId === targetTemplateId &&
+              a.dateIso === targetDateIso
+          );
+          if (alreadyAssigned) {
+            setDraggingId(null);
+            return;
+          }
+        }
         onAssignmentCreate(staffId, targetDateIso, targetTemplateId);
       }
       setDraggingId(null);
@@ -289,6 +330,21 @@ export default function CalendarView({
 
     const finalStaffId = targetStaffId ?? dragged.staffId;
     const finalTemplateId = targetTemplateId ?? dragged.templateId;
+
+    // Prevent duplicate assignment in shift mode
+    if (viewMode === "SHIFT") {
+      const alreadyAssigned = normalizedAssignments.some(
+        (a) =>
+          a.id !== draggingId &&
+          a.staffId === finalStaffId &&
+          a.templateId === finalTemplateId &&
+          a.dateIso === targetDateIso
+      );
+      if (alreadyAssigned) {
+        setDraggingId(null);
+        return;
+      }
+    }
 
     onAssignmentUpdate(
       draggingId,
@@ -411,6 +467,18 @@ export default function CalendarView({
                       (a) => a.dateIso === iso && a.templateId === row.id
                     );
 
+                    // 5. Calculate demand status for this cell
+                    const demandKey = `${row.id}:${iso}`;
+                    const demandCount = demandsMap.get(demandKey);
+                    const assignedCount = cellAssignments.length;
+
+                    // Logic: Fulfilled if assigned >= required.
+                    // If no demand is set, treat as fulfilled (or just hide it).
+                    // Here we assume if demandCount is undefined, we hide it.
+                    // If demandCount is defined, we show it.
+                    const isFulfilled =
+                      demandCount !== undefined && assignedCount >= demandCount;
+
                     return (
                       <td
                         key={`${row.id}-${iso}`}
@@ -419,6 +487,17 @@ export default function CalendarView({
                         onDrop={() => void handleDrop(iso, null, row.id)}
                       >
                         <div className="space-y-1">
+                          {/* 6. Display Demand Indicator */}
+                          {demandCount !== undefined && demandCount > 0 && (
+                            <div
+                              className={`text-[10px] font-bold mb-1 ${
+                                isFulfilled ? "text-black" : "text-red-600"
+                              }`}
+                            >
+                              ({demandCount}){!isFulfilled && t("labels.unmet")}
+                            </div>
+                          )}
+
                           {cellAssignments.map((a) => {
                             const isCurrentStaff = a.staffId === currentStaffId;
 

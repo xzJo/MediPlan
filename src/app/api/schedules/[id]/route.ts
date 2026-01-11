@@ -159,7 +159,7 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
       },
     });
 
-    const latestStaffChangeAt = await prisma.staff.aggregate({
+    const latestStaffUpdatedAt = await prisma.staff.aggregate({
       where: {
         hospitalId: schedule.hospitalId,
         departmentId: schedule.departmentId,
@@ -169,7 +169,7 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
       },
     });
 
-    const latestShiftTemplateChangeAt = await prisma.shiftTemplate.aggregate({
+    const latestShiftTemplateUpdatedAt = await prisma.shiftTemplate.aggregate({
       where: {
         hospitalId: schedule.hospitalId,
         departmentId: schedule.departmentId,
@@ -179,10 +179,10 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
       },
     });
 
-    const latestShiftDemandChangeAt = await prisma.shiftDemand.aggregate({
+    const latestShiftDemandUpdatedAt = await prisma.shiftDemand.aggregate({
       where: {
-        hospitalId: schedule.hospitalId,
         departmentId: schedule.departmentId,
+        date: { gte: schedule.startDate, lte: schedule.endDate },
       },
       _max: {
         updatedAt: true,
@@ -200,12 +200,12 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
         latestUnavailabilityUpdatedAt._max.updatedAt?.toISOString() || null,
       latestVersionCreatedAt:
         schedule.versions[0]?.createdAt?.toISOString() || null,
-      latestStaffChangeAt:
-        latestStaffChangeAt._max.createdAt?.toISOString() || null,
-      latestShiftTemplateChangeAt:
-        latestShiftTemplateChangeAt._max.updatedAt?.toISOString() || null,
-      latestShiftDemandChangeAt:
-        latestShiftDemandChangeAt._max.updatedAt?.toISOString() || null,
+      latestStaffUpdatedAt:
+        latestStaffUpdatedAt._max.createdAt?.toISOString() || null,
+      latestShiftTemplateUpdatedAt:
+        latestShiftTemplateUpdatedAt._max.updatedAt?.toISOString() || null,
+      latestShiftDemandUpdatedAt:
+        latestShiftDemandUpdatedAt._max.updatedAt?.toISOString() || null,
     };
 
     return NextResponse.json(responseData);

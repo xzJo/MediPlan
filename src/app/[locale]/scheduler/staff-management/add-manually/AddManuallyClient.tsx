@@ -94,6 +94,14 @@ export default function AddManuallyClient({
   };
 
   const saveAll = () => {
+    const invalidPhone = rows.some(
+      (r) => r.phone && r.phone.length > 0 && r.phone.length < 6
+    );
+    if (invalidPhone) {
+      toast.error(t("validation.phoneLength"));
+      return;
+    }
+
     const parsed = StaffBulkSchema.safeParse(rows);
     if (!parsed.success) {
       console.error(parsed.error);
@@ -118,7 +126,7 @@ export default function AddManuallyClient({
             role: "STAFF",
           },
         ]);
-        router.push("/staff-management");
+        router.push("/scheduler/staff-management");
       } else {
         toast.error(t(res.messageKey) ?? t("toasts.saveFailed"));
       }
@@ -257,6 +265,7 @@ export default function AddManuallyClient({
                         updateRow(idx, { staffId: e.target.value })
                       }
                       placeholder={t("placeholders.internalId")}
+                      maxLength={30}
                     />
                   </td>
 
@@ -267,6 +276,7 @@ export default function AddManuallyClient({
                         updateRow(idx, { phone: e.target.value })
                       }
                       placeholder={t("placeholders.phone")}
+                      maxLength={15}
                     />
                   </td>
 
@@ -413,6 +423,7 @@ export default function AddManuallyClient({
                 value={r.staffId ?? ""}
                 onChange={(e) => updateRow(idx, { staffId: e.target.value })}
                 placeholder={t("placeholders.internalId")}
+                maxLength={30}
               />
 
               <Input
@@ -426,11 +437,12 @@ export default function AddManuallyClient({
                 value={r.phone ?? ""}
                 onChange={(e) => updateRow(idx, { phone: e.target.value })}
                 placeholder={t("placeholders.phone")}
+                maxLength={15}
               />
 
               <Input
                 type="number"
-                step="0.1"
+                step="1"
                 value={
                   typeof r.experience === "number" ? String(r.experience) : ""
                 }

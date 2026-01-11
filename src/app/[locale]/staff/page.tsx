@@ -1,15 +1,14 @@
 // app/staff/page.tsx
 "use client";
 
-import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useEffect } from "react";
+import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import Loader from "@/components/Loader";
-import RoleLandingClient from "../RoleLandingClient";
 
 export default function StaffDashboard() {
   const router = useRouter();
-  const [loading, setLoading] = useState(true);
+  const pathname = usePathname();
 
   useEffect(() => {
     const checkRole = async () => {
@@ -34,13 +33,12 @@ export default function StaffDashboard() {
         return;
       }
 
-      setLoading(false);
+      const target = `${pathname.replace(/\/$/, "")}/schedules`;
+      router.replace(target);
     };
 
     checkRole();
-  }, []);
+  }, [router, pathname]);
 
-  if (loading) return <Loader fullscreen />;
-
-  return <RoleLandingClient />;
+  return <Loader fullscreen />;
 }

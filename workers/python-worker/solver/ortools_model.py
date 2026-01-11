@@ -299,6 +299,18 @@ def solve_with_cpsat(
         for c in constraints:
             add_constraint_to_model(model, vars_map, c, helpers, debug, soft_penalties)
 
+    # Always enforce max one shift per day per staff (hard constraint)
+    for s in staff_list:
+        for date_iso in helpers["dates"]:
+            template_ids = helpers["date_to_templates"].get(date_iso, [])
+            vars_for_date = [
+                vars_map[(s["id"], date_iso, tid)]
+                for tid in template_ids
+                if (s["id"], date_iso, tid) in vars_map
+            ]
+            if vars_for_date:
+                model.Add(sum(vars_for_date) <= 1)
+
     # Always enforce balance constraints as soft
     add_constraint_to_model(model, vars_map, {"constraintKey": "BALANCE_NIGHT_SHIFTS", "priority": "SOFT", "weight": 1, "scope": {}, "id": "always_balance_night"}, helpers, debug, soft_penalties)
     add_constraint_to_model(model, vars_map, {"constraintKey": "BALANCE_TOTAL_SHIFTS", "priority": "SOFT", "weight": 1, "scope": {}, "id": "always_balance_total"}, helpers, debug, soft_penalties)

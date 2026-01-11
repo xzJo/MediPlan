@@ -101,7 +101,6 @@ export async function middleware(request: NextRequest) {
   }
 
   const protectedRoutes = [
-    { prefix: "/staff-management", allowed: ["scheduler"] },
     { prefix: "/scheduler", allowed: ["scheduler"] },
     { prefix: "/staff", allowed: ["staff"] },
   ];

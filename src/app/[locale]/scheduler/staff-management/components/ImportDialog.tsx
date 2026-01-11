@@ -80,7 +80,7 @@ export function ImportDialog({
       setFileToImport(null);
 
       router.push(
-        `/${locale}/staff-management/import-file?uploadId=${data.uploadId}`
+        `/${locale}/scheduler/staff-management/import-file?uploadId=${data.uploadId}`
       );
     } catch (e: unknown) {
       if (e instanceof Error) {

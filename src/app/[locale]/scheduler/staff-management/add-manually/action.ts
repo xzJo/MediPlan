@@ -53,7 +53,7 @@ export async function createStaffBulk(rows: unknown) {
       )
     );
 
-    revalidatePath("/[locale]/staff-management/add-manually");
+    revalidatePath("/[locale]/scheduler/staff-management/add-manually");
 
     return {
       ok: true,

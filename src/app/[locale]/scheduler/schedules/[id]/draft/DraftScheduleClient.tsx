@@ -55,6 +55,12 @@ type DraftScheduleClientProps = {
   autoGenerateFlag?: string | null;
 };
 
+type ShiftDemand = {
+  templateId: string;
+  date: string;
+  required: number;
+};
+
 /** Client component */
 export default function DraftScheduleClient({
   scheduleId,
@@ -99,6 +105,8 @@ export default function DraftScheduleClient({
 
   // Calendar view mode (by staff / by shift)
   const [viewMode, setViewMode] = useState<CalendarViewMode>("SHIFT");
+
+  const [shiftDemands, setShiftDemands] = useState<ShiftDemand[]>([]);
 
   // Local state for current assignments
   const [currentAssignments, setCurrentAssignments] = useState<Assignment[]>(
@@ -260,17 +268,66 @@ export default function DraftScheduleClient({
       }[];
       assignments?: Assignment[];
       latestUnavailabilityUpdatedAt?: string;
-      latestStaffChangeAt?: string;
-      latestShiftTemplateChangeAt?: string;
-      latestShiftDemandChangeAt?: string;
+      latestStaffUpdatedAt?: string;
+      latestShiftTemplateUpdatedAt?: string;
+      latestShiftDemandUpdatedAt?: string;
     }) ?? {};
+
+  const scheduleDepartmentId = scheduleData.departmentId;
+  const scheduleStartDate = scheduleData.startDate;
+  const scheduleEndDate = scheduleData.endDate;
+
+  useEffect(() => {
+    // Only fetch if we have the necessary scope info
+    if (!scheduleDepartmentId || !scheduleStartDate || !scheduleEndDate) return;
+
+    let cancelled = false;
+
+    const fetchDemands = async () => {
+      if (!scheduleDepartmentId || !scheduleStartDate || !scheduleEndDate)
+        return;
+
+      try {
+        const formattedStart = scheduleStartDate.includes("T")
+          ? scheduleStartDate.split("T")[0]
+          : scheduleStartDate;
+        const formattedEnd = scheduleEndDate.includes("T")
+          ? scheduleEndDate.split("T")[0]
+          : scheduleEndDate;
+
+        const params = new URLSearchParams({
+          departmentId: scheduleDepartmentId,
+          dateFrom: formattedStart,
+          dateTo: formattedEnd,
+        });
+
+        const res = await fetch(`/api/shift-demands?${params.toString()}`);
+
+        if (res.ok) {
+          const data = await res.json();
+          if (!cancelled && data.demands) {
+            setShiftDemands(data.demands);
+          }
+        } else {
+          // Optional: Log API errors
+          console.error("Fetch demands failed", res.status);
+        }
+      } catch (error) {
+        console.error("Failed to fetch shift demands", error);
+      }
+    };
+
+    fetchDemands();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [scheduleDepartmentId, scheduleStartDate, scheduleEndDate]);
 
   const isVersionStaleDueToUnavailability = useMemo(() => {
     const latestUnavailabilityUpdatedAt =
       scheduleData.latestUnavailabilityUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    console.log("latest", latestUnavailabilityUpdatedAt);
-    console.log("selected", selectedVersionCreatedAt);
 
     if (!latestUnavailabilityUpdatedAt || !selectedVersionCreatedAt) {
       return false;
@@ -287,55 +344,61 @@ export default function DraftScheduleClient({
   }, [scheduleData.latestUnavailabilityUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStaleDueToStaff = useMemo(() => {
-    const latestStaffChangeAt = scheduleData.latestStaffChangeAt;
+    const latestStaffUpdatedAt = scheduleData.latestStaffUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestStaffChangeAt || !selectedVersionCreatedAt) {
+    if (!latestStaffUpdatedAt || !selectedVersionCreatedAt) {
       return false;
     }
-    const latestDate = new Date(latestStaffChangeAt);
+    const latestDate = new Date(latestStaffUpdatedAt);
     const versionDate = new Date(selectedVersionCreatedAt);
     if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
       return false;
     }
     return latestDate > versionDate;
-  }, [scheduleData.latestStaffChangeAt, selectedVersion?.createdAt]);
+  }, [scheduleData.latestStaffUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStaleDueToShiftTemplates = useMemo(() => {
-    const latestShiftTemplateChangeAt =
-      scheduleData.latestShiftTemplateChangeAt;
+    const latestShiftTemplateUpdatedAt =
+      scheduleData.latestShiftTemplateUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestShiftTemplateChangeAt || !selectedVersionCreatedAt) {
+    if (!latestShiftTemplateUpdatedAt || !selectedVersionCreatedAt) {
       return false;
     }
-    const latestDate = new Date(latestShiftTemplateChangeAt);
+    const latestDate = new Date(latestShiftTemplateUpdatedAt);
     const versionDate = new Date(selectedVersionCreatedAt);
     if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
       return false;
     }
     return latestDate > versionDate;
-  }, [scheduleData.latestShiftTemplateChangeAt, selectedVersion?.createdAt]);
+  }, [scheduleData.latestShiftTemplateUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStaleDueToShiftDemands = useMemo(() => {
-    const latestShiftDemandChangeAt = scheduleData.latestShiftDemandChangeAt;
+    const latestShiftDemandUpdatedAt = scheduleData.latestShiftDemandUpdatedAt;
     const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestShiftDemandChangeAt || !selectedVersionCreatedAt) {
+
+    if (!latestShiftDemandUpdatedAt || !selectedVersionCreatedAt) {
       return false;
     }
-    const latestDate = new Date(latestShiftDemandChangeAt);
+    const latestDate = new Date(latestShiftDemandUpdatedAt);
     const versionDate = new Date(selectedVersionCreatedAt);
     if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
       return false;
     }
-    return latestDate > versionDate;
-  }, [scheduleData.latestShiftDemandChangeAt, selectedVersion?.createdAt]);
+    const result = latestDate > versionDate;
+    return result;
+  }, [scheduleData.latestShiftDemandUpdatedAt, selectedVersion?.createdAt]);
 
   const isVersionStale = useMemo(() => {
-    return (
+    const result =
       isVersionStaleDueToUnavailability ||
       isVersionStaleDueToStaff ||
       isVersionStaleDueToShiftTemplates ||
-      isVersionStaleDueToShiftDemands
+      isVersionStaleDueToShiftDemands;
+    console.log(
+      "[DraftScheduleClient staleness] isVersionStale result:",
+      result
     );
+    return result;
   }, [
     isVersionStaleDueToUnavailability,
     isVersionStaleDueToStaff,
@@ -1093,7 +1156,6 @@ export default function DraftScheduleClient({
         console.log(
           "applyConstraintsAndWait: no VERIFIED constraints, skipping apply step."
         );
-        // make sure UI state is not stuck in 'applying'
         setIsApplying(false);
         resolve();
         return;
@@ -1113,12 +1175,21 @@ export default function DraftScheduleClient({
           }
         );
 
+        const body = await res.json().catch(() => ({}));
+
         if (!res.ok) {
-          const body = await res.json().catch(() => ({}));
           const errMsg =
             body?.error ?? t("errors.applyStartHttp", { status: res.status });
+          console.log(errMsg);
           setIsApplying(false);
           reject(new Error(errMsg));
+          return;
+        }
+
+        const returnedJobId = body.jobId as string | undefined;
+        if (!returnedJobId) {
+          setIsApplying(false);
+          reject(new Error(t("errors.applyNoJobId")));
           return;
         }
 
@@ -1127,7 +1198,6 @@ export default function DraftScheduleClient({
         const timeoutMs = 120_000; // 2 minutes
         const startTime = Date.now();
 
-        // clear prior poll if any
         if (pollRef.current) {
           window.clearInterval(pollRef.current);
           pollRef.current = null;
@@ -1135,71 +1205,51 @@ export default function DraftScheduleClient({
 
         const poll = async () => {
           try {
-            // Refetch constraints and versions
-            const result = await constraintsQuery.refetch?.();
-            const versionsResult = await versionsQuery.refetch?.();
-
-            // Log the refetched data
-            const polledData =
-              (result?.data as ConstraintsQueryResult) ??
-              (constraintsQuery.data as ConstraintsQueryResult);
-            let polledConstraints: DynamicConstraint[] = [];
-            if (!polledData) polledConstraints = [];
-            else if (Array.isArray(polledData)) polledConstraints = polledData;
-            else if (
-              typeof polledData === "object" &&
-              "constraints" in polledData
-            ) {
-              polledConstraints = Object.values(
-                (polledData as { constraints: DynamicConstraint[] })
-                  .constraints ?? []
+            const jobRes = await fetch(`/api/jobs/${returnedJobId}`);
+            if (!jobRes.ok) {
+              // Non-200 from job endpoint, keep polling until timeout
+              console.warn(
+                "Job status endpoint returned non-OK",
+                jobRes.status
               );
-            }
+            } else {
+              const jobJson = await jobRes.json();
+              const status: string | undefined = jobJson?.result?.status;
+              const feasibility: boolean | undefined =
+                jobJson?.result?.feasible;
 
-            // Check versions
-            const freshVersions =
-              (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
+              const handleJobCompletion = async (isFeasible: boolean) => {
+                if (pollRef.current) {
+                  window.clearTimeout(pollRef.current);
+                  pollRef.current = null;
+                }
+                setIsApplying(false);
 
-            // Only look at the constraints we attempted to apply
-            const relevant = polledConstraints.filter((c) =>
-              constraintIds.includes(c.id)
-            );
+                if (isFeasible) {
+                  const versionsResult = await versionsQuery.refetch?.();
+                  const freshVersions =
+                    (versionsResult?.data as ScheduleVersion[] | undefined) ??
+                    [];
+                  const latestVersion = pickLatestVersion(freshVersions);
+                  if (latestVersion) {
+                    setSelectedVersion(latestVersion);
+                  }
+                }
 
-            const selectNewestVersion = () => {
-              const freshVersions =
-                (versionsResult?.data as ScheduleVersion[] | undefined) ?? [];
-              const latestVersion = pickLatestVersion(freshVersions);
-              if (latestVersion) {
-                setSelectedVersion(latestVersion);
+                await constraintsQuery.refetch?.();
+                resolve();
+              };
+
+              if (feasibility === true) {
+                await handleJobCompletion(true);
+                return;
               }
-            };
 
-            // If for some reason we can't find them anymore, just stop polling
-            if (relevant.length === 0) {
-              if (pollRef.current) {
-                window.clearTimeout(pollRef.current);
-                pollRef.current = null;
+              if (status === "infeasible") {
+                toast.warning(t("errors.applyInfeasible"));
+                await handleJobCompletion(false);
+                return;
               }
-              setIsApplying(false);
-              selectNewestVersion();
-              resolve();
-              return;
-            }
-
-            // Check if all those constraints have left VERIFIED status
-            const allNoLongerVerified = relevant.every(
-              (c) => c.status !== "VERIFIED"
-            );
-
-            if (allNoLongerVerified) {
-              if (pollRef.current) {
-                window.clearTimeout(pollRef.current);
-                pollRef.current = null;
-              }
-              setIsApplying(false);
-              selectNewestVersion();
-              resolve();
-              return;
             }
 
             // Timeout handling
@@ -1212,6 +1262,7 @@ export default function DraftScheduleClient({
               reject(new Error(t("errors.applyTimeout")));
               return;
             }
+
             // Continue polling
             pollRef.current = window.setTimeout(poll, pollInterval);
           } catch (err) {
@@ -1221,17 +1272,10 @@ export default function DraftScheduleClient({
               pollRef.current = null;
             }
             setIsApplying(false);
-            reject(
-              new Error(
-                t("errors.applyPollingFailed", {
-                  message: msg,
-                })
-              )
-            );
+            reject(new Error(t("errors.applyPollingFailed", { message: msg })));
           }
         };
 
-        // Kick off the polling loop
         pollRef.current = window.setTimeout(poll, pollInterval);
       } catch (err) {
         setIsApplying(false);
@@ -1596,24 +1640,28 @@ export default function DraftScheduleClient({
         </div>
       </div>
 
-      {isVersionStale && (
-        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            {t("alerts.changeDetection.message")}{" "}
-            <span className="font-semibold"> {currentVersionLabel}</span>
+      {isVersionStale &&
+        (console.log("Alert rendered because isVersionStale is true"),
+        (
+          <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+            <div>
+              {t("alerts.changeDetection.message")}{" "}
+              <span className="font-semibold"> {currentVersionLabel}</span>
+            </div>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={handleRegenerateWithNewUnavailability}
+              disabled={
+                generating || isApplying || isVerifying || isInterpreting
+              }
+            >
+              {generating
+                ? t("alerts.changeDetection.buttonBusy")
+                : t("alerts.changeDetection.buttonIdle")}
+            </Button>
           </div>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={handleRegenerateWithNewUnavailability}
-            disabled={generating || isApplying || isVerifying || isInterpreting}
-          >
-            {generating
-              ? t("alerts.changeDetection.buttonBusy")
-              : t("alerts.changeDetection.buttonIdle")}
-          </Button>
-        </div>
-      )}
+        ))}
 
       {/* Main Panels */}
       <div className="flex flex-col gap-6 xl:flex-row mt-4">
@@ -1726,6 +1774,7 @@ export default function DraftScheduleClient({
               scheduleEndDate={scheduleData.endDate}
               viewMode={viewMode}
               staff={scheduleData.staff ?? []}
+              shiftDemands={shiftDemands}
               onAssignmentUpdate={handleAssignmentUpdate}
               onAssignmentCreate={handleAssignmentCreate}
               onAssignmentDelete={handleAssignmentDelete}

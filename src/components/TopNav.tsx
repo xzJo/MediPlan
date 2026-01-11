@@ -3,7 +3,7 @@
 
 import { useState, useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
-import { useTranslations } from "next-intl";
+import { useLocale, useTranslations } from "next-intl";
 import { Link } from "@/i18n/navigation";
 import { Menu, X } from "lucide-react";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -25,7 +25,7 @@ type NavLink = {
 
 interface UserProfile {
   name: string;
-  role: "admin" | "staff" | "scheduler";
+  role: "staff" | "scheduler";
 }
 
 function stripLocale(path: string) {
@@ -63,6 +63,7 @@ function TopNavSkeleton() {
 
 export function TopNav() {
   const t = useTranslations("TopNav");
+  const locale = useLocale();
 
   const [menuOpen, setMenuOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfile | null>(null);
@@ -71,10 +72,8 @@ export function TopNav() {
 
   // Role-based navigation
   const roleLinks: Record<UserProfile["role"], NavLink[]> = {
-    admin: [{ href: "/staff-management", label: t("staff") }],
-
     scheduler: [
-      { href: "/staff-management", label: t("staff") },
+      { href: "/scheduler/staff-management", label: t("staff") },
       { href: "/scheduler/leave-approvals", label: t("leaveApprovals") },
       { href: "/scheduler/manage-shifts", label: t("manageShifts") },
       { href: "/scheduler/schedules", label: t("schedules") },
@@ -111,7 +110,7 @@ export function TopNav() {
 
   const handleLogout = async () => {
     await supabase.auth.signOut();
-    router.replace("/login");
+    window.location.href = `/${locale}/login`;
   };
 
   if (!profile) {
@@ -180,13 +179,6 @@ export function TopNav() {
                 {profile.name || t("myAccount")}
               </DropdownMenuLabel>
               <DropdownMenuSeparator />
-              {profile.role === "admin" && (
-                <DropdownMenuItem asChild>
-                  <Link href="/admin/manage-hospital">
-                    {t("manageHospital")}
-                  </Link>
-                </DropdownMenuItem>
-              )}
               {profile.role === "scheduler" && (
                 <DropdownMenuItem asChild>
                   <Link href="/scheduler/manage-department">

@@ -1,17 +1,14 @@
 // app/[locale]/staff-management/page.tsx
 import { Locale } from "next-intl";
 import { StaffListClient } from "./StaffListClient";
-import {
-  fetchStaffList,
-  fetchDepartmentsAndLevels,
-  fetchViewerPerms,
-} from "./actions";
-import { StaffItem, Option } from "./types";
+import { fetchDepartmentsAndLevels, fetchViewerPerms } from "./actions";
 import { getTranslations } from "next-intl/server";
 
 interface StaffListPageProps {
   params?: Promise<{ locale: string }>;
 }
+
+export const revalidate = 300;
 
 export default async function StaffListPage({ params }: StaffListPageProps) {
   const resolvedParams = await (params ??
@@ -21,20 +18,15 @@ export default async function StaffListPage({ params }: StaffListPageProps) {
 
   try {
     // Fetch all initial data in parallel
-    const [staffList, meta, perms] = await Promise.all([
-      fetchStaffList(),
+    const [meta, perms] = await Promise.all([
       fetchDepartmentsAndLevels(),
       fetchViewerPerms(),
     ]);
 
-    const departments: Option[] = meta.departments;
-    const levels: Option[] = meta.levels;
-
     return (
       <StaffListClient
-        initialItems={staffList as StaffItem[]}
-        initialDepartments={departments}
-        initialLevels={levels}
+        initialDepartments={meta.departments}
+        initialLevels={meta.levels}
         initialCanInvite={perms.canInvite}
         locale={locale}
       />

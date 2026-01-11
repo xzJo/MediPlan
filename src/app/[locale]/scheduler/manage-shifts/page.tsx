@@ -1,5 +1,3 @@
-// NO "use client" here
-
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
