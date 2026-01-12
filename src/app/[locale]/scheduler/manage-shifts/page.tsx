@@ -1,67 +1,63 @@
-import { createServerClient } from "@supabase/ssr";
-import { cookies } from "next/headers";
+// app/[locale]/scheduler/manage-shifts/page.tsx
+import { getUser } from "@/lib/get-user";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
-import ManageShiftsClient from "./ManageShiftsClient"; // client component
+import ManageShiftsClient from "./ManageShiftsClient";
 
 export const runtime = "nodejs";
 
 export default async function ManageShiftsPage() {
-  const cookieStore = await cookies();
+  const userData = await getUser();
 
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        get: (name: string) => cookieStore.get(name)?.value,
-        set: (name: string, value: string, options) => {
-          cookieStore.set({ name, value, ...options });
-        },
-        remove: (name: string, options) => {
-          cookieStore.set({ name, value: "", ...options });
+  if (!userData?.profile?.hospitalId || userData.profile.role !== "scheduler") {
+    return redirect("/unauthorized");
+  }
+
+  const { hospitalId } = userData.profile;
+
+  const today = new Date();
+  const nextWeek = new Date(today);
+  nextWeek.setDate(today.getDate() + 6);
+
+  const dateFrom = today.toISOString().split("T")[0];
+  const dateTo = nextWeek.toISOString().split("T")[0];
+
+  const [department, templatesRaw, demandsRaw] = await Promise.all([
+    prisma.department.findFirst({
+      where: { hospitalId },
+      select: { id: true },
+    }),
+    prisma.shiftTemplate.findMany({
+      where: { hospitalId },
+      orderBy: { code: "asc" },
+    }),
+    prisma.shiftDemand.findMany({
+      where: {
+        hospitalId,
+        date: {
+          gte: new Date(dateFrom),
+          lte: new Date(dateTo),
         },
       },
-    }
+      orderBy: [{ date: "asc" }],
+    }),
+  ]);
+
+  if (!department) {
+    return (
+      <div className="p-6 text-muted-foreground">No department found.</div>
+    );
+  }
+
+  const templates = JSON.parse(JSON.stringify(templatesRaw));
+  const demands = JSON.parse(JSON.stringify(demandsRaw));
+
+  return (
+    <ManageShiftsClient
+      departmentId={department.id}
+      initialTemplates={templates}
+      initialDemands={demands}
+      initialDateRange={{ from: dateFrom, to: dateTo }}
+    />
   );
-
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
-
-  if (!session) {
-    redirect("/login");
-  }
-
-  const profile = await prisma.profile.findUnique({
-    where: { id: session.user.id },
-    select: { role: true, staff: { select: { departmentId: true } } },
-  });
-
-  if (!profile || profile.role !== "scheduler") {
-    // Simple server-rendered unauthorized fallback
-    return (
-      <div className="p-6">
-        <h1 className="text-xl font-semibold">Unauthorized</h1>
-        <p className="text-muted-foreground">
-          You must be a scheduler to access this page.
-        </p>
-      </div>
-    );
-  }
-
-  const departmentId = profile.staff?.departmentId;
-  if (!departmentId) {
-    return (
-      <div className="p-6">
-        <h1 className="text-xl font-semibold">No Department</h1>
-        <p className="text-muted-foreground">
-          Your profile is not linked to a department.
-        </p>
-      </div>
-    );
-  }
-
-  // Hand off to the client UI
-  return <ManageShiftsClient departmentId={departmentId} />;
 }

@@ -4,6 +4,8 @@ import { getUser } from "@/lib/get-user";
 import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 
+export const runtime = "nodejs";
+
 interface StaffListPageProps {
   params: Promise<{ locale: string }>;
 }

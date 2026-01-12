@@ -4,6 +4,8 @@ import { prisma } from "@/lib/prisma";
 import { redirect } from "next/navigation";
 import LeaveApprovalsClient from "./LeaveApprovalsClient";
 
+export const runtime = "nodejs";
+
 export default async function LeaveApprovalsPage() {
   const userData = await getUser();
   if (!userData?.profile?.hospitalId) return redirect("/login");

@@ -592,7 +592,9 @@
       "noTemplates": "该部门暂无班次模板。",
       "edit": "编辑",
       "delete": "删除",
+      "deleting": "删除中…",
       "save": "保存",
+      "saving": "保存中…",
       "cancel": "取消",
       "confirmDelete": "您确定要删除此模板吗？",
       "cascadeDeleteTitle": "删除模板",
@@ -625,7 +627,9 @@
       "applyRowSuccess": "整行排班需求更新成功。",
       "applyRowError": "更新行需求失败。",
       "saveCellsSuccess": "排班需求修改已保存。",
-      "saveCellsError": "保存排班需求修改失败。"
+      "saveCellsError": "保存排班需求修改失败。",
+      "save": "保存",
+      "saving": "保存中…"
     },
     "common": {
       "actions": "操作",

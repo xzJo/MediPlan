@@ -598,7 +598,9 @@
       "noTemplates": "No shift templates found for this department.",
       "edit": "Edit",
       "delete": "Delete",
+      "deleting": "Deleting…",
       "save": "Save",
+      "saving": "Saving…",
       "cancel": "Cancel",
       "confirmDelete": "Are you sure you want to delete this template?",
       "cascadeDeleteTitle": "Delete template",
@@ -630,8 +632,10 @@
       "loadError": "Failed to load shift demands data.",
       "applyRowSuccess": "Shift demands for the row updated successfully.",
       "applyRowError": "Failed to update row demands.",
-      "saveCellsSuccess": "Shift demand changes saved successfully.",
-      "saveCellsError": "Failed to save shift demand changes."
+      "saveCellsSuccess": "Shift demand saved successfully.",
+      "saveCellsError": "Failed to save shift demand changes.",
+      "save": "Save",
+      "saving": "Saving…"
     },
     "common": {
       "actions": "Actions",
