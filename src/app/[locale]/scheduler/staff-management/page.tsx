@@ -1,39 +1,73 @@
 // app/[locale]/staff-management/page.tsx
-import { Locale } from "next-intl";
 import { StaffListClient } from "./StaffListClient";
-import { fetchDepartmentsAndLevels, fetchViewerPerms } from "./actions";
-import { getTranslations } from "next-intl/server";
+import { getUser } from "@/lib/get-user";
+import { prisma } from "@/lib/prisma";
+import { redirect } from "next/navigation";
 
 interface StaffListPageProps {
-  params?: Promise<{ locale: string }>;
+  params: Promise<{ locale: string }>;
 }
 
 export const revalidate = 300;
 
 export default async function StaffListPage({ params }: StaffListPageProps) {
-  const resolvedParams = await (params ??
-    Promise.resolve({} as { locale?: string }));
-  const locale: Locale = (resolvedParams?.locale as Locale) ?? "cn";
-  const t = await getTranslations("StaffList");
+  const { locale } = await params;
 
-  try {
-    // Fetch all initial data in parallel
-    const [meta, perms] = await Promise.all([
-      fetchDepartmentsAndLevels(),
-      fetchViewerPerms(),
-    ]);
+  const userData = await getUser();
+  if (!userData?.profile?.hospitalId) redirect("/login");
 
-    return (
-      <StaffListClient
-        initialDepartments={meta.departments}
-        initialLevels={meta.levels}
-        initialCanInvite={perms.canInvite}
-        locale={locale}
-      />
-    );
-  } catch (error) {
-    // Handle server-side fetch errors
-    console.error("Failed to load staff data:", error);
-    return <div className="p-4 text-red-600">{t("loadFailed")}</div>;
-  }
+  const { hospitalId } = userData.profile;
+
+  const [staffRaw, departments, levels] = await Promise.all([
+    prisma.staff.findMany({
+      where: { hospitalId, role: "STAFF" },
+      orderBy: { name: "asc" },
+      select: {
+        id: true,
+        name: true,
+        role: true,
+        staffId: true,
+        email: true,
+        phone: true,
+        experience: true,
+        departmentId: true,
+        levelId: true,
+        department: { select: { name: true } },
+        level: { select: { name: true } },
+        invites: {
+          orderBy: { expiresAt: "desc" },
+          take: 1,
+          select: { status: true },
+        },
+      },
+    }),
+
+    prisma.department.findMany({
+      where: { hospitalId },
+      orderBy: { name: "asc" },
+    }),
+    prisma.level.findMany({ where: { hospitalId }, orderBy: { name: "asc" } }),
+  ]);
+
+  const staff = staffRaw.map((person) => ({
+    ...person,
+    departmentName: person.department?.name || null,
+    levelName: person.level?.name || null,
+    latestInviteStatus: person.invites[0]?.status || null,
+    department: undefined,
+    level: undefined,
+    invites: undefined,
+  }));
+
+  const staffSerialized = JSON.parse(JSON.stringify(staff));
+
+  return (
+    <StaffListClient
+      initialStaff={staffSerialized}
+      initialDepartments={departments}
+      initialLevels={levels}
+      initialCanInvite={userData.profile.role === "scheduler"}
+      locale={locale}
+    />
+  );
 }

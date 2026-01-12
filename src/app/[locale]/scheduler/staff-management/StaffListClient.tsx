@@ -30,12 +30,14 @@ interface StaffListClientProps {
   initialLevels: Option[]; // levels for filters / selects
   initialCanInvite: boolean; // permission flag
   locale: string; // current locale
+  initialStaff: StaffItem[];
 }
 
 export function StaffListClient({
   initialDepartments,
   initialLevels,
   initialCanInvite,
+  initialStaff,
 }: StaffListClientProps) {
   const t = useTranslations("StaffList"); // i18n translations
 
@@ -47,6 +49,8 @@ export function StaffListClient({
       if (!res.ok) throw new Error("Failed to load staff");
       return res.json() as Promise<StaffItem[]>;
     },
+
+    initialData: initialStaff,
     staleTime: 5 * 60 * 1000,
   });
   const queryClient = useQueryClient();
