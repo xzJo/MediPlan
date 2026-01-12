@@ -30,7 +30,6 @@ import { Label } from "@/components/ui/label";
 import { Loader } from "@/components/Loader";
 import { toast } from "sonner";
 import { CheckCircle, XCircle } from "lucide-react";
-
 import { LeaveStatus } from "@/lib/schemas/leaveRequests";
 
 type LeaveRequest = {
@@ -56,7 +55,15 @@ type PageResponse = {
 
 type LeaveRequestsCache = InfiniteData<PageResponse>;
 
-export default function LeaveApprovalsClient() {
+interface LeaveApprovalsClientProps {
+  initialData: InfiniteData<PageResponse>;
+  hospitalId: string;
+}
+
+export default function LeaveApprovalsClient({
+  initialData,
+  hospitalId,
+}: LeaveApprovalsClientProps) {
   const t = useTranslations("LeaveApprovals");
   const queryClient = useQueryClient();
 
@@ -93,6 +100,7 @@ export default function LeaveApprovalsClient() {
       initialPageParam: undefined,
       getNextPageParam: (lastPage) => lastPage.nextCursor,
       staleTime: 60_000, // 1 minute cache
+      initialData: statusFilter === "all" ? initialData : undefined,
     });
 
   const requests = useMemo(
@@ -102,30 +110,19 @@ export default function LeaveApprovalsClient() {
 
   /* ---------------- realtime updates ---------------- */
   useEffect(() => {
-    let hospitalId: string | null = null;
+    const channel = supabase
+      .channel(`leave-requests:hospital-${hospitalId}`)
+      .on("broadcast", { event: "*" }, () => {
+        queryClient.invalidateQueries({
+          queryKey: ["leave-requests"],
+        });
+      })
+      .subscribe();
 
-    const setup = async () => {
-      const res = await fetch("/api/whoami");
-      if (!res.ok) return;
-      const data = await res.json();
-      hospitalId = data.hospitalId;
-
-      const channel = supabase
-        .channel(`leave-requests:hospital-${hospitalId}`)
-        .on("broadcast", { event: "*" }, () => {
-          queryClient.invalidateQueries({
-            queryKey: ["leave-requests"],
-          });
-        })
-        .subscribe();
-
-      return () => {
-        supabase.removeChannel(channel);
-      };
+    return () => {
+      supabase.removeChannel(channel);
     };
-
-    setup();
-  }, [queryClient]);
+  }, [queryClient, hospitalId]);
 
   /* ---------------- mutation (approve / reject) ---------------- */
   const decideMutation = useMutation({

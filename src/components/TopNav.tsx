@@ -18,14 +18,12 @@ import {
 import { supabase } from "@/lib/supabaseClient";
 import LocaleToggle from "@/components/LocaleToggle";
 
-type NavLink = {
-  href: string;
-  label: string;
-};
-
-interface UserProfile {
-  name: string;
+export interface TopNavProfile {
   role: "staff" | "scheduler";
+}
+
+interface TopNavProps {
+  profile: TopNavProfile | null;
 }
 
 function stripLocale(path: string) {
@@ -36,42 +34,22 @@ function stripLocale(path: string) {
   return path;
 }
 
-function TopNavSkeleton() {
-  return (
-    <nav className="bg-white border-b px-4 sm:px-6 py-3 animate-pulse">
-      <div className="flex items-center justify-between">
-        {/* Left: Links Skeleton */}
-        <div className="flex items-center">
-          <div className="hidden md:flex gap-6">
-            <div className="h-4 w-20 bg-gray-200 rounded"></div>
-            <div className="h-4 w-24 bg-gray-200 rounded"></div>
-            <div className="h-4 w-16 bg-gray-200 rounded"></div>
-          </div>
-          {/* Mobile Menu Toggle Skeleton */}
-          <div className="md:hidden h-5 w-5 bg-gray-200 rounded"></div>
-        </div>
-
-        {/* Right: Role + Avatar Skeleton */}
-        <div className="flex items-center gap-3">
-          <div className="h-4 w-16 bg-gray-200 rounded"></div>
-          <div className="h-8 w-8 bg-gray-200 rounded-full"></div>
-        </div>
-      </div>
-    </nav>
-  );
-}
-
-export function TopNav() {
+export function TopNav({ profile }: TopNavProps) {
   const t = useTranslations("TopNav");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const pathname = usePathname();
   const locale = useLocale();
 
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [profile, setProfile] = useState<UserProfile | null>(null);
-  const router = useRouter();
-  const pathname = usePathname();
+  const handleLogout = async () => {
+    await supabase.auth.signOut();
+    window.location.href = `/${locale}/login`;
+  };
 
-  // Role-based navigation
-  const roleLinks: Record<UserProfile["role"], NavLink[]> = {
+  if (!profile) {
+    return null;
+  }
+
+  const roleLinks = {
     scheduler: [
       { href: "/scheduler/staff-management", label: t("staff") },
       { href: "/scheduler/leave-approvals", label: t("leaveApprovals") },
@@ -85,45 +63,7 @@ export function TopNav() {
     ],
   };
 
-  // Fetch profile from API
-  useEffect(() => {
-    const fetchProfile = async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) {
-        router.replace("/login");
-        return;
-      }
-
-      const res = await fetch(`/api/profile/${user.id}`);
-      if (res.ok) {
-        const data = await res.json();
-        setProfile(data);
-      } else {
-        console.error("Failed to load profile");
-      }
-    };
-
-    fetchProfile();
-  }, [router]);
-
-  const handleLogout = async () => {
-    await supabase.auth.signOut();
-    window.location.href = `/${locale}/login`;
-  };
-
-  if (!profile) {
-    return <TopNavSkeleton />;
-  }
-
-  const links = roleLinks[profile.role] || [];
-  const initials = profile.name
-    ? profile.name
-        .split(" ")
-        .map((n) => n[0].toUpperCase())
-        .join("")
-    : "";
+  const links = roleLinks[profile.role as keyof typeof roleLinks] || [];
 
   return (
     <nav className="bg-white border-b px-4 sm:px-6 py-3">
@@ -170,14 +110,11 @@ export function TopNav() {
             <DropdownMenuTrigger asChild>
               <Avatar className="cursor-pointer">
                 <AvatarImage src={"https://robohash.org/shadcn"} />
-                <AvatarFallback>{initials || "U"}</AvatarFallback>
               </Avatar>
             </DropdownMenuTrigger>
 
             <DropdownMenuContent align="end" className="w-40">
-              <DropdownMenuLabel>
-                {profile.name || t("myAccount")}
-              </DropdownMenuLabel>
+              <DropdownMenuLabel>{t("myAccount")}</DropdownMenuLabel>
               <DropdownMenuSeparator />
               {profile.role === "scheduler" && (
                 <DropdownMenuItem asChild>
