@@ -33,6 +33,24 @@ interface StaffListClientProps {
   initialStaff: StaffItem[];
 }
 
+// Define the shape of a Staff row based on your Prisma query
+type StaffMember = {
+  id: string;
+  name: string;
+  email: string | null;
+  role: "STAFF" | "SCHEDULER";
+  departmentId: string | null;
+  levelId: string | null;
+  staffId: string | null;
+  phone: string | null;
+  experience: number | null;
+  departmentName?: string | null;
+  levelName?: string | null;
+  latestInviteStatus?: string | null;
+};
+
+type StaffUpdatePayload = Partial<StaffMember> & { id: string };
+
 export function StaffListClient({
   initialDepartments,
   initialLevels,
@@ -200,9 +218,37 @@ export function StaffListClient({
 
     startTransition(async () => {
       const res = await updateStaffBulk(payload);
+
       if (res.ok) {
-        queryClient.invalidateQueries({ queryKey: ["staff-list"] });
+        queryClient.setQueryData<StaffMember[]>(["staff-list"], (oldData) => {
+          if (!oldData) return [];
+
+          const updates: StaffUpdatePayload[] = Array.isArray(payload)
+            ? payload
+            : [payload];
+
+          return oldData.map((person) => {
+            const match = updates.find((p) => p.id === person.id);
+
+            if (match) {
+              return {
+                ...person,
+                ...match,
+                experience:
+                  match.experience === undefined
+                    ? person.experience
+                    : match.experience,
+              };
+            }
+            return person;
+          });
+        });
+
         cancelEdit();
+
+        queryClient.invalidateQueries({ queryKey: ["staff-list"] });
+      } else {
+        toast.error(t("toasts.updateFailed"));
       }
     });
   };
