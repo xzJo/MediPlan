@@ -151,10 +151,12 @@ export default function LeaveApprovalsClient({
 
       const previous = queryClient.getQueryData<LeaveRequestsCache>([
         "leave-requests",
+        statusFilter,
       ]);
 
       queryClient.setQueryData<LeaveRequestsCache>(
-        ["leave-requests"],
+        ["leave-requests", statusFilter],
+
         (old) => {
           if (!old) return old;
 
@@ -175,7 +177,10 @@ export default function LeaveApprovalsClient({
 
     onError: (_err, _vars, ctx) => {
       if (ctx?.previous) {
-        queryClient.setQueryData(["leave-requests"], ctx.previous);
+        queryClient.setQueryData(
+          ["leave-requests", statusFilter],
+          ctx.previous
+        );
       }
       toast.error(t("toasts.error"));
     },
