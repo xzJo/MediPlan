@@ -139,3 +139,30 @@ export interface Schedule {
   }> | null;
   assignments?: Assignment[];
 }
+
+export interface UserContext {
+  hospitalId: string;
+  departmentId?: string;
+  userId: string;
+}
+
+export interface ShiftTemplate {
+  id: string;
+  departmentId: string;
+  code: string;
+  startMinute: number;
+  endMinute: number;
+  isNight: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShiftDemand {
+  id: string;
+  departmentId: string;
+  date: string;
+  templateId: string;
+  required: number;
+  createdAt: string;
+  updatedAt: string;
+}

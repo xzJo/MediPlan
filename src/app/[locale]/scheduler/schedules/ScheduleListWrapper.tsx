@@ -5,11 +5,14 @@ import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ScheduleListClient from "./ScheduleListClient";
 import type { Schedule } from "@/types/schedule";
+import type { UserContext } from "@/types/schedule";
 
 export default function ScheduleListWrapper({
   initialSchedules,
+  userContext,
 }: {
   initialSchedules: Schedule[];
+  userContext: UserContext;
 }) {
   const [queryClient] = useState(
     () =>
@@ -25,7 +28,10 @@ export default function ScheduleListWrapper({
 
   return (
     <QueryClientProvider client={queryClient}>
-      <ScheduleListClient initialSchedules={initialSchedules} />
+      <ScheduleListClient
+        initialSchedules={initialSchedules}
+        userContext={userContext}
+      />
     </QueryClientProvider>
   );
 }

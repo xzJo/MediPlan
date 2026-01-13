@@ -5,6 +5,7 @@ import ScheduleListWrapper from "./ScheduleListWrapper";
 import { redirect } from "next/navigation";
 import type { Schedule } from "@/types/schedule";
 import { getUser } from "@/lib/get-user";
+import type { UserContext } from "@/types/schedule";
 
 async function loadSchedules(params: {
   hospitalId: string;
@@ -94,21 +95,12 @@ export default async function Page() {
 
   let deptId: string | undefined;
 
-  if (profile.role !== "scheduler") {
-    if (!profile.staffId) {
-      redirect("/unauthorized");
-    }
-
-    // Fetch staff department if not in profile
+  if (profile.staffId) {
     const staff = await prisma.staff.findUnique({
       where: { id: profile.staffId },
       select: { departmentId: true },
     });
-
-    if (!staff?.departmentId) {
-      redirect("/unauthorized");
-    }
-    deptId = staff.departmentId;
+    deptId = staff?.departmentId ?? undefined;
   }
 
   const initialSchedules = await loadSchedules({
@@ -117,5 +109,16 @@ export default async function Page() {
     role: profile.role,
   });
 
-  return <ScheduleListWrapper initialSchedules={initialSchedules} />;
+  const userContext: UserContext = {
+    hospitalId: profile.hospitalId,
+    departmentId: deptId,
+    userId: auth.user.id,
+  };
+
+  return (
+    <ScheduleListWrapper
+      initialSchedules={initialSchedules}
+      userContext={userContext}
+    />
+  );
 }

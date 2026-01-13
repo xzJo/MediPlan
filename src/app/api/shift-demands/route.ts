@@ -5,7 +5,7 @@ import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { ShiftDemandCreateSchema } from "./schema";
 import { AppRole, JobRole } from "@/generated/prisma";
-import { getUserRole } from "@/lib/auth/getUserRole";
+import { getUser } from "@/lib/get-user";
 
 export const runtime = "nodejs";
 
@@ -62,7 +62,11 @@ async function getUserContext(): Promise<UserContext> {
 
   const profile = await prisma.profile.findUnique({
     where: { id: user.id },
-    include: { staff: true },
+    select: {
+      hospitalId: true,
+      role: true,
+      staff: true,
+    },
   });
 
   if (!profile?.hospitalId) throw new Error("hospitalNotFound");
@@ -94,119 +98,38 @@ async function validateSchedulerAccess(
   return false;
 }
 
-// function logOperation(
-//   operation: string,
-//   userId: string,
-//   hospitalId: string,
-//   departmentId: string,
-//   entity: string,
-//   entityId: string,
-//   before?: Record<string, unknown> | null,
-//   after?: Record<string, unknown>
-// ) {
-// console.log(
-//   JSON.stringify({
-//     timestamp: new Date().toISOString(),
-//     operation,
-//     userId,
-//     hospitalId,
-//     departmentId,
-//     entity,
-//     entityId,
-//     before,
-//     after,
-//   })
-// );
-// }
-
 export async function GET(req: NextRequest) {
-  const role = await getUserRole();
+  const { searchParams } = new URL(req.url);
+  const deptId = searchParams.get("departmentId");
+  const from = searchParams.get("dateFrom");
+  const to = searchParams.get("dateTo");
 
-  if (!role) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
+  if (!deptId || !from || !to)
+    return new NextResponse("Missing params", { status: 400 });
 
-  if (role !== "scheduler") {
-    return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-  }
+  const auth = await getUser();
+  if (!auth?.profile?.hospitalId)
+    return new NextResponse("Unauthorized", { status: 401 });
 
-  try {
-    const userContext = await getUserContext();
-    const { searchParams } = new URL(req.url);
-
-    const departmentId = searchParams.get("departmentId");
-    if (!departmentId) {
-      return NextResponse.json(
-        { error: "departmentId is required" },
-        { status: 400 }
-      );
-    }
-
-    // Validate access
-    const hasAccess = await validateSchedulerAccess(userContext, departmentId);
-    if (!hasAccess) {
-      return NextResponse.json(
-        { error: "Not authorized for this department" },
-        { status: 403 }
-      );
-    }
-
-    const dateFrom = searchParams.get("dateFrom");
-    const dateTo = searchParams.get("dateTo");
-    const templateId = searchParams.get("templateId");
-
-    // Build where clause
-    const where: Record<string, unknown> = {
-      hospitalId: userContext.hospitalId,
-      departmentId,
-    };
-
-    const dateFilter: Record<string, Date> = {};
-    if (dateFrom) {
-      dateFilter.gte = new Date(dateFrom + "T00:00:00.000Z");
-    }
-    if (dateTo) {
-      dateFilter.lte = new Date(dateTo + "T23:59:59.999Z");
-    }
-    if (Object.keys(dateFilter).length > 0) {
-      where.date = dateFilter;
-    }
-    if (templateId) {
-      where.templateId = templateId;
-    }
-
-    // Get demands
-    const demands = await prisma.shiftDemand.findMany({
-      where,
-      include: {
-        template: { select: { code: true } },
+  const demands = await prisma.shiftDemand.findMany({
+    where: {
+      hospitalId: auth.profile.hospitalId,
+      departmentId: deptId,
+      date: {
+        gte: new Date(from),
+        lte: new Date(to),
       },
-      orderBy: [{ date: "asc" }, { template: { code: "asc" } }],
-    });
+    },
+    select: {
+      id: true,
+      date: true,
+      templateId: true,
+      required: true,
+    },
+    orderBy: { date: "asc" },
+  });
 
-    const normalized = demands.map((d) => ({
-      ...d,
-      date: new Date(d.date).toISOString().slice(0, 10),
-    }));
-
-    return NextResponse.json({ demands: normalized });
-  } catch (error: unknown) {
-    console.error(error);
-    const err = error as Error;
-    if (err.message === "notAuthenticated") {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-    if (err.message === "hospitalNotFound") {
-      return NextResponse.json(
-        { error: "Hospital not found" },
-        { status: 404 }
-      );
-    }
-    return NextResponse.json(
-      { error: "Internal server error" },
-      { status: 500 }
-    );
-  }
+  return NextResponse.json({ demands });
 }
 
 export async function POST(req: NextRequest) {
