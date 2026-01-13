@@ -10,7 +10,7 @@ export default async function StaffLayout({
 }) {
   const userData = await getUser();
 
-  if (!userData?.profile || userData.profile.role !== "scheduler") {
+  if (!userData?.profile || userData.profile.role !== "staff") {
     redirect("/unauthorized");
   }
 
