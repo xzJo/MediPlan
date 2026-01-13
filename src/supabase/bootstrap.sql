@@ -342,3 +342,10 @@ alter default privileges in schema public grant all on tables    to service_role
 alter default privileges in schema public grant all on sequences to service_role;
 alter default privileges in schema public grant all on routines  to service_role;
 
+-- This index covers your main list query + sorting
+CREATE INDEX IF NOT EXISTS idx_schedules_hospital_updated 
+ON "public"."schedules" ("hospitalId", "updatedAt" DESC);
+
+-- This index speeds up the Change Detection logic (the versions check)
+CREATE INDEX IF NOT EXISTS idx_versions_schedule_created 
+ON "public"."schedule_versions" ("scheduleId", "createdAt" DESC);

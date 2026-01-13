@@ -124,10 +124,10 @@ export interface Schedule {
   updatedAt: string;
   latestUnavailabilityUpdatedAt?: string;
   latestVersionCreatedAt?: string;
+  hasChangesDetected?: boolean;
   latestStaffUpdatedAt?: string;
   latestShiftTemplateUpdatedAt?: string;
   latestShiftDemandUpdatedAt?: string;
-  // optional relations provided by the API
   constraints?: DynamicConstraint[] | null;
   jobs?: Job[] | null;
   versions?: ScheduleVersion[] | null;

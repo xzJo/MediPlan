@@ -101,21 +101,7 @@ function ClientDateTime({
 }
 
 function hasChanges(s: Schedule): boolean {
-  if (!s.latestVersionCreatedAt) {
-    return false;
-  }
-  const versionTime = new Date(s.latestVersionCreatedAt);
-  const result = !!(
-    (s.latestUnavailabilityUpdatedAt &&
-      new Date(s.latestUnavailabilityUpdatedAt) > versionTime) ||
-    (s.latestStaffUpdatedAt &&
-      new Date(s.latestStaffUpdatedAt) > versionTime) ||
-    (s.latestShiftTemplateUpdatedAt &&
-      new Date(s.latestShiftTemplateUpdatedAt) > versionTime) ||
-    (s.latestShiftDemandUpdatedAt &&
-      new Date(s.latestShiftDemandUpdatedAt) > versionTime)
-  );
-  return result;
+  return s.hasChangesDetected || false;
 }
 
 /* ---------- Main Component ---------- */
@@ -125,6 +111,7 @@ export default function ScheduleListClient({
   const router = useRouter();
   const qc = useQueryClient();
   const t = useTranslations("ScheduleList");
+
   const [creating, setCreating] = useState(false);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
@@ -147,32 +134,38 @@ export default function ScheduleListClient({
     queryKey: ["schedules"],
     queryFn: () => apiGet<Schedule[]>("/api/schedules"),
     initialData: initialSchedules,
-    refetchOnWindowFocus: true,
+    staleTime: 1000 * 60 * 5,
+    refetchOnWindowFocus: false,
   });
 
-  const schedules = schedulesQuery.data ?? [];
-  const now = new Date();
-
-  // Drafts: DRAFT and not finished yet (or missing endDate)
-  const drafts = schedules.filter((s) => {
-    if (s.status !== "DRAFT") return false;
-    if (!s.endDate) return true;
-    return new Date(s.endDate) >= now;
-  });
-
-  // Posted (upcoming): POSTED and endDate is today or in the future
-  const postedUpcoming = schedules.filter((s) => {
-    if (s.status !== "POSTED" || !s.endDate) return false;
-    return new Date(s.endDate) >= now;
-  });
-
-  // Previous: everything else that isn't in drafts or postedUpcoming
-  const draftIds = new Set(drafts.map((s) => s.id));
-  const postedIds = new Set(postedUpcoming.map((s) => s.id));
-
-  const previous = schedules.filter(
-    (s) => !draftIds.has(s.id) && !postedIds.has(s.id)
+  const schedules = React.useMemo(
+    () => schedulesQuery.data ?? [],
+    [schedulesQuery.data]
   );
+  const sortedSchedules = React.useMemo(() => {
+    const now = new Date();
+
+    const drafts = schedules.filter((s) => {
+      if (s.status !== "DRAFT") return false;
+      if (!s.endDate) return true;
+      return new Date(s.endDate) >= now;
+    });
+
+    const postedUpcoming = schedules.filter((s) => {
+      if (s.status !== "POSTED" || !s.endDate) return false;
+      return new Date(s.endDate) >= now;
+    });
+
+    const draftIds = new Set(drafts.map((s) => s.id));
+    const postedIds = new Set(postedUpcoming.map((s) => s.id));
+    const previous = schedules.filter(
+      (s) => !draftIds.has(s.id) && !postedIds.has(s.id)
+    );
+
+    return { drafts, postedUpcoming, previous };
+  }, [schedules]);
+
+  const { drafts, postedUpcoming, previous } = sortedSchedules;
 
   async function onDelete(id: string) {
     try {
@@ -203,17 +196,14 @@ export default function ScheduleListClient({
     if (obj === null || typeof obj !== "object") return undefined;
     const o = obj as Record<string, unknown>;
 
-    // { id: "..." }
     if ("id" in o && typeof o["id"] === "string") return o["id"] as string;
 
-    // { data: { id: "..." } }
     if ("data" in o && o.data !== null && typeof o.data === "object") {
       const data = o.data as Record<string, unknown>;
       if ("id" in data && typeof data["id"] === "string")
         return data["id"] as string;
     }
 
-    // { schedule: { id: "..." } }
     if (
       "schedule" in o &&
       o.schedule !== null &&
@@ -248,7 +238,6 @@ export default function ScheduleListClient({
       return base;
     }
 
-    // find (1), (2), (3)...
     let counter = 1;
     while (names.has(`${base} (${counter})`)) {
       counter++;
