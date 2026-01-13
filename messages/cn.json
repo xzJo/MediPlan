@@ -635,6 +635,16 @@
       "actions": "操作",
       "save": "保存",
       "cancel": "取消"
+    },
+    "deleteCascade": {
+      "title": "删除模板及相关需求",
+      "shiftDemands": "需求",
+      "assignments": "排班记录",
+      "unavailabilityRecords": "请假记录",
+      "highRiskWarning": "这将永久删除上述员工排班记录。",
+      "lowRiskWarning": "此模板有相关的排班需求。是否删除？",
+      "deleting": "正在删除…",
+      "deleteTemplateRecords": "删除"
     }
   },
 

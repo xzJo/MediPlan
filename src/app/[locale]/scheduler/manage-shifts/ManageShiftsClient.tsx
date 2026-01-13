@@ -19,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Pencil } from "lucide-react";
+import { Pencil, Loader2, AlertTriangle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
@@ -1270,21 +1270,37 @@ function CascadeDeleteModal({
   message?: string;
 }) {
   const t = useTranslations("ManageShifts");
-
+  const [isDeleting, setIsDeleting] = useState(false);
   const hasCounts =
     counts &&
     (counts.demands > 0 ||
       counts.assignments > 0 ||
       counts.unavailabilities > 0);
 
+  const isHighRisk =
+    counts && (counts.assignments > 0 || counts.unavailabilities > 0);
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    const cascadeAll =
+      hasCounts && (counts!.assignments > 0 || counts!.unavailabilities > 0);
+
+    try {
+      await onConfirm(cascadeAll);
+    } catch (error) {
+      console.error(error);
+      setIsDeleting(false);
+    }
+  };
+
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogOverlay className="bg-black/40 " />
+    <Dialog open onOpenChange={(open) => !isDeleting && !open && onClose()}>
+      <DialogOverlay className="bg-black/40" />
 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {t("templates.cascadeDeleteTitle") || "Delete Template"}
+          <DialogTitle className="flex items-center gap-2">
+            {t("templates.cascadeDeleteTitle") || "Delete template"}
           </DialogTitle>
         </DialogHeader>
 
@@ -1296,26 +1312,26 @@ function CascadeDeleteModal({
 
         {hasCounts && (
           <div className="text-sm text-gray-600 mb-4">
-            <p className="mb-2">
-              This template has the following dependent records:
-            </p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="mb-2 font-medium">{t("deleteCascade.title")}</p>
+            <ul className="list-disc list-inside space-y-1 ml-1">
               {counts!.demands > 0 && (
-                <li>
-                  {counts!.demands} shift demand
-                  {counts!.demands !== 1 ? "s" : ""}
+                <li className="text-red-600 font-medium">
+                  <span className="font-semibold">{counts!.demands}</span>{" "}
+                  {t("deleteCascade.shiftDemands")}
                 </li>
               )}
               {counts!.assignments > 0 && (
-                <li>
-                  {counts!.assignments} assignment
-                  {counts!.assignments !== 1 ? "s" : ""}
+                <li className="text-red-600 font-medium">
+                  <span className="font-semibold">{counts!.assignments}</span>{" "}
+                  {t("deleteCascade.assignments")}
                 </li>
               )}
               {counts!.unavailabilities > 0 && (
-                <li>
-                  {counts!.unavailabilities} unavailabilit
-                  {counts!.unavailabilities !== 1 ? "ies" : "y"}
+                <li className="text-red-600 font-medium">
+                  <span className="font-semibold">
+                    {counts!.unavailabilities}
+                  </span>{" "}
+                  {t("deleteCascade.unavailabilities")}
                 </li>
               )}
             </ul>
@@ -1324,28 +1340,31 @@ function CascadeDeleteModal({
 
         <p className="text-sm text-gray-600 mb-6">
           {hasCounts
-            ? "Do you want to delete this template and all its dependent records?"
+            ? isHighRisk
+              ? t("deleteCascade.highRiskWarning")
+              : t("deleteCascade.lowRiskWarning")
             : t("templates.cascadeDeleteMessage") ||
-              "This template has associated shift demands. Do you want to delete it and all related demands?"}
+              t("deleteCascade.lowRiskWarning")}
         </p>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={isDeleting}>
             {t("templates.cancel")}
           </Button>
+
           <Button
             variant="destructive"
-            onClick={() => {
-              const cascadeAll =
-                hasCounts &&
-                (counts!.assignments > 0 || counts!.unavailabilities > 0);
-              onConfirm(cascadeAll);
-            }}
+            onClick={handleDelete}
+            disabled={isDeleting}
           >
-            {hasCounts &&
-            (counts!.assignments > 0 || counts!.unavailabilities > 0)
-              ? "Delete All Records"
-              : t("templates.deleteWithCascade") || "Delete with Demands"}
+            {isDeleting ? (
+              <>{t("deleteCascade.deleting")}</>
+            ) : hasCounts &&
+              (counts!.assignments > 0 || counts!.unavailabilities > 0) ? (
+              t("deleteCascade.deleteTemplateRecords")
+            ) : (
+              t("templates.deleteWithCascade") || "Delete Template"
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>

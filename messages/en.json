@@ -641,6 +641,16 @@
       "actions": "Actions",
       "save": "Save",
       "cancel": "Cancel"
+    },
+    "deleteCascade": {
+      "title": "This template is in use:",
+      "shiftDemands": "shift demands",
+      "assignments": "assignments",
+      "unavailabilityRecords": "unavailability record(s)",
+      "highRiskWarning": "This will permanently delete the staff assignments listed above.",
+      "lowRiskWarning": "This template has associated shift demands. Delete?",
+      "deleting": "Deleting...",
+      "deleteTemplateRecords": "Delete"
     }
   },
 
