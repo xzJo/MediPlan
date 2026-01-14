@@ -1,6 +1,7 @@
 // src/lib/auth/getUserRole.ts
 import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
+import { prisma } from "@/lib/prisma";
 
 export type Role = "admin" | "scheduler" | "staff";
 
@@ -24,18 +25,15 @@ export async function getUserRole(): Promise<Role | null> {
   );
 
   const {
-    data: { session },
-  } = await supabase.auth.getSession();
+    data: { user },
+  } = await supabase.auth.getUser();
 
-  if (!session) return null;
+  if (!user) return null;
 
-  const { data, error } = await supabase
-    .from("profiles")
-    .select("role")
-    .eq("id", session.user.id)
-    .single();
+  const profile = await prisma.profile.findUnique({
+    where: { id: user.id },
+    select: { role: true },
+  });
 
-  if (error || !data) return null;
-
-  return data.role as Role;
+  return profile?.role as Role;
 }

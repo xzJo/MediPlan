@@ -1,79 +1,11 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
-import { createServerClient, type CookieOptions } from "@supabase/ssr";
+import { createServerClient } from "@supabase/ssr";
 import { LeaveRequestDecisionSchema } from "@/lib/schemas/leaveRequests";
-import { AppRole, JobRole } from "@/generated/prisma";
 import { supabaseServer } from "@/lib/supabaseServer";
-import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
-
-type CookieValue = { value?: string } | undefined;
-type CookieStoreLike = {
-  get: (name: string) => CookieValue;
-  set?: (name: string, value: string, options?: CookieOptions) => void;
-};
-
-function isWritable(
-  store: CookieStoreLike
-): store is Required<CookieStoreLike> {
-  return typeof store.set === "function";
-}
-
-interface UserContext {
-  userId: string;
-  hospitalId: string;
-  role: AppRole;
-  staff: { id: string; role: JobRole; departmentId: string | null } | null;
-}
-
-async function getUserContext(): Promise<UserContext> {
-  const raw = await cookies();
-  const cookieStore = raw as unknown as CookieStoreLike;
-
-  const supabase = createServerClient(
-    process.env.NEXT_PUBLIC_SUPABASE_URL!,
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
-    {
-      cookies: {
-        get(name: string) {
-          return cookieStore.get(name)?.value;
-        },
-        set(name: string, value: string, options?: CookieOptions) {
-          if (isWritable(cookieStore)) cookieStore.set(name, value, options);
-        },
-        remove(name: string, options?: CookieOptions) {
-          if (isWritable(cookieStore))
-            cookieStore.set(name, "", { ...options, maxAge: 0 });
-        },
-      },
-    }
-  );
-
-  const {
-    data: { user },
-    error,
-  } = await supabase.auth.getUser();
-
-  if (error || !user) {
-    throw new Error("notAuthenticated");
-  }
-
-  const profile = await prisma.profile.findUnique({
-    where: { id: user.id },
-    include: { staff: true },
-  });
-
-  if (!profile?.hospitalId) throw new Error("hospitalNotFound");
-
-  return {
-    userId: user.id,
-    hospitalId: profile.hospitalId,
-    role: profile.role,
-    staff: profile.staff,
-  };
-}
 
 function getDatesBetween(start: Date, end: Date): Date[] {
   const dates: Date[] = [];
@@ -90,94 +22,100 @@ export async function POST(
   ctx: { params: Promise<{ id: string }> }
 ) {
   try {
-    const role = await getUserRole();
+    const cookieStorePromise = cookies();
+    const bodyPromise = req.json();
+    const paramsPromise = ctx.params;
 
-    if (!role) {
+    const [cookieStore, body, { id }] = await Promise.all([
+      cookieStorePromise,
+      bodyPromise,
+      paramsPromise,
+    ]);
+
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: { getAll: () => cookieStore.getAll(), setAll: () => {} },
+      }
+    );
+
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (role !== "scheduler") {
+    const validationResult = LeaveRequestDecisionSchema.safeParse(body);
+    if (!validationResult.success) {
+      return NextResponse.json({ error: "Invalid payload" }, { status: 400 });
+    }
+    const decision = validationResult.data;
+
+    const [profile, leaveRequest] = await Promise.all([
+      prisma.profile.findUnique({
+        where: { id: user.id },
+        select: {
+          hospitalId: true,
+          role: true,
+          staff: { select: { role: true, departmentId: true } },
+        },
+      }),
+      prisma.leaveRequest.findUnique({
+        where: { id },
+        select: {
+          id: true,
+          status: true,
+          staffId: true,
+          hospitalId: true,
+          startDate: true,
+          endDate: true,
+          kind: true,
+          staff: { select: { departmentId: true } },
+        },
+      }),
+    ]);
+
+    if (!profile || !profile.hospitalId) {
+      return NextResponse.json({ error: "Profile not found" }, { status: 401 });
+    }
+    if (!leaveRequest) {
+      return NextResponse.json({ error: "Request not found" }, { status: 404 });
+    }
+
+    const isScheduler =
+      profile.role === "scheduler" && profile.staff?.role === "SCHEDULER";
+
+    if (!isScheduler) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    const userContext = await getUserContext();
-
-    const { id } = await ctx.params;
-    const body = await req.json();
-    const validationResult = LeaveRequestDecisionSchema.safeParse(body);
-
-    if (!validationResult.success) {
-      return NextResponse.json(
-        {
-          error: "Validation failed",
-          details: validationResult.error.issues,
-        },
-        { status: 400 }
-      );
+    if (isScheduler) {
+      const schedulerDeptId = profile.staff?.departmentId;
+      const requestDeptId = leaveRequest.staff?.departmentId;
+      if (!schedulerDeptId || schedulerDeptId !== requestDeptId) {
+        return NextResponse.json(
+          { error: "Wrong department" },
+          { status: 403 }
+        );
+      }
     }
 
-    const decision = validationResult.data;
-
-    // Get managed departments
-    let managedDepartmentIds: string[] = [];
-    if (userContext.role === "admin") {
-      const departments = await prisma.department.findMany({
-        where: { hospitalId: userContext.hospitalId },
-        select: { id: true },
-      });
-      managedDepartmentIds = departments.map((d) => d.id);
-    } else if (userContext.staff?.departmentId) {
-      managedDepartmentIds = [userContext.staff.departmentId];
-    } else {
-      return NextResponse.json(
-        { error: "No managed departments" },
-        { status: 403 }
-      );
-    }
-
-    // Get the leave request
-    const leaveRequest = await prisma.leaveRequest.findUnique({
-      where: { id },
-      include: {
-        staff: { select: { departmentId: true } },
-      },
-    });
-
-    if (!leaveRequest) {
-      return NextResponse.json(
-        { error: "Leave request not found" },
-        { status: 404 }
-      );
-    }
-
-    // Check if in managed departments
-    if (
-      !leaveRequest.staff?.departmentId ||
-      !managedDepartmentIds.includes(leaveRequest.staff.departmentId)
-    ) {
-      return NextResponse.json({ error: "Access denied" }, { status: 403 });
-    }
-
-    // Idempotency: check current status
     if (leaveRequest.status !== "PENDING") {
       return NextResponse.json(
-        { error: `Request is already ${leaveRequest.status.toLowerCase()}` },
+        { error: `Request is already ${leaveRequest.status}` },
         { status: 409 }
       );
     }
 
-    // Use transaction
     await prisma.$transaction(async (tx) => {
-      // Update leave request status
       await tx.leaveRequest.update({
         where: { id },
-        data: {
-          status: decision.status,
-          reason: decision.reason,
-        },
+        data: { status: decision.status, reason: decision.reason },
       });
 
-      // If APPROVED, create unavailabilities
       if (decision.status === "APPROVED") {
         const dates = getDatesBetween(
           leaveRequest.startDate,
@@ -188,46 +126,30 @@ export async function POST(
           hospitalId: leaveRequest.hospitalId,
           staffId: leaveRequest.staffId,
           date,
-          templateId: leaveRequest.kind === "PARTIAL" ? null : null, // For PARTIAL, still null as per assumption
-          type: "LEAVE",
+          templateId: null,
+          type: "LEAVE" as const,
           reason: decision.reason,
           leaveRequestId: id,
         }));
 
-        await tx.unavailability.createMany({
-          data: unavailabilities,
-        });
+        if (unavailabilities.length > 0) {
+          await tx.unavailability.createMany({ data: unavailabilities });
+        }
       }
     });
 
-    // Broadcast the decision update to realtime channel
-    await supabaseServer
-      .channel(`leave-requests:hospital-${userContext.hospitalId}`)
+    supabaseServer
+      .channel(`leave-requests:hospital-${profile.hospitalId}`)
       .send({
         type: "broadcast",
         event: "update",
-        payload: {
-          leaveRequest: {
-            id,
-            status: decision.status,
-            reason: decision.reason,
-          },
-        },
-      });
+        payload: { leaveRequest: { id, status: decision.status } },
+      })
+      .catch((err) => console.error("Broadcast failed", err));
 
-    return NextResponse.json({ message: "Decision processed" });
-  } catch (error: unknown) {
-    console.error(error);
-    const err = error as Error;
-    if (err.message === "notAuthenticated") {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-    if (err.message === "hospitalNotFound") {
-      return NextResponse.json(
-        { error: "Hospital not found" },
-        { status: 404 }
-      );
-    }
+    return NextResponse.json({ success: true });
+  } catch (error) {
+    console.error("Decision Error:", error);
     return NextResponse.json(
       { error: "Internal server error" },
       { status: 500 }

@@ -1,8 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslations } from "next-intl";
-import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient, QueryClient } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,7 +19,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Pencil } from "lucide-react";
+import { Pencil, Loader2, AlertTriangle } from "lucide-react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
@@ -46,75 +45,50 @@ type ShiftDemand = {
   updatedAt: string;
 };
 
+interface ManageShiftsClientProps {
+  departmentId: string;
+  initialTemplates: ShiftTemplate[];
+  initialDemands: ShiftDemand[];
+  initialDateRange: { from: string; to: string };
+}
 export default function ManageShiftsClient({
   departmentId,
-}: {
-  departmentId: string;
-}) {
-  const searchParams = useSearchParams();
+  initialTemplates,
+  initialDemands,
+  initialDateRange,
+}: ManageShiftsClientProps) {
   const t = useTranslations("ManageShifts");
   const qc = useQueryClient();
 
-  const { data: departments = [], isLoading: loading } = useQuery({
-    queryKey: ["departments"],
-    queryFn: async () => {
-      const res = await fetch("/api/departments");
-      if (!res.ok) throw new Error("Failed to load departments");
-      const data = await res.json();
-      return data.departments || [];
-    },
-    staleTime: 5 * 60 * 1000, // 5 minutes
-  });
-
-  // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  const [selectedDepartmentId, setSelectedDepartmentId] = useState<string>("");
-
-  // Initialize selected department from URL or default
-  useEffect(() => {
-    const deptId = searchParams.get("departmentId") || departmentId;
-    setSelectedDepartmentId(deptId);
-  }, [searchParams, departmentId]);
-
-  if (loading) {
-    return (
-      <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
-        <div className="flex justify-center">
-          <Loader fullscreen />
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="w-full lg:max-w-xxl lg:mx-0">
-      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
       </div>
 
-      {/* Content */}
-      {selectedDepartmentId ? (
-        <Tabs defaultValue="templates" className="w-full">
-          <TabsList className="grid w-full grid-cols-2">
-            <TabsTrigger value="templates">{t("tabs.templates")}</TabsTrigger>
-            <TabsTrigger value="demands">{t("tabs.demands")}</TabsTrigger>
-          </TabsList>
+      <Tabs defaultValue="templates" className="w-full">
+        <TabsList className="grid w-full grid-cols-2">
+          <TabsTrigger value="templates">{t("tabs.templates")}</TabsTrigger>
+          <TabsTrigger value="demands">{t("tabs.demands")}</TabsTrigger>
+        </TabsList>
 
-          <TabsContent value="templates" className="space-y-4">
-            <ShiftTemplatesTab departmentId={selectedDepartmentId} qc={qc} />
-          </TabsContent>
+        <TabsContent value="templates" className="space-y-4">
+          <ShiftTemplatesTab
+            departmentId={departmentId}
+            qc={qc}
+            initialTemplates={initialTemplates}
+          />
+        </TabsContent>
 
-          <TabsContent value="demands" className="space-y-4">
-            <ShiftDemandsTab departmentId={selectedDepartmentId} qc={qc} />
-          </TabsContent>
-        </Tabs>
-      ) : (
-        <Card>
-          <CardContent className="flex items-center justify-center py-8">
-            <p className="text-muted-foreground">{t("noDepartment")}</p>
-          </CardContent>
-        </Card>
-      )}
+        <TabsContent value="demands" className="space-y-4">
+          <ShiftDemandsTab
+            departmentId={departmentId}
+            qc={qc}
+            initialDemands={initialDemands}
+            initialDateRange={initialDateRange}
+          />
+        </TabsContent>
+      </Tabs>
     </div>
   );
 }
@@ -123,9 +97,11 @@ export default function ManageShiftsClient({
 function ShiftTemplatesTab({
   departmentId,
   qc,
+  initialTemplates,
 }: {
   departmentId: string;
   qc: QueryClient;
+  initialTemplates: ShiftTemplate[];
 }) {
   const t = useTranslations("ManageShifts");
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -155,6 +131,7 @@ function ShiftTemplatesTab({
       const data = await res.json();
       return data.templates || [];
     },
+    initialData: initialTemplates,
     staleTime: 5 * 60 * 1000,
   });
 
@@ -247,48 +224,51 @@ function ShiftTemplatesTab({
                       isEditing={editingId === template.id}
                       onEdit={() => setEditingId(template.id)}
                       onCancel={() => setEditingId(null)}
-                      onSave={async (updatedTemplate) => {
+                      onSave={async (updatedFields) => {
                         try {
                           const res = await fetch(
                             `/api/shift-templates/${template.id}`,
                             {
                               method: "PATCH",
                               headers: { "Content-Type": "application/json" },
-                              body: JSON.stringify(updatedTemplate),
+                              body: JSON.stringify(updatedFields),
                             }
                           );
+
                           if (!res.ok) {
                             const errorData = await res.json();
-                            if (res.status === 400) {
-                              console.log(
-                                "Server error details for 400:",
-                                errorData
+                            if (res.status === 409) {
+                              toast.error(errorData.error);
+                              throw new Error(errorData.error);
+                            }
+                            throw new Error("Failed to update");
+                          }
+
+                          const updatedItem = await res.json();
+
+                          qc.setQueryData(
+                            ["shift-templates", departmentId],
+                            (oldData: ShiftTemplate[] | undefined) => {
+                              if (!oldData) return [];
+
+                              const newList = oldData.map((t) =>
+                                t.id === updatedItem.id ? updatedItem : t
+                              );
+
+                              return newList.sort((a, b) =>
+                                a.code.localeCompare(b.code)
                               );
                             }
-                            const msg =
-                              errorData.error ||
-                              errorData.message ||
-                              "Failed to update template";
-                            toast.error(t("templates.updateError"));
-                            throw new Error(msg);
-                          }
-                          await qc.invalidateQueries({
-                            queryKey: ["shift-templates", departmentId],
-                          });
+                          );
+
                           setEditingId(null);
                           toast.success(t("templates.updateSuccess"));
                         } catch (error) {
                           console.error(error);
-                          if (
-                            error instanceof Error &&
-                            !error.message.includes("Failed to update")
-                          ) {
-                            toast.error(t("templates.updateError"));
-                          }
+                          toast.error(t("templates.updateError"));
                         }
                       }}
                       onDelete={() => {
-                        // Show confirmation modal first - don't make API call yet
                         setSimpleDelete({
                           show: true,
                           templateId: template.id,
@@ -323,26 +303,24 @@ function ShiftTemplatesTab({
               });
               if (!res.ok) {
                 const errorData = await res.json();
-                const msg =
-                  errorData.error ||
-                  errorData.message ||
-                  "Failed to create template";
-                toast.error(t("templates.createError"));
-                throw new Error(msg);
+                throw new Error(errorData.error || t("templates.createError"));
               }
-              await qc.invalidateQueries({
-                queryKey: ["shift-templates", departmentId],
-              });
+              const createdItem = await res.json();
+              qc.setQueryData(
+                ["shift-templates", departmentId],
+                (oldData: ShiftTemplate[] | undefined) => {
+                  const current = oldData || [];
+                  // Add new item and resort by code (A-Z) to keep table order
+                  return [...current, createdItem].sort((a, b) =>
+                    a.code.localeCompare(b.code)
+                  );
+                }
+              );
               setIsCreating(false);
               toast.success(t("templates.createSuccess"));
             } catch (error) {
               console.error(error);
-              if (
-                error instanceof Error &&
-                !error.message.includes("Failed to create")
-              ) {
-                toast.error(t("templates.createError"));
-              }
+              toast.error(t("templates.createError"));
             }
           }}
         />
@@ -365,11 +343,12 @@ function ShiftTemplatesTab({
         <SimpleDeleteModal
           onClose={() => setSimpleDelete({ show: false, templateId: null })}
           onConfirm={async () => {
+            const targetId = simpleDelete.templateId;
+            if (!targetId) return;
             try {
-              const res = await fetch(
-                `/api/shift-templates/${simpleDelete.templateId}`,
-                { method: "DELETE" }
-              );
+              const res = await fetch(`/api/shift-templates/${targetId}`, {
+                method: "DELETE",
+              });
 
               // Check for dependencies (409 conflict)
               if (res.status === 409) {
@@ -392,9 +371,12 @@ function ShiftTemplatesTab({
                 throw new Error("Failed to delete template");
               }
 
-              await qc.invalidateQueries({
-                queryKey: ["shift-templates", departmentId],
-              });
+              qc.setQueryData(
+                ["shift-templates", departmentId],
+                (old: ShiftTemplate[] | undefined) => {
+                  return (old || []).filter((t) => t.id !== targetId);
+                }
+              );
               await qc.invalidateQueries({ queryKey: ["schedules"] });
               await qc.invalidateQueries({ queryKey: ["schedule"] });
               toast.success(t("templates.deleteSuccess"));
@@ -413,23 +395,17 @@ function ShiftTemplatesTab({
 function ShiftDemandsTab({
   departmentId,
   qc,
+  initialDemands,
+  initialDateRange,
 }: {
   departmentId: string;
   qc: QueryClient;
+  initialDemands: ShiftDemand[];
+  initialDateRange: { from: string; to: string };
 }) {
   const t = useTranslations("ManageShifts");
-  const [startDate, setStartDate] = useState(() => {
-    const today = new Date();
-    return today.toISOString().split("T")[0];
-  });
-  const [endDate, setEndDate] = useState(() => {
-    const future = new Date();
-    future.setDate(future.getDate() + 6);
-    return future.toISOString().split("T")[0];
-  });
-  const [optimisticUpdates, setOptimisticUpdates] = useState<
-    Record<string, number>
-  >({});
+  const [startDate, setStartDate] = useState(initialDateRange.from);
+  const [endDate, setEndDate] = useState(initialDateRange.to);
   const [editingTemplateId, setEditingTemplateId] = useState<string | null>(
     null
   );
@@ -440,7 +416,6 @@ function ShiftDemandsTab({
   const [rowApplying, setRowApplying] = useState<Record<string, boolean>>({});
   const [rowValue, setRowValue] = useState<Record<string, number>>({});
 
-  // drafts for cell editing per row: templateId -> { [date]: number }
   const [rowDrafts, setRowDrafts] = useState<
     Record<string, Record<string, number>>
   >({});
@@ -448,12 +423,8 @@ function ShiftDemandsTab({
 
   // current display for a cell (honors optimisticUpdates)
   const currentDisplayFor = (date: string, templateId: string) => {
-    const key = `${date}-${templateId}`;
     const demand = getDemandForDateAndTemplate(date, templateId);
-    const optimisticValue = optimisticUpdates[key];
-    return optimisticValue !== undefined
-      ? optimisticValue
-      : demand?.required || 0;
+    return demand?.required || 0;
   };
 
   // open "edit whole row" mode
@@ -498,6 +469,9 @@ function ShiftDemandsTab({
     const value = Number.isFinite(rowValue[templateId])
       ? rowValue[templateId]
       : 0;
+    const targetTemplate = templates.find(
+      (t: ShiftTemplate) => t.id === templateId
+    );
     try {
       setRowApplying((prev) => ({ ...prev, [templateId]: true }));
       const res = await fetch("/api/shift-demands/bulk-upsert", {
@@ -507,32 +481,60 @@ function ShiftDemandsTab({
           departmentId,
           items: dates.map((date) => ({
             date,
-            templateCode: templates.find(
-              (template: ShiftTemplate) => template.id === templateId
-            )!.code,
+            templateCode: targetTemplate?.code,
             required: value,
           })),
         }),
       });
       if (!res.ok) {
-        const err = await res.json().catch(() => ({}));
-        throw new Error(err.error || "Failed to save demand");
+        throw new Error("Failed to save demand");
       }
       toast.success(t("demands.applyRowSuccess"));
-      await qc.invalidateQueries({
-        queryKey: ["shift-demands", departmentId],
-      });
+      qc.setQueryData(
+        ["shift-demands", departmentId, startDate, endDate],
+        (oldData: ShiftDemand[] | undefined) => {
+          const current = oldData ? [...oldData] : [];
 
-      await qc.invalidateQueries({ queryKey: ["schedules"] });
-      await qc.invalidateQueries({ queryKey: ["schedule"] });
+          dates.forEach((date) => {
+            // Check if demand exists
+            const existingIdx = current.findIndex(
+              (d) => d.date === date && d.templateId === templateId
+            );
+
+            if (existingIdx >= 0) {
+              // Update existing
+              current[existingIdx] = {
+                ...current[existingIdx],
+                required: value,
+              };
+            } else {
+              // Create new (Optimistic)
+              current.push({
+                id: `temp-${date}-${templateId}`,
+                departmentId,
+                templateId,
+                date,
+                required: value,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              });
+            }
+          });
+          return current;
+        }
+      );
+      qc.invalidateQueries({ queryKey: ["schedules"] });
+      qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
-    } catch (error) {
-      console.error(error);
+    } catch {
       toast.error(t("demands.applyRowError"));
     } finally {
+      setIsSaving(false);
       setRowApplying((prev) => ({ ...prev, [templateId]: false }));
     }
   };
+
+  const [isSaving, setIsSaving] = useState(false);
 
   // save cell drafts for a row (only changed cells)
   const saveCellEdits = async (templateId: string) => {
@@ -572,10 +574,39 @@ function ShiftDemandsTab({
       }
 
       toast.success(t("demands.saveCellsSuccess"));
-      await qc.invalidateQueries({
-        queryKey: ["shift-demands", departmentId],
-      });
+      qc.setQueryData(
+        ["shift-demands", departmentId, startDate, endDate],
+        (oldData: ShiftDemand[] | undefined) => {
+          const current = oldData ? [...oldData] : [];
 
+          dates.forEach((date) => {
+            // Check if demand exists
+            const existingIdx = current.findIndex(
+              (d) => d.date === date && d.templateId === templateId
+            );
+
+            if (existingIdx >= 0) {
+              // Update existing
+              current[existingIdx] = {
+                ...current[existingIdx],
+                required: drafts[date] ?? 0,
+              };
+            } else {
+              // Create new (Optimistic)
+              current.push({
+                id: `temp-${date}-${templateId}`,
+                departmentId,
+                templateId,
+                date,
+                required: drafts[date] ?? 0,
+                createdAt: new Date().toISOString(),
+                updatedAt: new Date().toISOString(),
+              });
+            }
+          });
+          return current;
+        }
+      );
       await qc.invalidateQueries({ queryKey: ["schedules"] });
       await qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
@@ -583,6 +614,7 @@ function ShiftDemandsTab({
       console.error(error);
       toast.error(t("demands.saveCellsError"));
     } finally {
+      setIsSaving(false);
       setRowSaving((s) => ({ ...s, [templateId]: false }));
     }
   };
@@ -613,10 +645,21 @@ function ShiftDemandsTab({
         date: new Date(d.date).toISOString().slice(0, 10),
       }));
     },
-    placeholderData: (prev) => prev,
+    initialData:
+      startDate === initialDateRange.from && endDate === initialDateRange.to
+        ? initialDemands.map((d) => ({ ...d, date: d.date.split("T")[0] })) // Ensure format matches
+        : undefined,
+
+    staleTime: 5 * 60 * 1000,
   });
 
-  const loading = templatesLoading || demandsLoading;
+  const dayCount = Math.max(
+    1,
+    Math.ceil(
+      (new Date(endDate).getTime() - new Date(startDate).getTime()) /
+        (1000 * 60 * 60 * 24)
+    ) + 1
+  );
 
   const filteredTemplates = templates;
 
@@ -667,10 +710,11 @@ function ShiftDemandsTab({
       {/* Demands Grid */}
       <Card>
         <CardContent className="p-0">
-          {loading ? (
-            <div className="p-8 flex items-center justify-center">
-              <Loader />
-            </div>
+          {demandsLoading || templatesLoading ? (
+            <ShiftDemandsSkeleton
+              dateCount={dayCount}
+              rowCount={templates.length || 5}
+            />
           ) : (
             <div className="overflow-x-auto">
               <table
@@ -835,10 +879,15 @@ function ShiftDemandsTab({
                               <Button
                                 size="sm"
                                 variant="secondary"
-                                disabled={!!rowApplying[template.id]}
-                                onClick={() => applyRowValue(template.id)}
+                                onClick={async () => {
+                                  setIsSaving(true);
+                                  await applyRowValue(template.id);
+                                }}
+                                disabled={isSaving}
                               >
-                                {t("demands.applyRow")}
+                                {isSaving
+                                  ? t("demands.saving")
+                                  : t("demands.save")}
                               </Button>
                               <Button
                                 size="sm"
@@ -857,14 +906,23 @@ function ShiftDemandsTab({
                                 size="sm"
                                 variant="secondary"
                                 disabled={!!rowSaving[template.id]}
-                                onClick={() => saveCellEdits(template.id)}
+                                onClick={async () => {
+                                  setIsSaving(true);
+                                  await saveCellEdits(template.id);
+                                }}
                               >
-                                {t("common.save")}
+                                {isSaving
+                                  ? t("demands.saving")
+                                  : t("demands.save")}
                               </Button>
                               <Button
                                 size="sm"
                                 variant="outline"
-                                onClick={() => cancelRowEdit(template.id)}
+                                onClick={async () => {
+                                  setIsSaving(true);
+                                  await cancelRowEdit(template.id);
+                                }}
+                                disabled={isSaving}
                               >
                                 {t("common.cancel")}
                               </Button>
@@ -901,6 +959,7 @@ function ShiftTemplateRow({
   onDelete: () => void;
 }) {
   const t = useTranslations("ManageShifts");
+  const [saving, setSaving] = useState(false);
   const [formData, setFormData] = useState({
     code: template.code,
     startMinute: template.startMinute,
@@ -999,8 +1058,15 @@ function ShiftTemplateRow({
         </td>
         <td className="py-3 px-4">
           <div className="flex gap-2">
-            <Button size="sm" onClick={handleSave}>
-              {t("templates.save")}
+            <Button
+              size="sm"
+              onClick={async () => {
+                setSaving(true);
+                await handleSave();
+              }}
+              disabled={saving}
+            >
+              {saving ? t("templates.saving") : t("templates.save")}
             </Button>
             <Button size="sm" variant="outline" onClick={onCancel}>
               {t("templates.cancel")}
@@ -1088,6 +1154,7 @@ function CreateTemplateDialog({
         endMinute: formData.endMinute,
         isNight: formData.isNight,
       });
+      setIsSaving(false);
     } catch (error) {
       console.error(error);
       setIsSaving(false);
@@ -1096,7 +1163,6 @@ function CreateTemplateDialog({
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
-      {/* Optional: override overlay look */}
       <DialogOverlay className="bg-black/40" />
 
       <DialogContent className="sm:max-w-md">
@@ -1204,21 +1270,37 @@ function CascadeDeleteModal({
   message?: string;
 }) {
   const t = useTranslations("ManageShifts");
-
+  const [isDeleting, setIsDeleting] = useState(false);
   const hasCounts =
     counts &&
     (counts.demands > 0 ||
       counts.assignments > 0 ||
       counts.unavailabilities > 0);
 
+  const isHighRisk =
+    counts && (counts.assignments > 0 || counts.unavailabilities > 0);
+
+  const handleDelete = async () => {
+    setIsDeleting(true);
+    const cascadeAll =
+      hasCounts && (counts!.assignments > 0 || counts!.unavailabilities > 0);
+
+    try {
+      await onConfirm(cascadeAll);
+    } catch (error) {
+      console.error(error);
+      setIsDeleting(false);
+    }
+  };
+
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogOverlay className="bg-black/40 " />
+    <Dialog open onOpenChange={(open) => !isDeleting && !open && onClose()}>
+      <DialogOverlay className="bg-black/40" />
 
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {t("templates.cascadeDeleteTitle") || "Delete Template"}
+          <DialogTitle className="flex items-center gap-2">
+            {t("templates.cascadeDeleteTitle") || "Delete template"}
           </DialogTitle>
         </DialogHeader>
 
@@ -1230,26 +1312,26 @@ function CascadeDeleteModal({
 
         {hasCounts && (
           <div className="text-sm text-gray-600 mb-4">
-            <p className="mb-2">
-              This template has the following dependent records:
-            </p>
-            <ul className="list-disc list-inside space-y-1">
+            <p className="mb-2 font-medium">{t("deleteCascade.title")}</p>
+            <ul className="list-disc list-inside space-y-1 ml-1">
               {counts!.demands > 0 && (
-                <li>
-                  {counts!.demands} shift demand
-                  {counts!.demands !== 1 ? "s" : ""}
+                <li className="text-red-600 font-medium">
+                  <span className="font-semibold">{counts!.demands}</span>{" "}
+                  {t("deleteCascade.shiftDemands")}
                 </li>
               )}
               {counts!.assignments > 0 && (
-                <li>
-                  {counts!.assignments} assignment
-                  {counts!.assignments !== 1 ? "s" : ""}
+                <li className="text-red-600 font-medium">
+                  <span className="font-semibold">{counts!.assignments}</span>{" "}
+                  {t("deleteCascade.assignments")}
                 </li>
               )}
               {counts!.unavailabilities > 0 && (
-                <li>
-                  {counts!.unavailabilities} unavailabilit
-                  {counts!.unavailabilities !== 1 ? "ies" : "y"}
+                <li className="text-red-600 font-medium">
+                  <span className="font-semibold">
+                    {counts!.unavailabilities}
+                  </span>{" "}
+                  {t("deleteCascade.unavailabilities")}
                 </li>
               )}
             </ul>
@@ -1258,28 +1340,31 @@ function CascadeDeleteModal({
 
         <p className="text-sm text-gray-600 mb-6">
           {hasCounts
-            ? "Do you want to delete this template and all its dependent records?"
+            ? isHighRisk
+              ? t("deleteCascade.highRiskWarning")
+              : t("deleteCascade.lowRiskWarning")
             : t("templates.cascadeDeleteMessage") ||
-              "This template has associated shift demands. Do you want to delete it and all related demands?"}
+              t("deleteCascade.lowRiskWarning")}
         </p>
 
         <DialogFooter className="gap-2">
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={onClose} disabled={isDeleting}>
             {t("templates.cancel")}
           </Button>
+
           <Button
             variant="destructive"
-            onClick={() => {
-              const cascadeAll =
-                hasCounts &&
-                (counts!.assignments > 0 || counts!.unavailabilities > 0);
-              onConfirm(cascadeAll);
-            }}
+            onClick={handleDelete}
+            disabled={isDeleting}
           >
-            {hasCounts &&
-            (counts!.assignments > 0 || counts!.unavailabilities > 0)
-              ? "Delete All Records"
-              : t("templates.deleteWithCascade") || "Delete with Demands"}
+            {isDeleting ? (
+              <>{t("deleteCascade.deleting")}</>
+            ) : hasCounts &&
+              (counts!.assignments > 0 || counts!.unavailabilities > 0) ? (
+              t("deleteCascade.deleteTemplateRecords")
+            ) : (
+              t("templates.deleteWithCascade") || "Delete Template"
+            )}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -1295,6 +1380,7 @@ function SimpleDeleteModal({
   onConfirm: () => void;
 }) {
   const t = useTranslations("ManageShifts");
+  const [isDeleting, setIsDeleting] = useState(false);
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -1313,11 +1399,72 @@ function SimpleDeleteModal({
           <Button variant="outline" onClick={onClose}>
             {t("templates.cancel")}
           </Button>
-          <Button variant="destructive" onClick={onConfirm}>
-            {t("templates.delete")}
+          <Button
+            variant="destructive"
+            disabled={isDeleting}
+            onClick={async () => {
+              setIsDeleting(true);
+              await onConfirm();
+            }}
+          >
+            {isDeleting ? t("templates.deleting") : t("templates.delete")}
           </Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function ShiftDemandsSkeleton({ dateCount = 7, rowCount = 5 }) {
+  // Create arrays for iteration
+  const dates = Array(dateCount).fill(0);
+  const rows = Array(rowCount).fill(0);
+
+  return (
+    <div className="overflow-x-auto border rounded-md">
+      <table className="w-full text-sm border-collapse">
+        <thead>
+          <tr className="border-b bg-gray-50/50">
+            {/* Shift Column Header */}
+            <th className="py-3 px-4 min-w-[140px]">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse" />
+            </th>
+            {/* Date Headers */}
+            {dates.map((_, i) => (
+              <th key={i} className="py-3 px-2 min-w-[60px]">
+                <div className="mx-auto h-8 w-12 bg-gray-200 rounded animate-pulse" />
+              </th>
+            ))}
+            {/* Actions Header */}
+            <th className="py-3 px-4 w-[160px]">
+              <div className="ml-auto h-4 w-12 bg-gray-200 rounded animate-pulse" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {rows.map((_, i) => (
+            <tr key={i} className="border-b">
+              {/* Shift Name Cell */}
+              <td className="py-3 px-4">
+                <div className="flex items-center gap-2">
+                  <div className="h-7 w-7 rounded bg-gray-200 animate-pulse" />
+                  <div className="h-4 w-16 bg-gray-200 rounded animate-pulse" />
+                </div>
+              </td>
+              {/* Date Cells */}
+              {dates.map((_, j) => (
+                <td key={j} className="py-3 px-2">
+                  <div className="mx-auto h-5 w-8 bg-gray-200 rounded animate-pulse" />
+                </td>
+              ))}
+              {/* Action Cell */}
+              <td className="py-3 px-4">
+                <div className="ml-auto h-8 w-16 bg-gray-200 rounded animate-pulse" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

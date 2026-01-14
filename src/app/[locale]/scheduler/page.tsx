@@ -6,6 +6,8 @@ import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
 import Loader from "@/components/Loader";
 
+export const runtime = "nodejs";
+
 export default function SchedulerDashboard() {
   const router = useRouter();
   const pathname = usePathname();

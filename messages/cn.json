@@ -592,7 +592,9 @@
       "noTemplates": "该部门暂无班次模板。",
       "edit": "编辑",
       "delete": "删除",
+      "deleting": "删除中…",
       "save": "保存",
+      "saving": "保存中…",
       "cancel": "取消",
       "confirmDelete": "您确定要删除此模板吗？",
       "cascadeDeleteTitle": "删除模板",
@@ -625,12 +627,24 @@
       "applyRowSuccess": "整行排班需求更新成功。",
       "applyRowError": "更新行需求失败。",
       "saveCellsSuccess": "排班需求修改已保存。",
-      "saveCellsError": "保存排班需求修改失败。"
+      "saveCellsError": "保存排班需求修改失败。",
+      "save": "保存",
+      "saving": "保存中…"
     },
     "common": {
       "actions": "操作",
       "save": "保存",
       "cancel": "取消"
+    },
+    "deleteCascade": {
+      "title": "删除模板及相关需求",
+      "shiftDemands": "需求",
+      "assignments": "排班记录",
+      "unavailabilityRecords": "请假记录",
+      "highRiskWarning": "这将永久删除上述员工排班记录。",
+      "lowRiskWarning": "此模板有相关的排班需求。是否删除？",
+      "deleting": "正在删除…",
+      "deleteTemplateRecords": "删除"
     }
   },
 
@@ -826,9 +840,9 @@
       "deleting": "正在删除…"
     },
     "errors": {
-      "deleteFailed": "删除排班表失败。请查看控制台获取详细信息。",
+      "deleteFailed": "删除排班表失败。",
       "noHospitalOrDepartment": "未找到所属医院或科室。",
-      "noIdOnCreate": "新建排班表返回结果中不包含 ID。请查看控制台获取详细信息。",
+      "noIdOnCreate": "新建排班表返回结果中不包含 ID。",
       "createFailed": "创建排班表失败。请查看控制台获取详细信息。"
     },
     "fallbackName": "排班表 {id}",
@@ -887,10 +901,13 @@
       "publishSuccess": "排班发布成功",
       "saveVersionSuccess": "版本保存成功",
       "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。",
-      "isInterpreting": "分析约束中…"
+      "isInterpreting": "分析约束中…",
+      "constraintCreated": "约束创建成功",
+      "constraintUpdated": "约束更新成功",
+      "constraintDeleted": "约束删除成功"
     },
     "loading": {
-      "generatingBaseline": "正在生成基线...",
+      "generatingBaseline": "正在生成排班...",
       "verifyingConstraints": "正在校验约束...",
       "applyingConstraints": "正在应用约束..."
     },
@@ -915,7 +932,9 @@
       "leaveConflict": "该员工当天已有批准的请假，无法安排班次。",
       "saveVersionHttp": "保存版本失败",
       "saveVersionFailed": "保存失败：{message}",
-      "leavesLoadFailed": "加载已批准请假失败："
+      "leavesLoadFailed": "加载已批准请假失败：",
+      "saveConstraintFailed": "保存约束失败：{message}",
+      "deleteConstraintFailed": "删除约束失败"
     }
   },
 
@@ -934,6 +953,9 @@
     },
     "tooltips": {
       "approvedLeave": "已批准的{kind}请假"
+    },
+    "errors": {
+      "maxOneShiftPerDay": "员工已在当天分配了班次。"
     },
     "deleteDragHint": "拖动到此处删除",
     "staffListTitle": "员工:"

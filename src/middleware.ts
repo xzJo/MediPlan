@@ -4,7 +4,6 @@ import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
 import createIntlMiddleware from "next-intl/middleware";
 import { routing } from "./i18n/routing";
-import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
 const intlMiddleware = createIntlMiddleware(routing);
@@ -29,6 +28,7 @@ export async function middleware(request: NextRequest) {
     "/request-password-reset",
     "/reset-password",
     "/forgot-password",
+    "/unauthorized",
   ];
 
   const isLocaleRoot = routing.locales.some(
@@ -76,41 +76,27 @@ export async function middleware(request: NextRequest) {
     }
   );
 
-  const {
-    data: { session },
-  } = await supabase.auth.getSession();
+  let user = null;
+  try {
+    const { data } = await supabase.auth.getUser();
+    user = data.user;
+  } catch (error) {
+    // If the network times out, we assume the user is NOT authenticated.
+    // This prevents the whole app from crashing 500.
+    console.error("Middleware Auth Error:", error);
+    user = null;
+  }
 
   if (isPublic) {
     return response;
   }
 
-  // If user is not authenticated
-  if (!session) {
+  if (!user) {
     const loginUrl = new URL(`/${currentLocale}/login`, origin);
-    if (pathname) {
+    if (pathname !== "/" && pathname !== `/${currentLocale}`) {
       loginUrl.searchParams.set("next", pathname + (search || ""));
     }
-
     return NextResponse.redirect(loginUrl);
-  }
-
-  const role = await getUserRole();
-
-  if (!role) {
-    return NextResponse.redirect(new URL(`/unauthorized`, origin));
-  }
-
-  const protectedRoutes = [
-    { prefix: "/scheduler", allowed: ["scheduler"] },
-    { prefix: "/staff", allowed: ["staff"] },
-  ];
-
-  const matched = protectedRoutes.find((r) =>
-    pathname.startsWith(`/${currentLocale}${r.prefix}`)
-  );
-
-  if (matched && !matched.allowed.includes(role)) {
-    return NextResponse.redirect(new URL(`/unauthorized`, origin));
   }
 
   return response;

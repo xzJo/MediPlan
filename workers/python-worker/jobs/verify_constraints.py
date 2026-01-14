@@ -303,7 +303,7 @@ def handle_verify_constraints_batch(payload: dict):
                             "status": "VERIFIED",
                             "jsonPayload": {
                                 "verificationMessage": (
-                                    "No conflicts detected. This rule can be applied to your schedule."
+                                    "No conflicts detected."
                                 ),
                                 "verifiedAt": now,
                             },

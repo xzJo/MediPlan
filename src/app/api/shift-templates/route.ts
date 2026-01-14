@@ -2,8 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
 import { cookies } from "next/headers";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
-import { ShiftTemplateCreateSchema } from "./schema";
-import { AppRole, JobRole } from "@/generated/prisma";
+import { AppRole, JobRole, Prisma } from "@/generated/prisma";
 import { getUserRole } from "@/lib/auth/getUserRole";
 
 export const runtime = "nodejs";
@@ -32,12 +31,6 @@ async function canViewDepartmentTemplates(
   departmentId: string
 ): Promise<boolean> {
   const { role, staff } = userContext;
-
-  // console.log("[ShiftTemplates][canView] Input:", {
-  //   role,
-  //   staffDepartmentId: staff?.departmentId,
-  //   departmentId,
-  // });
 
   if (role === AppRole.admin) {
     // console.log("[ShiftTemplates][canView] Allow: admin");
@@ -109,50 +102,6 @@ async function getUserContext(): Promise<UserContext> {
   };
 }
 
-async function validateSchedulerAccess(
-  userContext: UserContext,
-  departmentId: string
-): Promise<boolean> {
-  const { role, staff } = userContext;
-
-  if (role === AppRole.admin) return true;
-
-  if (
-    role === AppRole.scheduler &&
-    staff?.role === JobRole.SCHEDULER &&
-    staff.departmentId === departmentId
-  ) {
-    return true;
-  }
-
-  return false;
-}
-
-// function logOperation(
-//   operation: string,
-//   userId: string,
-//   hospitalId: string,
-//   departmentId: string,
-//   entity: string,
-//   entityId: string,
-//   before?: Record<string, unknown> | null,
-//   after?: Record<string, unknown>
-// ) {
-//   console.log(
-//     JSON.stringify({
-//       timestamp: new Date().toISOString(),
-//       operation,
-//       userId,
-//       hospitalId,
-//       departmentId,
-//       entity,
-//       entityId,
-//       before,
-//       after,
-//     })
-//   );
-// }
-
 export async function GET(req: NextRequest) {
   try {
     const role = await getUserRole();
@@ -164,23 +113,10 @@ export async function GET(req: NextRequest) {
     if (role !== "scheduler") {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
-
-    // console.log("[ShiftTemplates][GET] Incoming:", req.url);
-
     const userContext = await getUserContext();
-    // console.log("[ShiftTemplates][GET] userContext:", {
-    //   userId: userContext.userId,
-    //   hospitalId: userContext.hospitalId,
-    //   role: userContext.role,
-    //   staffId: userContext.staff?.id,
-    //   staffRole: userContext.staff?.role,
-    //   staffDepartmentId: userContext.staff?.departmentId,
-    // });
-
     const { searchParams } = new URL(req.url);
 
     const departmentId = searchParams.get("departmentId");
-    // console.log("[ShiftTemplates][GET] departmentId param:", departmentId);
 
     if (!departmentId) {
       console.warn("[ShiftTemplates][GET] Missing departmentId param");
@@ -194,16 +130,8 @@ export async function GET(req: NextRequest) {
       userContext,
       departmentId
     );
-    // console.log("[ShiftTemplates][GET] hasAccess:", hasAccess);
 
     if (!hasAccess) {
-      // console.warn(
-      //   "[ShiftTemplates][GET] Access denied for user to department",
-      //   {
-      //     userId: userContext.userId,
-      //     departmentId,
-      //   }
-      // );
       return NextResponse.json(
         { error: "Not authorized for this department" },
         { status: 403 }
@@ -265,99 +193,81 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const role = await getUserRole();
+    const cookieStore = await cookies();
+    const supabase = createServerClient(
+      process.env.NEXT_PUBLIC_SUPABASE_URL!,
+      process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!,
+      {
+        cookies: {
+          getAll() {
+            return cookieStore.getAll();
+          },
+          setAll(cookiesToSet) {
+            try {
+              cookiesToSet.forEach(({ name, value, options }) =>
+                cookieStore.set(name, value, options)
+              );
+            } catch {}
+          },
+        },
+      }
+    );
 
-    if (!role) {
+    const {
+      data: { user },
+    } = await supabase.auth.getUser();
+    if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (role !== "scheduler") {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
-    const userContext = await getUserContext();
-
     const body = await req.json();
-    const validationResult = ShiftTemplateCreateSchema.safeParse(body);
+    const { departmentId, code, startMinute, endMinute, isNight } = body;
 
-    if (!validationResult.success) {
-      return NextResponse.json(
-        {
-          error: "Validation failed",
-          details: validationResult.error.issues,
-        },
-        { status: 400 }
-      );
+    if (!departmentId || !code) {
+      return NextResponse.json({ error: "Missing fields" }, { status: 400 });
     }
 
-    const { departmentId, ...templateData } = validationResult.data;
+    const profile = await prisma.profile.findUnique({
+      where: { id: user.id },
+      select: { role: true, hospitalId: true },
+    });
 
-    // Validate access to department
-    const hasAccess = await validateSchedulerAccess(userContext, departmentId);
-    if (!hasAccess) {
-      return NextResponse.json(
-        { error: "Not authorized for this department" },
-        { status: 403 }
-      );
+    if (!profile?.hospitalId || profile.role !== "scheduler") {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 403 });
     }
 
-    // Check uniqueness
-    const existing = await prisma.shiftTemplate.findUnique({
-      where: {
-        hospitalId_departmentId_code: {
-          hospitalId: userContext.hospitalId,
+    try {
+      const template = await prisma.shiftTemplate.create({
+        data: {
+          hospitalId: profile.hospitalId,
           departmentId,
-          code: templateData.code,
+          code,
+          startMinute,
+          endMinute,
+          isNight,
         },
-      },
-    });
+      });
 
-    if (existing) {
-      return NextResponse.json(
-        { error: "Template with this code already exists in the department" },
-        { status: 409 }
-      );
+      return NextResponse.json(template, { status: 201 });
+    } catch (e) {
+      if (
+        e instanceof Prisma.PrismaClientKnownRequestError &&
+        e.code === "P2002"
+      ) {
+        return NextResponse.json(
+          {
+            error:
+              "A shift template with this code already exists in this department.",
+          },
+          { status: 409 }
+        );
+      }
+      throw e; // Re-throw other errors
     }
-
-    // Create template
-    const template = await prisma.shiftTemplate.create({
-      data: {
-        ...templateData,
-        hospitalId: userContext.hospitalId,
-        departmentId,
-      },
-      include: {
-        department: { select: { name: true } },
-      },
-    });
-
-    // Log operation
-    // logOperation(
-    //   "CREATE",
-    //   userContext.userId,
-    //   userContext.hospitalId,
-    //   departmentId,
-    //   "shift_template",
-    //   template.id,
-    //   null,
-    //   template
-    // );
-
-    return NextResponse.json({ template }, { status: 201 });
-  } catch (error: unknown) {
-    console.error(error);
-    const err = error as Error;
-    if (err.message === "notAuthenticated") {
-      return NextResponse.json({ error: "Not authenticated" }, { status: 401 });
-    }
-    if (err.message === "hospitalNotFound") {
-      return NextResponse.json(
-        { error: "Hospital not found" },
-        { status: 404 }
-      );
-    }
+  } catch (error) {
+    console.error("Create Template Error:", error);
     return NextResponse.json(
-      { error: "Internal server error" },
+      { error: "Internal Server Error" },
       { status: 500 }
     );
   }

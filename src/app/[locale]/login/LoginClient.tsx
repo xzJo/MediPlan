@@ -14,7 +14,6 @@ import LocaleToggle from "@/components/LocaleToggle";
 import Link from "next/link";
 import BackButton from "@/components/BackButton";
 import type { AppError } from "@/types/error";
-import { fromApi } from "@/lib/error-map";
 import ErrorText from "@/components/ErrorText";
 import AuthSideImage from "@/components/AuthSideImage";
 
@@ -38,49 +37,40 @@ export function LoginClient() {
     setLoading(true);
     setError(null);
 
-    const emailRes = await fetch("/api/check-email-exists", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: form.email }),
-    });
-
-    const emailJson = await emailRes.json();
-
-    if (!emailRes.ok || !emailJson.exists) {
-      setLoading(false);
-      setError({ code: "auth.email_not_exist" }); // new error code
-      return;
-    }
-
     const { data, error: sbError } = await supabase.auth.signInWithPassword({
       email: form.email,
       password: form.password,
     });
 
-    setLoading(false);
-
     if (sbError || !data.user) {
-      setError({ code: "auth.invalid_password" });
+      setLoading(false);
+      setError({ code: "auth.invalid_credentials" });
       return;
     }
 
-    // Call API to get role
-    const res = await fetch("/api/get-user-role", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ userId: data.user.id }),
-    });
+    let role = data.user.user_metadata?.role;
+    if (!role) {
+      try {
+        const res = await fetch("/api/get-user-role", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ userId: data.user.id }),
+        });
 
-    const json = await res.json();
+        if (!res.ok) throw new Error();
+
+        const json = await res.json();
+        role = json.role;
+      } catch {
+        setLoading(false);
+        setError({ code: "auth.unknown_role" });
+        return;
+      }
+    }
+
     setLoading(false);
 
-    if (!res.ok) {
-      setError(fromApi(json));
-      return;
-    }
-
-    // 3) Route by role (fallback to an i18n error if unknown)
-    switch (json.role) {
+    switch (role) {
       case "scheduler":
         router.push("/scheduler/staff-management");
         break;
@@ -88,6 +78,7 @@ export function LoginClient() {
         router.push("/staff/schedules");
         break;
       default:
+        setLoading(false);
         setError({ code: "auth.unknown_role" });
     }
   };

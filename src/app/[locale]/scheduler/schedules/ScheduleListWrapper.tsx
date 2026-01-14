@@ -1,21 +1,37 @@
 // src/app/[locale]/scheduler/schedules/ScheduleListWrapper.tsx
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ScheduleListClient from "./ScheduleListClient";
 import type { Schedule } from "@/types/schedule";
-
-const queryClient = new QueryClient();
+import type { UserContext } from "@/types/schedule";
 
 export default function ScheduleListWrapper({
   initialSchedules,
+  userContext,
 }: {
   initialSchedules: Schedule[];
+  userContext: UserContext;
 }) {
+  const [queryClient] = useState(
+    () =>
+      new QueryClient({
+        defaultOptions: {
+          queries: {
+            staleTime: 1000 * 60 * 5, // 5 minutes
+            refetchOnWindowFocus: false,
+          },
+        },
+      })
+  );
+
   return (
     <QueryClientProvider client={queryClient}>
-      <ScheduleListClient initialSchedules={initialSchedules} />
+      <ScheduleListClient
+        initialSchedules={initialSchedules}
+        userContext={userContext}
+      />
     </QueryClientProvider>
   );
 }

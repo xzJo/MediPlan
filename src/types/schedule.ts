@@ -124,10 +124,10 @@ export interface Schedule {
   updatedAt: string;
   latestUnavailabilityUpdatedAt?: string;
   latestVersionCreatedAt?: string;
+  hasChangesDetected?: boolean;
   latestStaffUpdatedAt?: string;
   latestShiftTemplateUpdatedAt?: string;
   latestShiftDemandUpdatedAt?: string;
-  // optional relations provided by the API
   constraints?: DynamicConstraint[] | null;
   jobs?: Job[] | null;
   versions?: ScheduleVersion[] | null;
@@ -138,4 +138,31 @@ export interface Schedule {
     endMinute?: number;
   }> | null;
   assignments?: Assignment[];
+}
+
+export interface UserContext {
+  hospitalId: string;
+  departmentId?: string;
+  userId: string;
+}
+
+export interface ShiftTemplate {
+  id: string;
+  departmentId: string;
+  code: string;
+  startMinute: number;
+  endMinute: number;
+  isNight: boolean;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ShiftDemand {
+  id: string;
+  departmentId: string;
+  date: string;
+  templateId: string;
+  required: number;
+  createdAt: string;
+  updatedAt: string;
 }

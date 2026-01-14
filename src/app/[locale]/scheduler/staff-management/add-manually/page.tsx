@@ -19,22 +19,20 @@ type CookieStoreLike = {
   set?: (name: string, value: string, options?: CookieOptions) => void;
 };
 
+interface PageProps {
+  params: Promise<RouteParams>;
+  searchParams?: Promise<Record<string, string | string[]>>;
+}
+
 function isWritable(
   store: CookieStoreLike
 ): store is Required<CookieStoreLike> {
   return typeof store.set === "function";
 }
 
-interface PageProps {
-  params: Promise<RouteParams>;
-  // Optional but matches generated type shape; we don't use it
-  searchParams?: Promise<Record<string, string | string[]>>;
-}
-
 export default async function AddStaffManuallyPage({ params }: PageProps) {
-  const { locale } = await params; // <-- await the params
+  const { locale } = await params;
 
-  // 1) Build a Supabase client with the current request cookies
   const raw = await cookies();
   const cookieStore = raw as unknown as CookieStoreLike;
 
@@ -62,72 +60,64 @@ export default async function AddStaffManuallyPage({ params }: PageProps) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    console.log("no user, redirect to login");
     redirect(`/${locale}/login`);
   }
 
-  const profile = await prisma.profile.findUnique({
+  const profileData = await prisma.profile.findUnique({
     where: { id: user.id },
     select: {
       hospitalId: true,
       staffId: true,
       role: true,
+      staff: {
+        select: { departmentId: true },
+      },
     },
   });
 
-  if (!profile?.hospitalId) {
-    console.log("no hospitalId, redirect to login");
+  if (!profileData?.hospitalId) {
     redirect(`/${locale}/login`);
   }
 
-  const hospitalId = profile.hospitalId;
-  const currentRole = profile.role;
+  const { hospitalId, role: currentRole, staff } = profileData;
 
   if (currentRole !== AppRole.admin && currentRole !== AppRole.scheduler) {
     redirect(`/${locale}/unauthorized`);
   }
 
-  let departmentId: string | null = null;
-
-  if (profile.staffId) {
-    const staff = await prisma.staff.findUnique({
-      where: { id: profile.staffId },
-      select: { departmentId: true },
-    });
-    departmentId = staff?.departmentId ?? null;
-  }
-
-  if (!departmentId && user.email) {
-    const staffByEmail = await prisma.staff.findFirst({
-      where: {
-        email: user.email,
-        hospitalId,
-      },
-      select: { departmentId: true },
-    });
-    departmentId = staffByEmail?.departmentId ?? null;
-  }
-
-  const [departments, levels] = await Promise.all([
+  const [deptList, levelList, staffByEmail] = await Promise.all([
+    // A. Departments
     prisma.department.findMany({
       where: { hospitalId },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
+
+    // B. Levels
     prisma.level.findMany({
       where: { hospitalId },
       select: { id: true, name: true },
       orderBy: { name: "asc" },
     }),
+
+    // C. Fallback Staff check (Only run if profile isn't linked yet)
+    !staff && user.email
+      ? prisma.staff.findFirst({
+          where: { email: user.email, hospitalId },
+          select: { departmentId: true },
+        })
+      : Promise.resolve(null),
   ]);
 
   const schedulerDepartmentId =
-    currentRole === AppRole.scheduler ? departmentId : null;
+    currentRole === AppRole.scheduler
+      ? staff?.departmentId ?? staffByEmail?.departmentId ?? null
+      : null;
 
   return (
     <AddManuallyClient
-      initialDeps={departments}
-      initialLevels={levels}
+      initialDeps={deptList}
+      initialLevels={levelList}
       currentRole={currentRole}
       schedulerDepartmentId={schedulerDepartmentId}
     />

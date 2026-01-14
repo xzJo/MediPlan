@@ -218,7 +218,7 @@ def solve_with_cpsat(
         ]
         logger.debug("COVERAGE: demand for date=%s, template=%s, required=%d",
                      date_iso, d["templateId"], int(d["required"]))
-        model.Add(sum(keys) >= int(d["required"]))
+        model.Add(sum(keys) == int(d["required"]))
 
     # ---------- UNAVAILABILITY HANDLING ----------
     logger.info("Processing unavailability constraints...")
