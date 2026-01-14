@@ -195,68 +195,25 @@ export default function CalendarView({
   }
 
   const dateKeys = useMemo<string[]>(() => {
-    const hasAssignments = normalizedAssignments.length > 0;
-
-    const parseToDate = (value: string | Date): Date =>
-      value instanceof Date ? value : new Date(value);
-
-    const effectiveStart = scheduleRangeRef.current.start ?? null;
-    const effectiveEnd = scheduleRangeRef.current.end ?? null;
-
-    if (hasAssignments) {
-      const assignmentDates = normalizedAssignments
-        .map((a) => a.dateIso)
-        .sort();
-
-      const first = assignmentDates[0];
-      const firstDate = new Date(first);
-      const result: string[] = [];
-
-      for (let i = 0; i < 7; i++) {
-        const d = new Date(firstDate);
-        d.setDate(firstDate.getDate() + i);
-        d.setHours(0, 0, 0, 0);
-        result.push(isoDay(d));
-      }
-
-      return result;
-    }
-
-    if (effectiveStart) {
-      const start = parseToDate(effectiveStart);
+    if (scheduleStartDate && scheduleEndDate) {
+      const start = new Date(scheduleStartDate);
+      const end = new Date(scheduleEndDate);
       start.setHours(0, 0, 0, 0);
+      end.setHours(0, 0, 0, 0);
 
-      let days = 7;
+      const diffDays =
+        Math.floor((end.getTime() - start.getTime()) / (1000 * 60 * 60 * 24)) +
+        1;
+      const totalDays = Math.min(31, Math.max(1, diffDays));
 
-      if (effectiveEnd) {
-        const end = parseToDate(effectiveEnd);
-        end.setHours(0, 0, 0, 0);
-        const diffMs = end.getTime() - start.getTime();
-        const diffDays = Math.floor(diffMs / (1000 * 60 * 60 * 24)) + 1;
-        days = Math.min(7, Math.max(1, diffDays));
-      }
-
-      const arr: string[] = [];
-      for (let i = 0; i < days; i++) {
+      return Array.from({ length: totalDays }, (_, i) => {
         const d = new Date(start);
         d.setDate(start.getDate() + i);
-        d.setHours(0, 0, 0, 0);
-        arr.push(isoDay(d));
-      }
-      return arr;
+        return isoDay(d);
+      });
     }
-
-    const { start } = nextMondayRange(7);
-    const arr: string[] = [];
-    for (let i = 0; i < 7; i++) {
-      const d = new Date(start);
-      d.setDate(start.getDate() + i);
-      d.setHours(0, 0, 0, 0);
-      arr.push(isoDay(d));
-    }
-    return arr;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [normalizedAssignments, scheduleStartDate, scheduleEndDate]);
+    return [];
+  }, [scheduleStartDate, scheduleEndDate]);
 
   // Precompute which staff is on leave for which date (staffId:YYYY-MM-DD)
   const leaveByStaffAndDate = useMemo(() => {

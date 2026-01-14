@@ -251,14 +251,15 @@ export default function DraftScheduleClient({
     checkRole();
   }, [router]);
 
-  const scheduleData =
-    (scheduleQuery.data as unknown as {
-      hospitalId?: string;
-      departmentId?: string;
-      startDate?: string;
-      endDate?: string;
-      status?: string;
-      locked?: boolean;
+  interface FullScheduleResponse {
+    schedule: {
+      id: string;
+      hospitalId: string;
+      departmentId: string;
+      startDate: string;
+      endDate: string;
+      status: string;
+      locked: boolean;
       staff?: { id: string; name?: string }[];
       shiftTemplates?: {
         id: string;
@@ -267,15 +268,21 @@ export default function DraftScheduleClient({
         endMinute?: number;
       }[];
       assignments?: Assignment[];
-      latestUnavailabilityUpdatedAt?: string;
-      latestStaffUpdatedAt?: string;
-      latestShiftTemplateUpdatedAt?: string;
-      latestShiftDemandUpdatedAt?: string;
-    }) ?? {};
+    };
+    versions: ScheduleVersion[];
+    constraints: DynamicConstraint[];
+    latestChanges: {
+      staff: string | null;
+      leave: string | null;
+      demand: string | null;
+    };
+  }
 
-  const scheduleDepartmentId = scheduleData.departmentId;
+  const rawData = scheduleQuery.data as unknown as FullScheduleResponse;
+  const scheduleData = rawData?.schedule ?? {};
   const scheduleStartDate = scheduleData.startDate;
   const scheduleEndDate = scheduleData.endDate;
+  const scheduleDepartmentId = scheduleData.departmentId;
 
   useEffect(() => {
     // Only fetch if we have the necessary scope info
@@ -324,87 +331,87 @@ export default function DraftScheduleClient({
     };
   }, [scheduleDepartmentId, scheduleStartDate, scheduleEndDate]);
 
-  const isVersionStaleDueToUnavailability = useMemo(() => {
-    const latestUnavailabilityUpdatedAt =
-      scheduleData.latestUnavailabilityUpdatedAt;
-    const selectedVersionCreatedAt = selectedVersion?.createdAt;
+  // const isVersionStaleDueToUnavailability = useMemo(() => {
+  //   const latestUnavailabilityUpdatedAt =
+  //     scheduleData.latestUnavailabilityUpdatedAt;
+  //   const selectedVersionCreatedAt = selectedVersion?.createdAt;
 
-    if (!latestUnavailabilityUpdatedAt || !selectedVersionCreatedAt) {
-      return false;
-    }
+  //   if (!latestUnavailabilityUpdatedAt || !selectedVersionCreatedAt) {
+  //     return false;
+  //   }
 
-    const latestDate = new Date(latestUnavailabilityUpdatedAt);
-    const versionDate = new Date(selectedVersionCreatedAt);
+  //   const latestDate = new Date(latestUnavailabilityUpdatedAt);
+  //   const versionDate = new Date(selectedVersionCreatedAt);
 
-    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
-      return false;
-    }
+  //   if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+  //     return false;
+  //   }
 
-    return latestDate > versionDate;
-  }, [scheduleData.latestUnavailabilityUpdatedAt, selectedVersion?.createdAt]);
+  //   return latestDate > versionDate;
+  // }, [scheduleData.latestUnavailabilityUpdatedAt, selectedVersion?.createdAt]);
 
-  const isVersionStaleDueToStaff = useMemo(() => {
-    const latestStaffUpdatedAt = scheduleData.latestStaffUpdatedAt;
-    const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestStaffUpdatedAt || !selectedVersionCreatedAt) {
-      return false;
-    }
-    const latestDate = new Date(latestStaffUpdatedAt);
-    const versionDate = new Date(selectedVersionCreatedAt);
-    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
-      return false;
-    }
-    return latestDate > versionDate;
-  }, [scheduleData.latestStaffUpdatedAt, selectedVersion?.createdAt]);
+  // const isVersionStaleDueToStaff = useMemo(() => {
+  //   const latestStaffUpdatedAt = scheduleData.latestStaffUpdatedAt;
+  //   const selectedVersionCreatedAt = selectedVersion?.createdAt;
+  //   if (!latestStaffUpdatedAt || !selectedVersionCreatedAt) {
+  //     return false;
+  //   }
+  //   const latestDate = new Date(latestStaffUpdatedAt);
+  //   const versionDate = new Date(selectedVersionCreatedAt);
+  //   if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+  //     return false;
+  //   }
+  //   return latestDate > versionDate;
+  // }, [scheduleData.latestStaffUpdatedAt, selectedVersion?.createdAt]);
 
-  const isVersionStaleDueToShiftTemplates = useMemo(() => {
-    const latestShiftTemplateUpdatedAt =
-      scheduleData.latestShiftTemplateUpdatedAt;
-    const selectedVersionCreatedAt = selectedVersion?.createdAt;
-    if (!latestShiftTemplateUpdatedAt || !selectedVersionCreatedAt) {
-      return false;
-    }
-    const latestDate = new Date(latestShiftTemplateUpdatedAt);
-    const versionDate = new Date(selectedVersionCreatedAt);
-    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
-      return false;
-    }
-    return latestDate > versionDate;
-  }, [scheduleData.latestShiftTemplateUpdatedAt, selectedVersion?.createdAt]);
+  // const isVersionStaleDueToShiftTemplates = useMemo(() => {
+  //   const latestShiftTemplateUpdatedAt =
+  //     scheduleData.latestShiftTemplateUpdatedAt;
+  //   const selectedVersionCreatedAt = selectedVersion?.createdAt;
+  //   if (!latestShiftTemplateUpdatedAt || !selectedVersionCreatedAt) {
+  //     return false;
+  //   }
+  //   const latestDate = new Date(latestShiftTemplateUpdatedAt);
+  //   const versionDate = new Date(selectedVersionCreatedAt);
+  //   if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+  //     return false;
+  //   }
+  //   return latestDate > versionDate;
+  // }, [scheduleData.latestShiftTemplateUpdatedAt, selectedVersion?.createdAt]);
 
-  const isVersionStaleDueToShiftDemands = useMemo(() => {
-    const latestShiftDemandUpdatedAt = scheduleData.latestShiftDemandUpdatedAt;
-    const selectedVersionCreatedAt = selectedVersion?.createdAt;
+  // const isVersionStaleDueToShiftDemands = useMemo(() => {
+  //   const latestShiftDemandUpdatedAt = scheduleData.latestShiftDemandUpdatedAt;
+  //   const selectedVersionCreatedAt = selectedVersion?.createdAt;
 
-    if (!latestShiftDemandUpdatedAt || !selectedVersionCreatedAt) {
-      return false;
-    }
-    const latestDate = new Date(latestShiftDemandUpdatedAt);
-    const versionDate = new Date(selectedVersionCreatedAt);
-    if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
-      return false;
-    }
-    const result = latestDate > versionDate;
-    return result;
-  }, [scheduleData.latestShiftDemandUpdatedAt, selectedVersion?.createdAt]);
+  //   if (!latestShiftDemandUpdatedAt || !selectedVersionCreatedAt) {
+  //     return false;
+  //   }
+  //   const latestDate = new Date(latestShiftDemandUpdatedAt);
+  //   const versionDate = new Date(selectedVersionCreatedAt);
+  //   if (isNaN(latestDate.getTime()) || isNaN(versionDate.getTime())) {
+  //     return false;
+  //   }
+  //   const result = latestDate > versionDate;
+  //   return result;
+  // }, [scheduleData.latestShiftDemandUpdatedAt, selectedVersion?.createdAt]);
 
-  const isVersionStale = useMemo(() => {
-    const result =
-      isVersionStaleDueToUnavailability ||
-      isVersionStaleDueToStaff ||
-      isVersionStaleDueToShiftTemplates ||
-      isVersionStaleDueToShiftDemands;
-    console.log(
-      "[DraftScheduleClient staleness] isVersionStale result:",
-      result
-    );
-    return result;
-  }, [
-    isVersionStaleDueToUnavailability,
-    isVersionStaleDueToStaff,
-    isVersionStaleDueToShiftTemplates,
-    isVersionStaleDueToShiftDemands,
-  ]);
+  // const isVersionStale = useMemo(() => {
+  //   const result =
+  //     isVersionStaleDueToUnavailability ||
+  //     isVersionStaleDueToStaff ||
+  //     isVersionStaleDueToShiftTemplates ||
+  //     isVersionStaleDueToShiftDemands;
+  //   console.log(
+  //     "[DraftScheduleClient staleness] isVersionStale result:",
+  //     result
+  //   );
+  //   return result;
+  // }, [
+  //   isVersionStaleDueToUnavailability,
+  //   isVersionStaleDueToStaff,
+  //   isVersionStaleDueToShiftTemplates,
+  //   isVersionStaleDueToShiftDemands,
+  // ]);
 
   // raw assignments from the API (may be undefined)
   const rawAssignments = useMemo<Assignment[]>(() => {
@@ -1640,7 +1647,7 @@ export default function DraftScheduleClient({
         </div>
       </div>
 
-      {isVersionStale &&
+      {/* {isVersionStale &&
         (console.log("Alert rendered because isVersionStale is true"),
         (
           <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
@@ -1661,7 +1668,7 @@ export default function DraftScheduleClient({
                 : t("alerts.changeDetection.buttonIdle")}
             </Button>
           </div>
-        ))}
+        ))} */}
 
       {/* Main Panels */}
       <div className="flex flex-col gap-6 xl:flex-row mt-4">
