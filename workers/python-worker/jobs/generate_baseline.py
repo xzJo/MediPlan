@@ -7,6 +7,7 @@ from loguru import logger
 from datetime import datetime, date
 from collections import defaultdict
 from typing import Dict, Tuple, Any
+import random
 
 UnavailabilityIndexKey = Tuple[str, date]  # (staff_id, date object)
 UnavailabilityIndexVal = Dict[str, Any]
@@ -69,6 +70,8 @@ def generate_baseline_job(job_meta: dict):
                 schedule_id, len(payload["staff"]), len(payload["shift_demands"]))
     logger.info("Schedule date range: start=%s, end=%s", payload["schedule"]["startDate"], payload["schedule"]["endDate"])
     staff_list = [dict(s) for s in payload["staff"]]
+    random.shuffle(staff_list) 
+    logger.info(staff_list[:8])
     shift_demands = payload["shift_demands"]
     constraints = payload["constraints"]
 
