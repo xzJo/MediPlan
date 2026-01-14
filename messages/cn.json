@@ -901,7 +901,10 @@
       "publishSuccess": "排班发布成功",
       "saveVersionSuccess": "版本保存成功",
       "regenerateWithUnavailabilitySuccess": "已根据最新请假生成新版本并应用约束。",
-      "isInterpreting": "分析约束中…"
+      "isInterpreting": "分析约束中…",
+      "constraintCreated": "约束创建成功",
+      "constraintUpdated": "约束更新成功",
+      "constraintDeleted": "约束删除成功"
     },
     "loading": {
       "generatingBaseline": "正在生成排班...",
@@ -929,7 +932,9 @@
       "leaveConflict": "该员工当天已有批准的请假，无法安排班次。",
       "saveVersionHttp": "保存版本失败",
       "saveVersionFailed": "保存失败：{message}",
-      "leavesLoadFailed": "加载已批准请假失败："
+      "leavesLoadFailed": "加载已批准请假失败：",
+      "saveConstraintFailed": "保存约束失败：{message}",
+      "deleteConstraintFailed": "删除约束失败"
     }
   },
 

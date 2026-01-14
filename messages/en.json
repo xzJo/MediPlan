@@ -908,7 +908,10 @@
       "publishSuccess": "Schedule published successfully",
       "saveVersionSuccess": "Version saved successfully",
       "regenerateWithUnavailabilitySuccess": "New version generated with updated unavailability and constraints applied.",
-      "isInterpreting": "Interpreting constraint…"
+      "isInterpreting": "Interpreting constraint…",
+      "constraintCreated": "Constraint created successfully",
+      "constraintUpdated": "Constraint updated successfully",
+      "constraintDeleted": "Constraint deleted successfully"
     },
     "loading": {
       "generatingBaseline": "Generating schedule...",
@@ -936,7 +939,9 @@
       "leaveConflict": "Staff has approved leave on this day. Cannot assign shift.",
       "saveVersionHttp": "Failed to save version",
       "saveVersionFailed": "Save failed: {message}",
-      "leavesLoadFailed": "Failed to load approved leaves:"
+      "leavesLoadFailed": "Failed to load approved leaves:",
+      "saveConstraintFailed": "Failed to save constraint: {message}",
+      "deleteConstraintFailed": "Failed to delete constraint"
     }
   },
 
