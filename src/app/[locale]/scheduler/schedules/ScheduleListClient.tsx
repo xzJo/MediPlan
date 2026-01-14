@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useFormatter, useTranslations } from "next-intl";
 import type { DateTimeFormatOptions } from "next-intl";
 import type { Schedule, UserContext } from "@/types/schedule";
+import { toast } from "sonner";
 
 type ShiftTemplate = {
   id: string;
@@ -125,11 +126,6 @@ export default function ScheduleListClient({
     templates: ShiftTemplate[];
     loading: boolean;
   }>({ demands: [], templates: [], loading: false });
-  const [whoamiData, setWhoamiData] = useState<{
-    hospitalId?: string;
-    departmentId?: string;
-    user?: { id?: string };
-  } | null>(null);
 
   // React Query with server-provided initial data
   const schedulesQuery = useQuery<Schedule[], Error>({
@@ -179,14 +175,14 @@ export default function ScheduleListClient({
       if (!res.ok) {
         const text = await res.text();
         console.error("Failed to delete schedule", res.status, text);
-        alert(t("errors.deleteFailed"));
+        toast.error(t("errors.deleteFailed"));
         return;
       }
 
       await qc.invalidateQueries({ queryKey: ["schedules"] });
     } catch (error) {
       console.error(error);
-      alert(t("errors.deleteFailed"));
+      toast.error(t("errors.deleteFailed"));
     } finally {
       setDeletingId(null);
       setConfirmingId((current) => (current === id ? null : current));
@@ -636,7 +632,6 @@ export default function ScheduleListClient({
             setSelectedRange(null);
             setShowDemandCheck(false);
             setDemandData({ demands: [], templates: [], loading: false });
-            setWhoamiData(null);
           }
         }}
       >
@@ -820,7 +815,6 @@ export default function ScheduleListClient({
                       templates: [],
                       loading: false,
                     });
-                    setWhoamiData(null);
                   }}
                 >
                   {t("createScheduleDialog.back")}
@@ -852,7 +846,7 @@ export default function ScheduleListClient({
                           !userContext.hospitalId ||
                           !userContext.departmentId
                         ) {
-                          alert(t("errors.noHospitalOrDepartment"));
+                          toast.error(t("errors.noHospitalOrDepartment"));
                           return;
                         }
 
@@ -877,7 +871,7 @@ export default function ScheduleListClient({
 
                         const id = extractIdFromCreateResponse(createdRaw);
                         if (!id) {
-                          alert(t("errors.noIdOnCreate"));
+                          toast.error(t("errors.noIdOnCreate"));
                           return;
                         }
 
@@ -898,7 +892,6 @@ export default function ScheduleListClient({
                           templates: [],
                           loading: false,
                         });
-                        setWhoamiData(null);
                       }
                     }}
                     disabled={creating}

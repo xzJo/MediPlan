@@ -69,16 +69,6 @@ export async function DELETE(_req: NextRequest, context: ScheduleRouteContext) {
       return NextResponse.json({ error: "Forbidden" }, { status: 403 });
     }
 
-    // Security: ensure the schedule belongs to the user's hospital
-    const schedule = await prisma.schedule.findUnique({
-      where: { id: params.id },
-      select: { hospitalId: true },
-    });
-
-    if (schedule?.hospitalId !== auth.profile.hospitalId) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-
     await prisma.schedule.delete({ where: { id: params.id } });
     return NextResponse.json({ success: true });
   } catch (err) {

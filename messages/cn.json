@@ -840,9 +840,9 @@
       "deleting": "正在删除…"
     },
     "errors": {
-      "deleteFailed": "删除排班表失败。请查看控制台获取详细信息。",
+      "deleteFailed": "删除排班表失败。",
       "noHospitalOrDepartment": "未找到所属医院或科室。",
-      "noIdOnCreate": "新建排班表返回结果中不包含 ID。请查看控制台获取详细信息。",
+      "noIdOnCreate": "新建排班表返回结果中不包含 ID。",
       "createFailed": "创建排班表失败。请查看控制台获取详细信息。"
     },
     "fallbackName": "排班表 {id}",

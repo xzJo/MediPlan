@@ -847,9 +847,9 @@
       "deleting": "Deleting…"
     },
     "errors": {
-      "deleteFailed": "Failed to delete schedule. See console for details.",
+      "deleteFailed": "Failed to delete schedule.",
       "noHospitalOrDepartment": "Hospital or department not found",
-      "noIdOnCreate": "Created schedule did not include an id. Check server response (see console).",
+      "noIdOnCreate": "Created schedule did not include an id.",
       "createFailed": "Failed to create schedule — check the console for details."
     },
     "fallbackName": "Schedule {id}",
