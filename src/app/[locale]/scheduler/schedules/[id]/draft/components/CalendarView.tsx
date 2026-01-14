@@ -69,11 +69,9 @@ const STAFF_COLORS = [
   "#008080",
   "#E6BEFF",
   "#9A6324",
-  "#FFFAC8",
   "#800000",
   "#AAFFC3",
   "#808000",
-  "#FFD8B1",
   "#000075",
   "#A9A9A9",
   "#F72585",
@@ -100,9 +98,6 @@ const STAFF_COLORS = [
   "#7F4F24",
   "#936639",
   "#A68A64",
-  "#B6AD90",
-  "#C2C5AA",
-  "#A4AC86",
   "#656D4A",
   "#414833",
   "#333D29",
@@ -445,9 +440,6 @@ export default function CalendarView({
       </table>
       {isScheduler && viewMode === "SHIFT" && staff.length > 0 && (
         <div className="p-4 border-t bg-gray-50">
-          <div className="text-sm font-bold mb-3 text-gray-700">
-            {t("staffListTitle")}
-          </div>
           <div className="flex flex-wrap gap-2">
             {staff.map((s) => {
               const isMe = s.id === currentStaffId;

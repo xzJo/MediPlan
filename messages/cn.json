@@ -904,7 +904,7 @@
       "isInterpreting": "分析约束中…"
     },
     "loading": {
-      "generatingBaseline": "正在生成基线...",
+      "generatingBaseline": "正在生成排班...",
       "verifyingConstraints": "正在校验约束...",
       "applyingConstraints": "正在应用约束..."
     },

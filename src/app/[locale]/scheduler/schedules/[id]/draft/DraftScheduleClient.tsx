@@ -1776,7 +1776,7 @@ export default function DraftScheduleClient({
               onAssignmentUpdate={handleAssignmentUpdate}
               onAssignmentCreate={handleAssignmentCreate}
               onAssignmentDelete={handleAssignmentDelete}
-              isScheduler={isScheduler}
+              isScheduler={true}
             />
           </div>
         </div>

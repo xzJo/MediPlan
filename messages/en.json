@@ -911,7 +911,7 @@
       "isInterpreting": "Interpreting constraint…"
     },
     "loading": {
-      "generatingBaseline": "Generating baseline...",
+      "generatingBaseline": "Generating schedule...",
       "verifyingConstraints": "Verifying constraints...",
       "applyingConstraints": "Applying constraints..."
     },
