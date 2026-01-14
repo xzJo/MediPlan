@@ -949,6 +949,9 @@
     "tooltips": {
       "approvedLeave": "已批准的{kind}请假"
     },
+    "errors": {
+      "maxOneShiftPerDay": "员工已在当天分配了班次。"
+    },
     "deleteDragHint": "拖动到此处删除",
     "staffListTitle": "员工:"
   },

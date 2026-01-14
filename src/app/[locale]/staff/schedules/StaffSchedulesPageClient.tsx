@@ -74,6 +74,38 @@ export default function StaffSchedulesPageClient() {
   const [weekStart, setWeekStart] = useState<Date>(getCurrentWeekMonday);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
   const [loading, setLoading] = useState(true);
+  const [allStaff, setAllStaff] = useState<{ id: string; name?: string }[]>([]);
+  const [allTemplates, setAllTemplates] = useState<
+    { id: string; code?: string }[]
+  >([]);
+
+  useEffect(() => {
+    const loadData = async () => {
+      setLoading(true);
+      try {
+        const start = weekStart;
+        const end = new Date(weekStart);
+        end.setDate(weekStart.getDate() + 6);
+
+        const startStr = toLocalYMD(start);
+        const endStr = toLocalYMD(end);
+
+        const res = await fetch(
+          `/api/staff/schedules?start=${startStr}&end=${endStr}`
+        );
+        const data = await res.json();
+
+        setAssignments(data.assignments);
+        setAllStaff(data.staff || []);
+        setAllTemplates(data.templates || []);
+      } catch (error) {
+        console.error("Error loading schedule data:", error);
+      } finally {
+        setLoading(false);
+      }
+    };
+    void loadData();
+  }, [weekStart]);
 
   useEffect(() => {
     const loadWhoAmI = async () => {
@@ -241,9 +273,15 @@ export default function StaffSchedulesPageClient() {
         <CalendarView
           scheduleId=""
           assignments={assignments}
-          templates={templates}
+          templates={allTemplates}
+          staff={allStaff}
           locked={true}
           currentStaffId={staffId}
+          scheduleStartDate={weekStart}
+          scheduleEndDate={
+            new Date(new Date(weekStart).setDate(weekStart.getDate() + 6))
+          }
+          viewMode="SHIFT"
         />
       )}
     </div>

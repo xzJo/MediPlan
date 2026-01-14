@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslations } from "next-intl";
+import type { Schedule } from "@/types/schedule";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -125,6 +126,9 @@ export default function DraftScheduleClient({
   const [regenerationStep, setRegenerationStep] = useState<
     "generating" | "verifying" | "applying" | null
   >(null);
+
+  // Detect changes
+  const hasChangesDetected = scheduleQuery.data?.hasChangesDetected ?? false;
 
   /** Normalize constraintsQuery.data to always be an array */
   useEffect(() => {
@@ -1354,12 +1358,6 @@ export default function DraftScheduleClient({
 
   const showConstraintsLoader = constraintsLoading && constraints.length === 0;
 
-  const currentVersionLabel = selectedVersion
-    ? t("labels.versionWithNumber", {
-        number: getVersionNumber(selectedVersion.id),
-      })
-    : "";
-
   async function handleRegenerateWithNewUnavailability() {
     console.log("handle regenerate with new unavailability");
     if (!scheduleId) return;
@@ -1647,28 +1645,21 @@ export default function DraftScheduleClient({
         </div>
       </div>
 
-      {/* {isVersionStale &&
-        (console.log("Alert rendered because isVersionStale is true"),
-        (
-          <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              {t("alerts.changeDetection.message")}{" "}
-              <span className="font-semibold"> {currentVersionLabel}</span>
-            </div>
-            <Button
-              size="sm"
-              variant="outline"
-              onClick={handleRegenerateWithNewUnavailability}
-              disabled={
-                generating || isApplying || isVerifying || isInterpreting
-              }
-            >
-              {generating
-                ? t("alerts.changeDetection.buttonBusy")
-                : t("alerts.changeDetection.buttonIdle")}
-            </Button>
-          </div>
-        ))} */}
+      {hasChangesDetected && (
+        <div className="border border-amber-300 bg-amber-50 text-amber-900 rounded-md mt-3 px-4 py-3 text-sm flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+          <div>{t("alerts.changeDetection.message")}</div>
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={handleRegenerateWithNewUnavailability}
+            disabled={generating || isApplying || isVerifying || isInterpreting}
+          >
+            {generating
+              ? t("alerts.changeDetection.buttonBusy")
+              : t("alerts.changeDetection.buttonIdle")}
+          </Button>
+        </div>
+      )}
 
       {/* Main Panels */}
       <div className="flex flex-col gap-6 xl:flex-row mt-4">

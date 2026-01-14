@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/server/prisma";
+import { JobRole } from "@/generated/prisma";
 import { getUser } from "@/lib/get-user";
 
 export const runtime = "nodejs";
@@ -18,12 +19,26 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
   if (!auth?.profile?.hospitalId)
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   const { hospitalId } = auth.profile;
+  const scheduleId = params.id;
 
   // FETCH EVERYTHING IN ONE DATABASE TRIP
   const [schedule, versions, constraints, latestChanges] = await Promise.all([
     prisma.schedule.findUnique({
       where: { id: params.id },
-      include: { jobs: { orderBy: { createdAt: "desc" }, take: 1 } },
+      include: {
+        jobs: { orderBy: { createdAt: "desc" }, take: 1 },
+        department: {
+          include: {
+            staff: {
+              where: {
+                role: JobRole.STAFF,
+              },
+              select: { id: true, name: true },
+            },
+            shiftTemplates: true,
+          },
+        },
+      },
     }),
     prisma.scheduleVersion.findMany({
       where: { scheduleId: params.id },
@@ -49,8 +64,39 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
     ]),
   ]);
 
+  if (!schedule)
+    return NextResponse.json({ error: "Not Found" }, { status: 404 });
+
+  // 2. CALCULATE STALENESS
+  // Get the time the latest version was created (if any)
+  const latestVersionTime = versions[0]
+    ? new Date(versions[0].createdAt).getTime()
+    : 0;
+
+  // Get the most recent change from Staff, Leave, or Demand
+  const staffTS = latestChanges[0]._max.createdAt
+    ? new Date(latestChanges[0]._max.createdAt).getTime()
+    : 0;
+  const leaveTS = latestChanges[1]._max.updatedAt
+    ? new Date(latestChanges[1]._max.updatedAt).getTime()
+    : 0;
+  const demandTS = latestChanges[2]._max.updatedAt
+    ? new Date(latestChanges[2]._max.updatedAt).getTime()
+    : 0;
+
+  const latestGlobalChange = Math.max(staffTS, leaveTS, demandTS);
+
+  const hasChangesDetected =
+    versions.length > 0 && latestGlobalChange > latestVersionTime;
+
+  const { department, ...scheduleInfo } = schedule;
+
   return NextResponse.json({
-    schedule,
+    schedule: {
+      ...scheduleInfo,
+      staff: department?.staff ?? [],
+      shiftTemplates: department?.shiftTemplates ?? [],
+    },
     versions,
     constraints,
     latestChanges: {
@@ -58,6 +104,7 @@ export async function GET(_req: NextRequest, context: ScheduleRouteContext) {
       leave: latestChanges[1]._max.updatedAt,
       demand: latestChanges[2]._max.updatedAt,
     },
+    hasChangesDetected,
   });
 }
 

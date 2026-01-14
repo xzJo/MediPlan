@@ -897,7 +897,7 @@
     "alerts": {
       "changeDetection": {
         "title": "⚠️ Changes detected",
-        "message": "There are changes that were not considered in",
+        "message": "There are changes that were not considered in latest version.",
         "buttonIdle": "Regenerate schedule",
         "buttonBusy": "Regenerating schedule..."
       }
@@ -955,6 +955,9 @@
     },
     "tooltips": {
       "approvedLeave": "Approved leave"
+    },
+    "errors": {
+      "maxOneShiftPerDay": "Staff is already assigned to a shift on this day."
     },
     "deleteDragHint": "Drag here to delete",
     "staffListTitle": "Available staff:"

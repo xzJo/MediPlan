@@ -10,27 +10,6 @@ import { useFormatter, useTranslations } from "next-intl";
 import type { DateTimeFormatOptions } from "next-intl";
 import type { Schedule, UserContext } from "@/types/schedule";
 import { toast } from "sonner";
-
-type ShiftTemplate = {
-  id: string;
-  departmentId: string;
-  code: string;
-  startMinute: number;
-  endMinute: number;
-  isNight: boolean;
-  createdAt: string;
-  updatedAt: string;
-};
-
-type ShiftDemand = {
-  id: string;
-  departmentId: string;
-  date: string;
-  templateId: string;
-  required: number;
-  createdAt: string;
-  updatedAt: string;
-};
 import { MoreVertical } from "lucide-react";
 import {
   Dialog,
@@ -54,6 +33,27 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+
+type ShiftTemplate = {
+  id: string;
+  departmentId: string;
+  code: string;
+  startMinute: number;
+  endMinute: number;
+  isNight: boolean;
+  createdAt: string;
+  updatedAt: string;
+};
+
+type ShiftDemand = {
+  id: string;
+  departmentId: string;
+  date: string;
+  templateId: string;
+  required: number;
+  createdAt: string;
+  updatedAt: string;
+};
 
 /* ---------- Props ---------- */
 type ScheduleListClientProps = {
