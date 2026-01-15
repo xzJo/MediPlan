@@ -1395,7 +1395,6 @@ export default function DraftScheduleClient({
               }
 
               if (status === "infeasible") {
-                toast.warning(t("errors.applyInfeasible"));
                 await handleJobCompletion(false);
                 return;
               }
@@ -1444,7 +1443,6 @@ export default function DraftScheduleClient({
       await applyConstraintsAndWait();
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(msg);
     } finally {
       setActiveAction(null);
     }

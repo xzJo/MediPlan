@@ -80,10 +80,11 @@ const fulfillmentVariant = (
     // fallback if called without t (shouldn't happen in our usage)
     switch (fulfillmentStatus) {
       case "FULFILLED":
-        return { className: "bg-green-100 text-green-800", text: "Fulfilled" };
+        return { className: "bg-green-100 text-green-800", text: "FULFILLED" };
       case "UNFULFILLED":
+      case "INFEASIBLE":
       case "PARTIALLY_FULFILLED":
-        return { className: "bg-red-100 text-red-800", text: "Unfulfilled" };
+        return { className: "bg-red-100 text-red-800", text: "UNFULFILLED" };
       case "UNKNOWN":
       default:
         return {
@@ -100,6 +101,7 @@ const fulfillmentVariant = (
         text: t("fulfillment.fulfilled"),
       };
     case "UNFULFILLED":
+    case "INFEASIBLE":
     case "PARTIALLY_FULFILLED":
       return {
         className: "bg-red-100 text-red-800",
@@ -285,11 +287,10 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                     : constraint.status}
                 </Badge>
 
-                {constraint.status === "APPLIED" &&
-                  (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-                    ?.fulfillment && (
-                    <Badge {...fulfillmentData}>{fulfillmentData.text}</Badge>
-                  )}
+                {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
+                  ?.fulfillment && (
+                  <Badge {...fulfillmentData}>{fulfillmentData.text}</Badge>
+                )}
 
                 {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
                   ?.verificationMessage &&

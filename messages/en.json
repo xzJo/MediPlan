@@ -980,9 +980,9 @@
       "flexible": "Flexible"
     },
     "fulfillment": {
-      "fulfilled": "Fulfilled",
-      "unfulfilled": "Unfulfilled",
-      "notEvaluated": "Not evaluated"
+      "fulfilled": "FULFILLED",
+      "unfulfilled": "UNFULFILLED",
+      "notEvaluated": "NOT EVALUATED"
     },
     "buttons": {
       "interpreting": "Interpreting...",
