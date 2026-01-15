@@ -291,12 +291,6 @@ export default function CalendarView({
 
   const getLeaveKindLabel = (kind: CalendarLeave["kind"]): string =>
     kind === "FULL_DAY" ? t("leaveKinds.fullDay") : t("leaveKinds.partial");
-  console.log("--- Staff List Debug ---", {
-    isScheduler,
-    viewMode,
-    staffCount: staff.length,
-    staffData: staff,
-  });
 
   return (
     <div className="w-full max-w-full overflow-x-auto border rounded">

@@ -17,6 +17,7 @@ export type ConstraintStatus =
 export type ConstraintFulfillmentStatus =
   | "FULFILLED"
   | "PARTIALLY_FULFILLED"
+  | "INFEASIBLE"
   | "UNFULFILLED"
   | "UNKNOWN";
 
