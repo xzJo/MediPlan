@@ -484,36 +484,29 @@ def detect_constraint_conflicts(
     # 2. Force/limit vs unavailability
     logger.info(f"Starting conflict check: force_vs_unavailability, checking {len(hard_force)} entries")
     prev_len = len(conflicts)
-    for key, force_entries in hard_force.items():
-        if len(key) == 2:
-            staff_id, date_iso = key
-            template_id = "ALL"
-        elif len(key) == 3:
-            staff_id, date_iso, template_id = key
-        else:
-            logger.error("Invalid key in conflict detector: %s", key)
-            continue
-        
-        # 🔧 FIX: Check for unavailability with proper wildcard handling
-        # Check both specific template unavailability and whole-day unavailability (None)
-        is_unavailable = (
-            (staff_id, date_iso, template_id) in normalized_unavailability_index
-            or (staff_id, date_iso, None) in normalized_unavailability_index
-        )
+    for (staff_id, date_iso), force_tids in hard_force.items():
+        for template_id, force_entries in force_tids.items():
 
-        logger.debug(
-            f"Checking unavailability for {key}: "
-            f"specific={(staff_id, date_iso, template_id) in normalized_unavailability_index}, "
-            f"whole_day={(staff_id, date_iso, None) in normalized_unavailability_index}, "
-            f"is_unavailable={is_unavailable}"
-        )
+            # Check both specific-template and whole-day unavailability
+            is_unavailable = (
+                (staff_id, date_iso, template_id) in normalized_unavailability_index
+                or (staff_id, date_iso, None) in normalized_unavailability_index
+            )
 
-        if is_unavailable:
-            # Treat unavailability as a HARD system constraint
+            logger.debug(
+                f"Checking unavailability for "
+                f"(staff={staff_id}, date={date_iso}, template={template_id}): "
+                f"is_unavailable={is_unavailable}"
+            )
+
+            if not is_unavailable:
+                continue
+
+            # Unavailability is always HARD
             entries = force_entries + [("__UNAVAILABILITY__", True)]
             severity = _classify_severity(entries)
 
-            constraint_ids: List[str] = [cid for cid, _ in force_entries]
+            constraint_ids = [cid for cid, _ in force_entries]
 
             conflict = {
                 "constraintIds": constraint_ids,
@@ -524,13 +517,17 @@ def detect_constraint_conflicts(
                     f"for template {template_id} but is unavailable"
                 ),
             }
+
             conflicts.append(conflict)
+
             logger.info(
                 f"Conflict detected ({severity}): {conflict['type']} - {conflict['message']} "
                 f"| constraintIds={constraint_ids}"
             )
 
-    logger.info(f"Completed force_vs_unavailability check, added {len(conflicts) - prev_len} conflicts")
+    logger.info(
+        f"Completed force_vs_unavailability check, added {len(conflicts) - prev_len} conflicts"
+    )
 
     # 3. Min > Max shifts per week
     logger.info(f"Starting conflict check: min_max_shifts, checking {len(min_shifts)} entries")

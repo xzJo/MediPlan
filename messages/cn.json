@@ -904,7 +904,8 @@
       "isInterpreting": "分析约束中…",
       "constraintCreated": "约束创建成功",
       "constraintUpdated": "约束更新成功",
-      "constraintDeleted": "约束删除成功"
+      "constraintDeleted": "约束删除成功",
+      "constraintStatusLegend": "人工智能有可能出错，请仔细检查。"
     },
     "loading": {
       "generatingBaseline": "正在生成排班...",

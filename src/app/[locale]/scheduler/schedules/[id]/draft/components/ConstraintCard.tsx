@@ -208,12 +208,13 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
     );
   };
 
-  // What we actually render when not editing
-  const displayText =
-    (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-      ?.description ||
-    text ||
-    constraint?.constraintKey ||
+  const payload = constraint?.jsonPayload as ConstraintJsonPayload | undefined;
+
+  const displayText: string =
+    payload?.error?.toString() ||
+    payload?.description?.toString() ||
+    text?.toString() ||
+    constraint?.constraintKey?.toString() ||
     "";
 
   const isUnsupportedConstraint = (c: DynamicConstraint) => {
@@ -293,15 +294,14 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                 )}
 
                 {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-                  ?.verificationMessage &&
-                  constraint.status === "VERIFIED" && (
-                    <div className="text-sm text-gray-600 mt-1">
-                      {
-                        (constraint.jsonPayload as ConstraintJsonPayload)
-                          .verificationMessage
-                      }
-                    </div>
-                  )}
+                  ?.verificationMessage && (
+                  <div className="text-sm text-gray-600 mt-1">
+                    {
+                      (constraint.jsonPayload as ConstraintJsonPayload)
+                        .verificationMessage
+                    }
+                  </div>
+                )}
               </>
             )}
           </div>
