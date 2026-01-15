@@ -208,12 +208,13 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
     );
   };
 
-  // What we actually render when not editing
-  const displayText =
-    (constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-      ?.description ||
-    text ||
-    constraint?.constraintKey ||
+  const payload = constraint?.jsonPayload as ConstraintJsonPayload | undefined;
+
+  const displayText: string =
+    payload?.error?.toString() ||
+    payload?.description?.toString() ||
+    text?.toString() ||
+    constraint?.constraintKey?.toString() ||
     "";
 
   const isUnsupportedConstraint = (c: DynamicConstraint) => {
