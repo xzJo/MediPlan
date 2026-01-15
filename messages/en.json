@@ -926,7 +926,7 @@
       "verifyStartHttp": "Failed to start verification",
       "verificationTimeout": "Verification timed out. It may still be running in background.",
       "verificationPollingFailed": "Verification polling failed: {message}",
-      "verificationFailed": "Verification failed: {message}",
+      "verificationFailed": "Verification failed.",
       "applyInfeasible": "Solver could not find a feasible schedule. ",
       "applyStartHttp": "Failed to start apply",
       "applyTimeout": "Apply timed out. It may still be running in background.",

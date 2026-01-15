@@ -25,7 +25,6 @@ import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslations } from "next-intl";
-import type { Schedule } from "@/types/schedule";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -984,7 +983,6 @@ export default function DraftScheduleClient({
 
   /** Internal function to generate baseline and wait for completion */
   async function generateBaselineAndWait(): Promise<void> {
-    console.log("generate baseline and await");
     return new Promise(async (resolve, reject) => {
       setGenerating(true);
       setJobError(null);
@@ -1017,7 +1015,7 @@ export default function DraftScheduleClient({
 
         // Start polling job status
         const startTime = Date.now();
-        const timeoutMs = 120_000; // 2 minutes
+        const timeoutMs = 90_000; // 2 minutes
         const pollInterval = 2000; // 2s
 
         // capture current state to detect increases if needed (fallback)
@@ -1199,41 +1197,66 @@ export default function DraftScheduleClient({
   async function handleVerifyConstraints() {
     if (activeAction) return;
     setActiveAction("VERIFY");
-
     if (!scheduleId) return;
     setIsVerifying(true);
 
     try {
       const res = await fetch(
         `/api/schedules/${scheduleId}/constraints/verify-batch`,
-        {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-        }
+        { method: "POST", headers: { "Content-Type": "application/json" } }
       );
 
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        const errMsg =
-          body?.error ?? t("errors.verifyStartHttp", { status: res.status });
-        toast.error(errMsg);
+        toast.error(
+          body?.error ?? t("errors.verifyStartHttp", { status: res.status })
+        );
         setIsVerifying(false);
+        setActiveAction(null);
         return;
       }
 
-      // Poll backend for constraint status updates
-      const pollInterval = 2000; // 2s
-      const timeoutMs = 120_000; // 2 minutes
+      const body = await res.json().catch(() => ({}));
+      const returnedJobId = body.jobId;
+      if (!returnedJobId) {
+        toast.error(t("errors.verifyNoJobId"));
+        setIsVerifying(false);
+        setActiveAction(null);
+        return;
+      }
+
+      setJobId(returnedJobId);
+
+      const pollInterval = 2000;
+      const timeoutMs = 90_000;
       const startTime = Date.now();
 
+      // Use a named async recursive function with proper cleanup
       const poll = async () => {
         try {
-          // Ask React Query to refetch from the server
+          const jobRes = await fetch(`/api/jobs/${returnedJobId}`);
+          if (!jobRes.ok)
+            throw new Error(`Job endpoint returned ${jobRes.status}`);
+          const jobJson = await jobRes.json();
+          console.log("jobJson: ", jobJson);
+          const status: string | undefined = jobJson?.status;
+
+          // Stop polling if FAILED
+          if (status === "FAILED") {
+            setIsVerifying(false);
+            setActiveAction(null);
+            setJobError(
+              jobJson?.result?.error ?? t("errors.verificationFailed")
+            );
+            toast.error(t("errors.verificationFailed"));
+            return;
+          }
+
+          // Refetch constraints to see if any PENDING
           const result = await constraintsQuery.refetch?.();
           const data = result?.data as ConstraintsQueryResult;
 
           let latest: DynamicConstraint[] = [];
-
           if (!data) latest = [];
           else if (Array.isArray(data)) latest = data;
           else if (typeof data === "object" && "constraints" in data) {
@@ -1242,9 +1265,7 @@ export default function DraftScheduleClient({
             );
           }
 
-          // Check if there are still PENDING constraints
           const hasPending = latest.some((c) => c.status === "PENDING");
-
           if (!hasPending) {
             const verifiedCount = latest.filter(
               (c) => c.status === "VERIFIED"
@@ -1267,12 +1288,13 @@ export default function DraftScheduleClient({
           // Timeout handling
           if (Date.now() - startTime >= timeoutMs) {
             setIsVerifying(false);
+            setActiveAction(null);
             toast.error(t("errors.verificationTimeout"));
             return;
           }
 
-          // Continue polling
-          setTimeout(poll, pollInterval);
+          // Schedule next poll
+          pollRef.current = window.setTimeout(poll, pollInterval);
         } catch (err) {
           const msg = err instanceof Error ? err.message : String(err);
           setIsVerifying(false);
@@ -1281,12 +1303,13 @@ export default function DraftScheduleClient({
         }
       };
 
-      // Kick off the polling loop
-      setTimeout(poll, pollInterval);
+      // Start polling and store timeout ref
+      pollRef.current = window.setTimeout(poll, pollInterval);
     } catch (err) {
       const msg = err instanceof Error ? err.message : String(err);
-      toast.error(t("errors.verificationFailed", { message: msg }));
       setIsVerifying(false);
+      setActiveAction(null);
+      toast.error(t("errors.verificationFailed"));
     }
   }
 
@@ -1294,7 +1317,6 @@ export default function DraftScheduleClient({
   async function applyConstraintsAndWait(
     constraintsToApply?: DynamicConstraint[]
   ): Promise<void> {
-    console.log("apply constraints and wait");
     return new Promise(async (resolve, reject) => {
       const sourceConstraints = constraintsToApply ?? constraints;
       const verifiedConstraints = sourceConstraints.filter(
@@ -1383,6 +1405,17 @@ export default function DraftScheduleClient({
                   if (latestVersion) {
                     setSelectedVersion(latestVersion);
                   }
+                }
+
+                if (status === "FAILED") {
+                  // Job completely failed
+                  if (pollRef.current) {
+                    window.clearTimeout(pollRef.current);
+                    pollRef.current = null;
+                  }
+                  setIsApplying(false);
+                  reject(new Error(t("errors.applyJobFailed")));
+                  return;
                 }
 
                 await constraintsQuery.refetch?.();
@@ -1867,12 +1900,6 @@ export default function DraftScheduleClient({
 
         {/* Right Panel: Assignments (CALENDAR) */}
         <div className="w-full xl:w-2/3 space-y-4 min-w-0">
-          {jobError && (
-            <div className="text-sm text-red-600 mt-2 break-words">
-              {jobError}
-            </div>
-          )}
-
           <div className="flex justify-start">
             <Tabs
               value={viewMode}
