@@ -35,7 +35,6 @@ def _summarize_conflict_for_constraint(
     # 1) Forbid vs Limit on template
     if c_type == "avoid_vs_limit_on_template":
         return (
-            "This rule contradicts another constraint. "
             "You cannot simultaneously require and forbid staff on the same shift."
         )
 
@@ -43,20 +42,17 @@ def _summarize_conflict_for_constraint(
     if c_type == "force_vs_unavailability":
         return (
             "This rule attempts to schedule staff during their leaves or time-off. "
-            "Please ensure staff are available before mandating they work."
         )
 
     # 3) Min > Max shifts per week
     if c_type == "min_greater_than_max":
         return (
             "The minimum required weekly shifts is higher than the maximum limit allowed. "
-            "Please adjust so the minimum is less than or equal to the maximum."
         )
 
     # 4) Avoid vs Require staff pairs
     if c_type == "avoid_vs_require_staff_pair":
         return (
-            "This rule conflicts with another constraint. "
             "You cannot simultaneously require specific staff to work together and forbid them from doing so."
         )
 
@@ -64,7 +60,6 @@ def _summarize_conflict_for_constraint(
     if c_type == "min_greater_than_max_skill_coverage":
         return (
             "The required minimum staffing level exceeds the maximum limit allowed. "
-            "Please adjust your coverage rules so the minimum is lower than the maximum."
         )
 
     # Fallback
