@@ -234,11 +234,46 @@ def apply_constraints_job(job_meta: dict):
             schedule_id,
             debug,
         )
-        # Don't create version, leave constraints VERIFIED
-        return {
-            "status": "infeasible",
-            "message": "Solver could not find feasible schedule with applied constraints",
+        now = datetime.utcnow().isoformat()
+    updates = []
+
+    for c in constraints_to_apply:
+        cid = c["id"]
+
+        fulfillment_payload: Dict[str, Any] = {
+            "status": "INFEASIBLE",
+            "fulfilled": False,
+            "violationCount": None,
+            "checkedAt": now,
+            "reason": "Solver could not find a feasible schedule with selected constraints",
         }
+
+        new_payload = {
+            **(c.get("jsonPayload") or {}),
+            "fulfillment": fulfillment_payload,
+        }
+
+        logger.info(
+            "Updating constraint %s with infeasible fulfillment payload",
+            cid,
+        )
+
+        updates.append(
+            {
+                "id": cid,
+                "status": "VERIFIED",
+                "jsonPayload": new_payload,
+            }
+        )
+
+    if updates:
+        db.update_constraints_batch(updates)
+
+    return {
+        "status": "infeasible",
+        "message": "Solver could not find feasible schedule with applied constraints",
+        "appliedCount": 0,
+    }
 
     # Feasible: convert solution to assignments list
     assignments: List[Dict[str, Any]] = []
