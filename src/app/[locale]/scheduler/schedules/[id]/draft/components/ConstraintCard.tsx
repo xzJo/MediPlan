@@ -294,15 +294,14 @@ const ConstraintCard: React.FC<ConstraintCardProps> = ({
                 )}
 
                 {(constraint?.jsonPayload as ConstraintJsonPayload | undefined)
-                  ?.verificationMessage &&
-                  constraint.status === "VERIFIED" && (
-                    <div className="text-sm text-gray-600 mt-1">
-                      {
-                        (constraint.jsonPayload as ConstraintJsonPayload)
-                          .verificationMessage
-                      }
-                    </div>
-                  )}
+                  ?.verificationMessage && (
+                  <div className="text-sm text-gray-600 mt-1">
+                    {
+                      (constraint.jsonPayload as ConstraintJsonPayload)
+                        .verificationMessage
+                    }
+                  </div>
+                )}
               </>
             )}
           </div>
