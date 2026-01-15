@@ -152,7 +152,7 @@ def handle_verify_constraints_batch(payload: dict):
         (
             u["staffId"],
             u["date"].isoformat() if hasattr(u["date"], "isoformat") else str(u["date"]),
-            u.get("templateId"),
+            u.get("templateId", "ALL"),
         )
         for u in unavailabilities
     }
