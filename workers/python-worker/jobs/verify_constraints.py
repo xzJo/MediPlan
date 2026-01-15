@@ -84,6 +84,7 @@ def handle_verify_constraints_batch(payload: dict):
         f"constraint_ids={constraint_ids}, triggered_by={triggered_by_user_id}"
     )
 
+    # --- Fetch schedule and related data ---
     payload_data = db.get_schedule_with_related(schedule_id)
     staff_rows = payload_data["staff"]
     shift_demands = payload_data["shift_demands"]
@@ -91,88 +92,80 @@ def handle_verify_constraints_batch(payload: dict):
 
     id_to_full: Dict[str, dict] = {c["id"]: c for c in all_constraints}
 
-    # If caller did not supply constraint_ids, default to: all NON-APPLIED constraints
+    # Default to all non-APPLIED constraints
     if not constraint_ids:
         constraint_ids = [
-            c["id"]
-            for c in all_constraints
+            c["id"] for c in all_constraints
             if c.get("status") in ("ERROR", "VERIFIED", "PENDING")
         ]
-        logger.info(
-            f"No constraint_ids provided – defaulting to all non-APPLIED "
-            f"constraints: {constraint_ids}"
-        )
+        logger.info(f"No constraint_ids provided, defaulting to: {constraint_ids}")
 
-    # Candidate dynamic constraints = exactly the ones we are verifying
+    # Filter candidate constraints
     raw_candidates = [c for c in all_constraints if c["id"] in constraint_ids]
+    logger.info(f"Raw candidates count = {len(raw_candidates)}")
 
-    logger.info(
-        f"DEBUG: processed raw_candidates count = {len(raw_candidates)}, "
-        f"ids={[c['id'] for c in raw_candidates]}"
-    )
-
-    # Flatten jsonPayload into a simpler constraint dict used by the detector / solver
+    # Flatten JSON payload
     candidates: List[dict] = []
     for c in raw_candidates:
-        constraint_data: Dict[str, Any] = {
+        constraint_data = {
             "id": c["id"],
             "scheduleId": c["scheduleId"],
             "status": c["status"],
             "createdAt": c.get("createdAt"),
             "updatedAt": c.get("updatedAt"),
         }
-
         jp = _safe_json_load(c.get("jsonPayload"))
         if isinstance(jp, dict):
-            # merge structured payload (so conflict_detector sees params/scope)
             constraint_data.update(jp)
-
-        if "constraintKey" in c:
-            constraint_data["constraintKey"] = c["constraintKey"]
-        if "priority" in c:
-            constraint_data["priority"] = c["priority"]
-        if "description" in c:
-            constraint_data["description"] = c["description"]
-
+        for key in ["constraintKey", "priority", "description"]:
+            if key in c:
+                constraint_data[key] = c[key]
         candidates.append(constraint_data)
+    logger.info(f"Processed candidates count = {len(candidates)}")
 
-    logger.info(f"DEBUG: processed candidates count = {len(candidates)}")
-
-    # Already APPLIED dynamic constraints (not used yet in the model, but logged)
+    # Log already APPLIED constraints
     applied_constraints = [c for c in all_constraints if c["status"] == "APPLIED"]
     if applied_constraints:
-        logger.info(
-            f"Found {len(applied_constraints)} already APPLIED constraints "
-            "(not used in verification yet)."
-        )
+        logger.info(f"Found {len(applied_constraints)} already APPLIED constraints")
 
-    # Unavailability index
+    # --- Build safe unavailability index (3-tuple) ---
     unavailabilities = payload_data["unavailabilities"]
-    unavailability_index = {
-        (
-            u["staffId"],
-            u["date"].isoformat() if hasattr(u["date"], "isoformat") else str(u["date"]),
-            u.get("templateId", "ALL"),
-        )
-        for u in unavailabilities
-    }
-    logger.info(f"Unavailability index: {unavailability_index}")
-    schedule_range = {"shift_demands": shift_demands}
 
-    # -------- 1) Logical conflict detection (independent of solver) --------
+    def normalize_date(d):
+        if hasattr(d, "isoformat"):
+            return d.isoformat()
+        return str(d)
+
+    unavailability_index: Set[Tuple[str, str, str]] = set()
+    for u in unavailabilities:
+        staff_id = u.get("staffId")
+        date_iso = normalize_date(u.get("date"))
+        template_id = u.get("templateId") or "ALL"
+
+        if not staff_id or not date_iso:
+            logger.warning("Skipping unavailability due to missing staffId/date: %s", u)
+            continue
+
+        key = (staff_id, date_iso, template_id)
+
+        if len(key) != 3:
+            logger.error("UNEXPECTED key length in unavailability_index: %s", key)
+            continue
+
+        unavailability_index.add(key)
+
     logger.info(
-        f"Running conflict detection for schedule_id={schedule_id}, "
-        f"constraint_count={len(candidates)}, "
-        f"unavailability_count={len(unavailability_index)}, "
-        f"staff_count={len(staff_rows)}"
+        f"Unavailability index built: count={len(unavailability_index)}, sample={list(unavailability_index)[:10]}"
     )
 
-    # DEBUG: Log inputs to conflict detector
-    logger.info(f"DEBUG: candidates ids and keys: {[(c.get('id'), c.get('constraintKey')) for c in candidates]}")
-    logger.info(f"DEBUG: unavailability_index sample: {list(unavailability_index)[:5] if unavailability_index else 'empty'}")
-    logger.info(f"DEBUG: shift_demands sample: {[(d.get('date'), d.get('templateId')) for d in shift_demands[:5]] if shift_demands else 'empty'}")
-    logger.info(f"DEBUG: staff_rows ids: {[s.get('id') for s in staff_rows[:5]] if staff_rows else 'empty'}")
+    schedule_range = {"shift_demands": shift_demands}
 
+    # --- Conflict detection ---
+    logger.info(
+        f"Running conflict detection: schedule_id={schedule_id}, "
+        f"constraint_count={len(candidates)}, unavailability_count={len(unavailability_index)}, "
+        f"staff_count={len(staff_rows)}"
+    )
     conflicts = detect_constraint_conflicts(
         constraints=candidates,
         unavailability_index=unavailability_index,
@@ -182,89 +175,56 @@ def handle_verify_constraints_batch(payload: dict):
 
     conflict_ids: Set[str] = set()
     conflict_messages: Dict[str, Set[str]] = {}
-
     for conflict in conflicts:
         for cid in conflict.get("constraintIds", []):
-            msg = _summarize_conflict_for_constraint(
-                conflict, cid, id_to_full, staff_rows
-            )
+            msg = _summarize_conflict_for_constraint(conflict, cid, id_to_full, staff_rows)
             if not msg:
                 continue
             conflict_ids.add(cid)
-            if cid not in conflict_messages:
-                conflict_messages[cid] = set()
-            conflict_messages[cid].add(msg)
+            conflict_messages.setdefault(cid, set()).add(msg)
 
     logger.info(
-        f"Conflict detection summary: total_conflicts={len(conflicts)}, "
-        f"conflicting_constraint_ids={list(conflict_ids)}"
+        f"Conflict detection summary: total_conflicts={len(conflicts)}, conflicting_constraint_ids={list(conflict_ids)}"
     )
 
-    # Only non-conflicting constraints go into CP-SAT verification
+    # --- Solver candidates ---
     solver_candidates = [c for c in candidates if c["id"] not in conflict_ids]
-    logger.info(
-        "Solver candidates (non-conflicting constraints) count="
-        f"{len(solver_candidates)}"
-    )
+    logger.info(f"Solver candidates count={len(solver_candidates)}")
 
-    # -------- 2) Build CP-SAT model (simplified) --------
+    # --- Build CP-SAT model ---
     model = cp_model.CpModel()
     vars_map: Dict[Tuple[str, str, str], cp_model.IntVar] = {}
 
-    # Decision vars: x[staff, date, template]
+    # Decision vars
     for s in staff_rows:
         for d in shift_demands:
-            date_iso = (
-                d["date"].isoformat()
-                if hasattr(d["date"], "isoformat")
-                else str(d["date"])
-            )
+            date_iso = normalize_date(d["date"])
             key = (s["id"], date_iso, d["templateId"])
             vars_map[key] = model.NewBoolVar(f"x_{s['id']}_{d['id']}")
 
-    # Basic coverage constraints
+    # Coverage constraints
     for d in shift_demands:
-        date_iso = (
-            d["date"].isoformat()
-            if hasattr(d["date"], "isoformat")
-            else str(d["date"])
-        )
-        keys = [
-            vars_map[(s["id"], date_iso, d["templateId"])]
-            for s in staff_rows
-        ]
+        date_iso = normalize_date(d["date"])
+        keys = [vars_map[(s["id"], date_iso, d["templateId"])] for s in staff_rows]
         model.Add(sum(keys) >= int(d["required"]))
 
-    # Unavailabilities -> hard 0
-    for s in staff_rows:
-        unav = set(s.get("unavailabilities", []))
-        for d in shift_demands:
-            date_iso = (
-                d["date"].isoformat()
-                if hasattr(d["date"], "isoformat")
-                else str(d["date"])
-            )
-            if date_iso in unav:
-                model.Add(vars_map[(s["id"], date_iso, d["templateId"])] == 0)
+    # Hard 0 for unavailabilities
+    for key in unavailability_index:
+        staff_id, date_iso, template_id = key
+        if key in vars_map:
+            model.Add(vars_map[key] == 0)
 
-    # Penalty vars for solver candidates (placeholder: always satisfied)
+    # Penalty vars
     penalties: Dict[str, Tuple[cp_model.IntVar, int]] = {}
     objective_terms = []
-
     for c in solver_candidates:
         priority = c.get("priority", "SOFT")
         weight = 1000 if str(priority).upper() == "HARD" else 100
-
         penalty_var = model.NewBoolVar(f"penalty_{c['id']}")
         model.Add(penalty_var == 0)
-
         penalties[c["id"]] = (penalty_var, weight)
         objective_terms.append(weight * penalty_var)
-
-    if objective_terms:
-        model.Minimize(sum(objective_terms))
-    else:
-        model.Minimize(0)
+    model.Minimize(sum(objective_terms) if objective_terms else 0)
 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = 30
@@ -273,99 +233,53 @@ def handle_verify_constraints_batch(payload: dict):
     now = datetime.utcnow().isoformat()
     results: List[dict] = []
 
-    # -------- 3) Map solver result -> statuses for non-conflicting constraints --------
+    # --- Map solver results ---
     if solver_candidates:
         if status in (cp_model.INFEASIBLE, cp_model.MODEL_INVALID):
             for c in solver_candidates:
-                results.append(
-                    {
-                        "id": c["id"],
-                        "status": "ERROR",
-                        "jsonPayload": {
-                            "verificationMessage": (
-                                "Unable to create a valid schedule with this rule. "
-                                "The combination of all constraints makes scheduling impossible. "
-                                "Try relaxing some requirements."
-                            ),
-                            "verifiedAt": now,
-                        },
-                    }
-                )
+                results.append({
+                    "id": c["id"],
+                    "status": "ERROR",
+                    "jsonPayload": {
+                        "verificationMessage": "Unable to create a valid schedule with this rule. "
+                                               "The combination of all constraints makes scheduling impossible.",
+                        "verifiedAt": now,
+                    },
+                })
         else:
             for c in solver_candidates:
                 penalty_var, _ = penalties[c["id"]]
                 penalty_value = solver.Value(penalty_var)
-
                 if penalty_value == 0:
-                    results.append(
-                        {
-                            "id": c["id"],
-                            "status": "VERIFIED",
-                            "jsonPayload": {
-                                "verificationMessage": (
-                                    "No conflicts detected."
-                                ),
-                                "verifiedAt": now,
-                            },
-                        }
-                    )
+                    results.append({
+                        "id": c["id"],
+                        "status": "VERIFIED",
+                        "jsonPayload": {"verificationMessage": "No conflicts detected.", "verifiedAt": now},
+                    })
                 else:
                     priority = c.get("priority", "SOFT")
-                    if str(priority).upper() == "HARD":
-                        message = (
-                            "This mandatory rule cannot be satisfied without breaking "
-                            "other essential scheduling requirements. Please review and adjust."
-                        )
-                    else:
-                        message = (
-                            "This preference cannot be fully satisfied due to conflicts with "
-                            "other rules or scheduling requirements. It may be partially applied."
-                        )
+                    message = ("This mandatory rule cannot be satisfied without breaking other essential scheduling requirements."
+                               if str(priority).upper() == "HARD"
+                               else "This preference cannot be fully satisfied due to conflicts with other rules. It may be partially applied.")
+                    results.append({
+                        "id": c["id"],
+                        "status": "ERROR",
+                        "jsonPayload": {"verificationMessage": message, "verifiedAt": now},
+                    })
 
-                    results.append(
-                        {
-                            "id": c["id"],
-                            "status": "ERROR",
-                            "jsonPayload": {
-                                "verificationMessage": message,
-                                "verifiedAt": now,
-                            },
-                        }
-                    )
-
-    # -------- 4) Mark conflicting constraints as ERROR with summarised messages --------
+    # --- Conflicting constraints ---
     for cid in conflict_ids:
         messages = sorted(conflict_messages.get(cid) or [])
-        combined = (
-            " ".join(messages)
-            if messages
-            else "This rule conflicts with other rules in your schedule."
-        )
+        combined = " ".join(messages) if messages else "This rule conflicts with other rules in your schedule."
+        results.append({
+            "id": cid,
+            "status": "ERROR",
+            "jsonPayload": {"verificationMessage": combined, "verifiedAt": now},
+        })
 
-        results.append(
-            {
-                "id": cid,
-                "status": "ERROR",
-                "jsonPayload": {
-                    "verificationMessage": combined,
-                    "verifiedAt": now,
-                },
-            }
-        )
+    logger.info("[VERIFY-V4] About to update constraints: %s",
+                [{"id": r["id"], "status": r["status"], "msg": r["jsonPayload"]["verificationMessage"]} for r in results])
 
-    logger.info(
-    "[VERIFY-V4] About to update constraints: %s",
-    [
-        {
-            "id": r["id"],
-            "status": r["status"],
-            "msg": r["jsonPayload"]["verificationMessage"],
-        }
-        for r in results
-    ],
-)
-
-    # Persist all updates
     if results:
         db.update_constraints_batch(results)
 
