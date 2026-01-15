@@ -1238,7 +1238,6 @@ export default function DraftScheduleClient({
           if (!jobRes.ok)
             throw new Error(`Job endpoint returned ${jobRes.status}`);
           const jobJson = await jobRes.json();
-          console.log("jobJson: ", jobJson);
           const status: string | undefined = jobJson?.status;
 
           // Stop polling if FAILED
