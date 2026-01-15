@@ -1895,6 +1895,11 @@ export default function DraftScheduleClient({
               ))
             )}
           </div>
+          {constraints.length > 0 && (
+            <div className="text-gray-500 text-xs">
+              {t("messages.constraintStatusLegend")}
+            </div>
+          )}
         </div>
 
         {/* Right Panel: Assignments (CALENDAR) */}

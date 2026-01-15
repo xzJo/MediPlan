@@ -911,7 +911,8 @@
       "isInterpreting": "Interpreting constraint…",
       "constraintCreated": "Constraint created successfully",
       "constraintUpdated": "Constraint updated successfully",
-      "constraintDeleted": "Constraint deleted successfully"
+      "constraintDeleted": "Constraint deleted successfully",
+      "constraintStatusLegend": "AI can make mistakes, so double-check it."
     },
     "loading": {
       "generatingBaseline": "Generating schedule...",
