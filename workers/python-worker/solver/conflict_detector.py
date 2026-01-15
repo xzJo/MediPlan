@@ -485,7 +485,14 @@ def detect_constraint_conflicts(
     logger.info(f"Starting conflict check: force_vs_unavailability, checking {len(hard_force)} entries")
     prev_len = len(conflicts)
     for key, force_entries in hard_force.items():
-        staff_id, date_iso, template_id = key
+        if len(key) == 2:
+            staff_id, date_iso = key
+            template_id = "ALL"
+        elif len(key) == 3:
+            staff_id, date_iso, template_id = key
+        else:
+            logger.error("Invalid key in conflict detector: %s", key)
+            continue
         
         # 🔧 FIX: Check for unavailability with proper wildcard handling
         # Check both specific template unavailability and whole-day unavailability (None)
