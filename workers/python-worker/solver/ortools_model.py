@@ -162,7 +162,7 @@ def solve_with_cpsat(
     shift_demands: List[dict],
     constraints: Optional[list] = None,
     time_limit_sec: int = 10,
-    unavailability_index: Optional[UnavailabilityIndex] = None,
+    unavailability_index: Optional[UnavailabilityIndex] = None, # type: ignore
 ) -> Tuple[dict, bool, dict]:
     """
     Build a simple CP-SAT model mapping staff x demand -> binary var.

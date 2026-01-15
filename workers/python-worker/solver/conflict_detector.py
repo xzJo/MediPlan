@@ -490,7 +490,7 @@ def detect_constraint_conflicts(
             # Check both specific-template and whole-day unavailability
             is_unavailable = (
                 (staff_id, date_iso, template_id) in normalized_unavailability_index
-                or (staff_id, date_iso, None) in normalized_unavailability_index
+                or (staff_id, date_iso, "ALL") in normalized_unavailability_index
             )
 
             logger.debug(
