@@ -752,57 +752,51 @@
   },
 
   "LeaveApprovals": {
-    "title": "Leave approvals",
-    "loadFailed": "Failed to load leave requests",
-    "departments": {
-      "loadFailed": "Failed to load departments"
-    },
+    "title": "Leave Approvals",
     "filters": {
       "status": {
-        "placeholder": "All statuses",
-        "all": "All statuses"
+        "all": "All Requests"
       }
     },
     "statuses": {
       "PENDING": "Pending",
       "APPROVED": "Approved",
-      "REJECTED": "Rejected",
-      "CANCELED": "Canceled"
-    },
-    "emptyState": {
-      "noRequests": "No requests found"
-    },
-    "table": {
-      "staff": "Staff",
-      "department": "Department",
-      "type": "Type",
-      "dates": "Dates",
-      "status": "Status",
-      "reason": "Reason",
-      "actions": "Actions"
+      "REJECTED": "Rejected"
     },
     "types": {
       "fullDay": "Full Day",
-      "partial": "Partial"
+      "partial": "Partial Day"
     },
-    "dialog": {
-      "approveTitle": "Approve request",
-      "rejectTitle": "Reject request",
-      "reasonLabel": "Reason (optional)",
-      "reasonPlaceholder": "Optional reason for your decision"
+    "table": {
+      "staff": "Staff",
+      "dates": "Dates",
+      "status": "Status",
+      "actions": "Actions"
     },
     "actions": {
-      "cancel": "Cancel",
       "approve": "Approve",
       "reject": "Reject",
+      "cancel": "Cancel",
       "loading": "Loading...",
-      "loadMore": "Load More"
+      "loadMore": "Load More",
+      "retry": "Try Again"
+    },
+    "dialog": {
+      "approveTitle": "Approve Leave Request",
+      "rejectTitle": "Reject Leave Request",
+      "reasonLabel": "Reason (Optional)",
+      "reasonPlaceholder": "Add a note about this decision..."
     },
     "toasts": {
-      "approveSuccess": "Request approved successfully",
-      "rejectSuccess": "Request rejected successfully",
-      "approveError": "Failed to approve request",
-      "rejectError": "Failed to reject request"
+      "approveSuccess": "Leave request approved",
+      "rejectSuccess": "Leave request rejected",
+      "error": "Failed to process request"
+    },
+    "emptyState": {
+      "noRequests": "No leave requests found"
+    },
+    "errors": {
+      "loadFailed": "Failed to load leave requests"
     }
   },
 

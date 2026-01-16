@@ -1,3 +1,4 @@
+// app/[locale]/scheduler/leave-approvals/LeaveApprovalsClient.tsx
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -27,9 +28,8 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
-import { Loader } from "@/components/Loader";
 import { toast } from "sonner";
-import { CheckCircle, XCircle } from "lucide-react";
+import { CheckCircle, XCircle, AlertCircle } from "lucide-react";
 import { LeaveStatus } from "@/lib/schemas/leaveRequests";
 
 type LeaveRequest = {
@@ -84,7 +84,7 @@ export default function LeaveApprovalsClient({
   });
 
   /* ---------------- infinite query ---------------- */
-  const { data, isLoading, isFetching, fetchNextPage, hasNextPage } =
+  const { data, isLoading, isFetching, fetchNextPage, hasNextPage, error } =
     useInfiniteQuery<PageResponse>({
       queryKey: ["leave-requests", statusFilter],
       queryFn: async ({ pageParam }) => {
@@ -94,13 +94,21 @@ export default function LeaveApprovalsClient({
         if (statusFilter !== "all") params.set("status", statusFilter);
 
         const res = await fetch(`/api/schedules/leave-requests?${params}`);
-        if (!res.ok) throw new Error("Failed to load leave requests");
+        if (!res.ok) {
+          const errorData = await res.json().catch(() => ({}));
+          throw new Error(errorData.error || "Failed to load leave requests");
+        }
         return res.json();
       },
       initialPageParam: undefined,
       getNextPageParam: (lastPage) => lastPage.nextCursor,
       staleTime: 60_000, // 1 minute cache
-      initialData: statusFilter === "all" ? initialData : undefined,
+      // Only use initialData if it has pages with data
+      initialData:
+        statusFilter === "all" && initialData.pages.length > 0
+          ? initialData
+          : undefined,
+      retry: 2,
     });
 
   const requests = useMemo(
@@ -156,7 +164,6 @@ export default function LeaveApprovalsClient({
 
       queryClient.setQueryData<LeaveRequestsCache>(
         ["leave-requests", statusFilter],
-
         (old) => {
           if (!old) return old;
 
@@ -218,9 +225,39 @@ export default function LeaveApprovalsClient({
     });
   };
 
-  /* ---------------- loading ---------------- */
-  if (isLoading) {
-    return <Loader fullscreen />;
+  /* ---------------- error state ---------------- */
+  if (error) {
+    return (
+      <div className="w-full lg:max-w-xxl">
+        <div className="flex justify-between mb-4">
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        </div>
+        <Card>
+          <CardContent className="p-8">
+            <div className="flex flex-col items-center justify-center text-center space-y-4">
+              <AlertCircle className="w-12 h-12 text-destructive" />
+              <div>
+                <h3 className="font-semibold text-lg">
+                  {t("errors.loadFailed")}
+                </h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {error.message}
+                </p>
+              </div>
+              <Button
+                onClick={() =>
+                  queryClient.invalidateQueries({
+                    queryKey: ["leave-requests"],
+                  })
+                }
+              >
+                {t("actions.retry")}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   /* ---------------- UI ---------------- */
@@ -229,7 +266,7 @@ export default function LeaveApprovalsClient({
       <div className="flex justify-between mb-4">
         <h1 className="text-2xl font-semibold">{t("title")}</h1>
         <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger>
+          <SelectTrigger className="w-[180px]">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -243,7 +280,9 @@ export default function LeaveApprovalsClient({
 
       <Card>
         <CardContent className="p-0">
-          {requests.length === 0 ? (
+          {isLoading ? (
+            <LeaveRequestsSkeleton />
+          ) : requests.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground">
               {t("emptyState.noRequests")}
             </div>
@@ -269,10 +308,29 @@ export default function LeaveApprovalsClient({
                           </div>
                         </td>
                         <td className="p-3">
-                          {formatDate(r.startDate)}
-                          {r.endDate && ` – ${formatDate(r.endDate)}`}
+                          <div className="text-sm">
+                            {formatDate(r.startDate)}
+                            {r.endDate && ` – ${formatDate(r.endDate)}`}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {r.kind === "FULL_DAY"
+                              ? t("types.fullDay")
+                              : t("types.partial")}
+                          </div>
                         </td>
-                        <td className="p-3">{t(`statuses.${r.status}`)}</td>
+                        <td className="p-3">
+                          <span
+                            className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
+                              r.status === "APPROVED"
+                                ? "bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200"
+                                : r.status === "REJECTED"
+                                ? "bg-red-100 text-red-800 dark:bg-red-900 dark:text-red-200"
+                                : "bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200"
+                            }`}
+                          >
+                            {t(`statuses.${r.status}`)}
+                          </span>
+                        </td>
                         <td className="p-3 text-right">
                           {r.status === "PENDING" && (
                             <div className="flex gap-2 justify-end">
@@ -344,18 +402,21 @@ export default function LeaveApprovalsClient({
             </DialogTitle>
           </DialogHeader>
 
-          <Label>{t("dialog.reasonLabel")}</Label>
-          <textarea
-            className="w-full border rounded-md p-2 text-sm"
-            rows={3}
-            value={decisionDialog.reason}
-            onChange={(e) =>
-              setDecisionDialog((p) => ({
-                ...p,
-                reason: e.target.value,
-              }))
-            }
-          />
+          <div className="space-y-2">
+            <Label>{t("dialog.reasonLabel")}</Label>
+            <textarea
+              className="w-full border rounded-md p-2 text-sm min-h-[100px] focus:outline-none focus:ring-2 focus:ring-ring"
+              rows={3}
+              value={decisionDialog.reason}
+              onChange={(e) =>
+                setDecisionDialog((p) => ({
+                  ...p,
+                  reason: e.target.value,
+                }))
+              }
+              placeholder={t("dialog.reasonPlaceholder")}
+            />
+          </div>
 
           <DialogFooter>
             <Button
@@ -379,6 +440,56 @@ export default function LeaveApprovalsClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/* ---------------- Loading Skeleton ---------------- */
+function LeaveRequestsSkeleton() {
+  return (
+    <div className="overflow-x-auto">
+      <table className="min-w-[640px] w-full text-sm">
+        <thead className="border-b">
+          <tr>
+            <th className="p-3 text-left">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+            </th>
+            <th className="p-3 text-left">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+            </th>
+            <th className="p-3 text-left">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+            </th>
+            <th className="p-3 text-right">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse dark:bg-gray-700 ml-auto" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <tr key={i} className="border-b">
+              <td className="p-3">
+                <div className="space-y-2">
+                  <div className="h-4 w-32 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                  <div className="h-3 w-40 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                </div>
+              </td>
+              <td className="p-3">
+                <div className="h-4 w-36 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+              </td>
+              <td className="p-3">
+                <div className="h-6 w-20 bg-gray-200 rounded-full animate-pulse dark:bg-gray-700" />
+              </td>
+              <td className="p-3">
+                <div className="flex gap-2 justify-end">
+                  <div className="h-8 w-20 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                  <div className="h-8 w-20 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
     </div>
   );
 }
