@@ -1,4 +1,4 @@
-// app/[locale]/staff-management/page.tsx
+// app/[locale]/scheduler/staff-management/page.tsx
 import { StaffListClient } from "./StaffListClient";
 import { getUser } from "@/lib/get-user";
 import { prisma } from "@/lib/prisma";
@@ -10,8 +10,6 @@ interface StaffListPageProps {
   params: Promise<{ locale: string }>;
 }
 
-export const revalidate = 300;
-
 export default async function StaffListPage({ params }: StaffListPageProps) {
   const { locale } = await params;
 
@@ -20,52 +18,22 @@ export default async function StaffListPage({ params }: StaffListPageProps) {
 
   const { hospitalId } = userData.profile;
 
-  const [staffRaw, departments, levels] = await Promise.all([
-    prisma.staff.findMany({
-      where: { hospitalId, role: "STAFF" },
-      orderBy: { name: "asc" },
-      select: {
-        id: true,
-        name: true,
-        role: true,
-        staffId: true,
-        email: true,
-        phone: true,
-        experience: true,
-        departmentId: true,
-        levelId: true,
-        department: { select: { name: true } },
-        level: { select: { name: true } },
-        invites: {
-          orderBy: { expiresAt: "desc" },
-          take: 1,
-          select: { status: true },
-        },
-      },
-    }),
-
+  const [departments, levels] = await Promise.all([
     prisma.department.findMany({
       where: { hospitalId },
       orderBy: { name: "asc" },
+      select: { id: true, name: true },
     }),
-    prisma.level.findMany({ where: { hospitalId }, orderBy: { name: "asc" } }),
+    prisma.level.findMany({
+      where: { hospitalId },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true },
+    }),
   ]);
-
-  const staff = staffRaw.map((person) => ({
-    ...person,
-    departmentName: person.department?.name || null,
-    levelName: person.level?.name || null,
-    latestInviteStatus: person.invites[0]?.status || null,
-    department: undefined,
-    level: undefined,
-    invites: undefined,
-  }));
-
-  const staffSerialized = JSON.parse(JSON.stringify(staff));
 
   return (
     <StaffListClient
-      initialStaff={staffSerialized}
+      initialStaff={[]}
       initialDepartments={departments}
       initialLevels={levels}
       initialCanInvite={userData.profile.role === "scheduler"}

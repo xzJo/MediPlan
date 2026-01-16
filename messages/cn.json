@@ -406,7 +406,11 @@
     "toasts": {
       "inviteSuccess": "邀请发送成功",
       "inviteFailed": "发送邀请失败",
-      "invitePartial": "部分邀请发送成功"
+      "invitePartial": "部分邀请发送成功",
+      "deleteSuccess": "员工删除成功",
+      "deleteFailed": "删除员工失败",
+      "updateSuccess": "员工更新成功",
+      "updateFailed": "更新员工失败"
     },
 
     "importDialogTitle": "导入员工",
@@ -464,7 +468,13 @@
       "joined": "已加入",
       "invited": "已邀请",
       "notInvited": "未邀请"
-    }
+    },
+
+    "errors": {
+      "loadFailed": "加载员工列表失败。"
+    },
+
+    "retry": "重试"
   },
 
   "ImportMapping": {

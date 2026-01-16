@@ -412,7 +412,11 @@
     "toasts": {
       "inviteSuccess": "Invites sent successfully",
       "inviteFailed": "Failed to send invites",
-      "invitePartial": "Some invites sent successfully"
+      "invitePartial": "Some invites sent successfully",
+      "deleteSuccess": "Staff deleted successfully",
+      "deleteFailed": "Failed to delete staff",
+      "updateSuccess": "Staff updated successfully",
+      "updateFailed": "Failed to update staff"
     },
 
     "importDialogTitle": "Import staff",
@@ -470,7 +474,13 @@
       "joined": "Joined",
       "invited": "Invited",
       "notInvited": "Not invited"
-    }
+    },
+
+    "errors": {
+      "loadFailed": "Failed to load staff list."
+    },
+
+    "retry": "Retry"
   },
 
   "ImportMapping": {
