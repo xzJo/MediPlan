@@ -121,18 +121,41 @@ function ShiftTemplatesTab({
     templateId: string | null;
   }>({ show: false, templateId: null });
 
-  const { data: templates = [], isLoading: loading } = useQuery({
+  const { data: templates = [], isLoading: loading } = useQuery<
+    ShiftTemplate[]
+  >({
     queryKey: ["shift-templates", departmentId],
     queryFn: async () => {
-      const res = await fetch(
-        `/api/shift-templates?departmentId=${departmentId}`
-      );
-      if (!res.ok) throw new Error("Failed to load templates");
-      const data = await res.json();
-      return data.templates || [];
+      const params = new URLSearchParams();
+      params.set("departmentId", departmentId);
+
+      const res = await fetch(`/api/shift-templates?${params}`);
+
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to load shift templates");
+      }
+      const data: unknown = await res.json();
+
+      if (Array.isArray(data)) {
+        return data;
+      }
+
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "templates" in data &&
+        Array.isArray((data as { templates: unknown }).templates)
+      ) {
+        return (data as { templates: ShiftTemplate[] }).templates;
+      }
+
+      console.error("Unexpected shift-templates response:", data);
+      return [];
     },
-    initialData: initialTemplates,
+    initialData: initialTemplates.length > 0 ? initialTemplates : undefined,
     staleTime: 5 * 60 * 1000,
+    retry: 2,
   });
 
   const handleCascadeDelete = async (
@@ -523,6 +546,9 @@ function ShiftDemandsTab({
           return current;
         }
       );
+      qc.invalidateQueries({
+        queryKey: ["shift-demands", departmentId, startDate, endDate],
+      });
       qc.invalidateQueries({ queryKey: ["schedules"] });
       qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
@@ -607,6 +633,9 @@ function ShiftDemandsTab({
           return current;
         }
       );
+      qc.invalidateQueries({
+        queryKey: ["shift-demands", departmentId, startDate, endDate],
+      });
       await qc.invalidateQueries({ queryKey: ["schedules"] });
       await qc.invalidateQueries({ queryKey: ["schedule"] });
       cancelRowEdit(templateId);
@@ -619,7 +648,9 @@ function ShiftDemandsTab({
     }
   };
 
-  const { data: templates = [], isLoading: templatesLoading } = useQuery({
+  const { data: templates = [], isLoading: templatesLoading } = useQuery<
+    ShiftTemplate[]
+  >({
     queryKey: ["shift-templates", departmentId],
     queryFn: async () => {
       const res = await fetch(
@@ -627,30 +658,49 @@ function ShiftDemandsTab({
       );
       if (!res.ok) throw new Error("Failed to load templates");
       const data = await res.json();
-      return data.templates || [];
+      return data;
     },
     staleTime: 5 * 60 * 1000,
+    retry: 2,
   });
 
-  const { data: demands = [], isLoading: demandsLoading } = useQuery({
+  // CHANGE: Simplify enabled condition
+  const { data: demands = [], isLoading: demandsLoading } = useQuery<
+    ShiftDemand[]
+  >({
     queryKey: ["shift-demands", departmentId, startDate, endDate],
     queryFn: async () => {
-      const res = await fetch(
-        `/api/shift-demands?departmentId=${departmentId}&dateFrom=${startDate}&dateTo=${endDate}`
-      );
-      if (!res.ok) throw new Error("Failed to load demands");
-      const data = await res.json();
-      return (data.demands || []).map((d: ShiftDemand) => ({
-        ...d,
-        date: new Date(d.date).toISOString().slice(0, 10),
-      }));
-    },
-    initialData:
-      startDate === initialDateRange.from && endDate === initialDateRange.to
-        ? initialDemands.map((d) => ({ ...d, date: d.date.split("T")[0] })) // Ensure format matches
-        : undefined,
+      const params = new URLSearchParams();
+      params.set("departmentId", departmentId); // CHANGE: Always set it
+      params.set("dateFrom", startDate);
+      params.set("dateTo", endDate);
 
-    staleTime: 5 * 60 * 1000,
+      const res = await fetch(`/api/shift-demands?${params}`);
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to load shift demands");
+      }
+      const data: unknown = await res.json();
+
+      if (Array.isArray(data)) {
+        return data;
+      }
+
+      if (
+        typeof data === "object" &&
+        data !== null &&
+        "demands" in data &&
+        Array.isArray((data as { demands: unknown }).demands)
+      ) {
+        return (data as { demands: ShiftDemand[] }).demands;
+      }
+
+      console.error("Unexpected shift-demands response:", data);
+      return [];
+    },
+    initialData: initialDemands.length > 0 ? initialDemands : undefined,
+    staleTime: 2 * 60 * 1000,
+    retry: 2,
   });
 
   const dayCount = Math.max(

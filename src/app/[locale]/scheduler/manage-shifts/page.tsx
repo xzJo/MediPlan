@@ -15,6 +15,7 @@ export default async function ManageShiftsPage() {
 
   const { hospitalId } = userData.profile;
 
+  // Calculate default date range
   const today = new Date();
   const nextWeek = new Date(today);
   nextWeek.setDate(today.getDate() + 6);
@@ -22,26 +23,10 @@ export default async function ManageShiftsPage() {
   const dateFrom = today.toISOString().split("T")[0];
   const dateTo = nextWeek.toISOString().split("T")[0];
 
-  const [department, templatesRaw, demandsRaw] = await Promise.all([
-    prisma.department.findFirst({
-      where: { hospitalId },
-      select: { id: true },
-    }),
-    prisma.shiftTemplate.findMany({
-      where: { hospitalId },
-      orderBy: { code: "asc" },
-    }),
-    prisma.shiftDemand.findMany({
-      where: {
-        hospitalId,
-        date: {
-          gte: new Date(dateFrom),
-          lte: new Date(dateTo),
-        },
-      },
-      orderBy: [{ date: "asc" }],
-    }),
-  ]);
+  const department = await prisma.department.findFirst({
+    where: { hospitalId },
+    select: { id: true, name: true },
+  });
 
   if (!department) {
     return (
@@ -49,14 +34,11 @@ export default async function ManageShiftsPage() {
     );
   }
 
-  const templates = JSON.parse(JSON.stringify(templatesRaw));
-  const demands = JSON.parse(JSON.stringify(demandsRaw));
-
   return (
     <ManageShiftsClient
       departmentId={department.id}
-      initialTemplates={templates}
-      initialDemands={demands}
+      initialTemplates={[]}
+      initialDemands={[]}
       initialDateRange={{ from: dateFrom, to: dateTo }}
     />
   );
