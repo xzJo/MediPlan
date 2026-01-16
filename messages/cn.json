@@ -406,7 +406,11 @@
     "toasts": {
       "inviteSuccess": "邀请发送成功",
       "inviteFailed": "发送邀请失败",
-      "invitePartial": "部分邀请发送成功"
+      "invitePartial": "部分邀请发送成功",
+      "deleteSuccess": "员工删除成功",
+      "deleteFailed": "删除员工失败",
+      "updateSuccess": "员工更新成功",
+      "updateFailed": "更新员工失败"
     },
 
     "importDialogTitle": "导入员工",
@@ -464,7 +468,13 @@
       "joined": "已加入",
       "invited": "已邀请",
       "notInvited": "未邀请"
-    }
+    },
+
+    "errors": {
+      "loadFailed": "加载员工列表失败。"
+    },
+
+    "retry": "重试"
   },
 
   "ImportMapping": {
@@ -685,7 +695,12 @@
       "edit": "编辑",
       "delete": "删除",
       "confirmCancel": "确定要取消这条请假申请吗？",
-      "confirmDelete": "确定要删除这条请假申请吗？"
+      "confirmDelete": "删除请假申请",
+      "confirmDeleteMessage": "确认删除请假申请吗？",
+      "new": "请假",
+      "cancel": "取消",
+      "update": "更新",
+      "submit": "提交"
     },
 
     "statuses": {
@@ -711,6 +726,10 @@
       "requestSubmitted": "已提交请假申请",
       "requestCanceled": "已取消请假申请",
       "requestDeleted": "已删除请假申请"
+    },
+
+    "emptyState": {
+      "noRequests": "加载中…"
     }
   },
 
@@ -736,56 +755,50 @@
   },
   "LeaveApprovals": {
     "title": "请假审批",
-    "loadFailed": "加载请假申请失败",
-    "departments": {
-      "loadFailed": "加载科室列表失败"
-    },
     "filters": {
       "status": {
-        "placeholder": "所有状态",
-        "all": "所有状态"
+        "all": "所有请求"
       }
     },
     "statuses": {
       "PENDING": "待处理",
       "APPROVED": "已批准",
-      "REJECTED": "已拒绝",
-      "CANCELED": "已取消"
+      "REJECTED": "已拒绝"
+    },
+    "types": {
+      "fullDay": "全天",
+      "partial": "部分时间"
+    },
+    "table": {
+      "staff": "员工",
+      "dates": "日期",
+      "status": "状态",
+      "actions": "操作"
+    },
+    "actions": {
+      "approve": "批准",
+      "reject": "拒绝",
+      "cancel": "取消",
+      "loading": "加载中...",
+      "loadMore": "加载更多",
+      "retry": "重试"
+    },
+    "dialog": {
+      "approveTitle": "批准请假申请",
+      "rejectTitle": "拒绝请假申请",
+      "reasonLabel": "原因（可选）",
+      "reasonPlaceholder": "添加关于此决定的备注..."
+    },
+    "toasts": {
+      "approveSuccess": "请假申请已批准",
+      "rejectSuccess": "请假申请已拒绝",
+      "error": "处理请求失败"
     },
     "emptyState": {
       "noRequests": "暂无请假申请"
     },
-    "table": {
-      "staff": "员工",
-      "department": "科室",
-      "type": "类型",
-      "dates": "日期",
-      "status": "状态",
-      "reason": "原因",
-      "actions": "操作"
-    },
-    "types": {
-      "fullDay": "整天",
-      "partial": "部分时间"
-    },
-    "dialog": {
-      "approveTitle": "批准申请",
-      "rejectTitle": "拒绝申请",
-      "reasonLabel": "原因（可选）",
-      "reasonPlaceholder": "可以填写此决定的原因（可选）"
-    },
-    "actions": {
-      "cancel": "取消",
-      "approve": "批准",
-      "reject": "拒绝",
-      "loading": "加载中…",
-      "loadMore": "加载更多"
-    },
-    "toasts": {
-      "approveSuccess": "已成功批准该申请",
-      "rejectSuccess": "已成功拒绝该申请",
-      "approveError": "批准申请失败",
-      "rejectError": "拒绝申请失败"
+    "errors": {
+      "loadFailed": "加载请假申请失败"
     }
   },
 
@@ -936,7 +949,8 @@
       "leavesLoadFailed": "加载已批准请假失败：",
       "saveConstraintFailed": "保存约束失败：{message}",
       "deleteConstraintFailed": "删除约束失败"
-    }
+    },
+    "ConstraintGuideline": "约束输入指南"
   },
 
   "CalendarView": {
@@ -1004,6 +1018,57 @@
     "buttons": {
       "export": "导出"
     },
-    "noAssignments": "本周没有排班"
+    "noAssignments": "排班结果尚未出炉"
+  },
+  "guideline": {
+    "general": {
+      "title": "通用规则",
+      "oneConstraint": "一次只输入一个约束。",
+      "verifyBeforeApply": "在应用前请先验证约束。"
+    },
+    "constraints": {
+      "title": "支持的约束类型",
+      "preferShiftType": "偏好班次",
+      "preferOffDays": "偏好休息日",
+      "limitConsecutiveWorkingDays": "限制连续工作天数",
+      "limitWeeklyMaxShifts": "限制每周最大班次",
+      "limitConsecutiveShifts": "限制连续班次",
+      "limitWeekendShifts": "限制周末班次",
+      "forbidShiftType": "禁止特定班次",
+      "restrictShiftType": "限制特定班次",
+      "avoidSchedulingTogether": "避免将特定员工排在同一班次",
+      "requireWorkingTogether": "要求特定员工一起工作",
+      "minSkillCoverage": "最少技能覆盖",
+      "maxSkillCoverage": "最多技能覆盖"
+    },
+    "examples": {
+      "preferShiftType": "张三偏好夜班。",
+      "preferOffDays": "张三偏好星期五休息。",
+      "limitConsecutiveWorkingDays": "连续工作天数不得超过6天。",
+      "limitWeeklyMaxShifts": "每周最多5班。",
+      "limitConsecutiveShifts": "连续夜班不得超过3班。",
+      "limitWeekendShifts": "每月最多2个周末班。",
+      "forbidShiftType": "张三不得上夜班。",
+      "restrictShiftType": "张三只上早班。",
+      "avoidSchedulingTogether": "不要将张三和李四排在同一班次。",
+      "requireWorkingTogether": "张三和李四应尽量在同一班次工作。",
+      "minSkillCoverage": "每班至少有1名高级员工。",
+      "maxSkillCoverage": "每班最多2名初级员工。"
+    },
+    "templates": {
+      "preferShiftType": "[员工姓名]偏好[班次]。",
+      "preferOffDays": "[员工姓名]偏好[休息日]。",
+      "limitConsecutiveWorkingDays": "每位员工连续工作天数不得超过[数字]天。",
+      "limitWeeklyMaxShifts": "每位员工每周最多工作[数字]班。",
+      "limitConsecutiveShifts": "每位员工连续工作[班次]不得超过[数字]班。",
+      "limitWeekendShifts": "每位员工每月最多工作[数字]个周末班次。",
+      "forbidShiftType": "[员工姓名]不得上[班次]班。",
+      "restrictShiftType": "[员工姓名]只上[班次]班。",
+      "avoidSchedulingTogether": "不要将[员工姓名]和[员工姓名]排在同一班次。",
+      "requireWorkingTogether": "[员工姓名]和[员工姓名]应尽量在同一班次工作。",
+      "minSkillCoverage": "每班至少有[数字]名[等级]员工。",
+      "maxSkillCoverage": "每班最多有[数字]名[等级]员工。"
+    },
+    "example": "例如"
   }
 }

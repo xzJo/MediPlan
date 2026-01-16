@@ -127,89 +127,87 @@ export async function POST(req: NextRequest) {
   }
 }
 
-export async function GET() {
-  const auth = await getUser();
+export async function GET(req: NextRequest) {
+  try {
+    const auth = await getUser();
+    if (!auth?.profile?.hospitalId) {
+      return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
 
-  if (!auth?.profile || !auth.profile.hospitalId) {
-    return new NextResponse("Unauthorized", { status: 401 });
-  }
+    const { hospitalId } = auth.profile;
+    const { searchParams } = new URL(req.url);
+    const departmentId = searchParams.get("departmentId");
+    const role = searchParams.get("role") || "scheduler";
 
-  const { hospitalId, role, staffId } = auth.profile;
+    const where =
+      role === "scheduler"
+        ? { hospitalId }
+        : { hospitalId, departmentId: departmentId || undefined };
 
-  let departmentId: string | undefined = undefined;
-  if (role !== "admin" && staffId) {
-    const s = await prisma.staff.findUnique({
-      where: { id: staffId },
-      select: { departmentId: true },
-    });
-    departmentId = s?.departmentId ?? undefined;
-  }
-
-  const scheduleWhere =
-    role === "admin" ? { hospitalId } : { hospitalId, departmentId };
-
-  const [schedules, latestStaff, latestLeave, latestDemand, latestTemplate] =
-    await Promise.all([
-      prisma.schedule.findMany({
-        where: scheduleWhere,
-        orderBy: { updatedAt: "desc" },
-        take: 50,
-        include: {
-          versions: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: { createdAt: true },
+    const [rows, latestStaff, latestLeave, latestDemand, latestTemplate] =
+      await Promise.all([
+        prisma.schedule.findMany({
+          where,
+          orderBy: { updatedAt: "desc" },
+          take: 50,
+          include: {
+            versions: {
+              orderBy: { createdAt: "desc" },
+              take: 1,
+              select: { createdAt: true },
+            },
           },
-        },
-      }),
-      prisma.staff.aggregate({
-        _max: { createdAt: true },
-        where: { hospitalId },
-      }),
-      prisma.leaveRequest.aggregate({
-        _max: { updatedAt: true },
-        where: { hospitalId },
-      }),
-      departmentId
-        ? prisma.shiftDemand.aggregate({
-            _max: { updatedAt: true },
-            where: departmentId ? { departmentId } : { hospitalId },
-          })
-        : null,
-      departmentId
-        ? prisma.shiftTemplate.aggregate({
-            _max: { updatedAt: true },
-            where: { departmentId },
-          })
-        : null,
-    ]);
+        }),
+        prisma.staff.aggregate({
+          _max: { createdAt: true },
+          where: { hospitalId },
+        }),
+        prisma.leaveRequest.aggregate({
+          _max: { updatedAt: true },
+          where: { hospitalId },
+        }),
+        prisma.shiftDemand.aggregate({
+          _max: { updatedAt: true },
+          where: departmentId ? { departmentId } : { hospitalId },
+        }),
+        prisma.shiftTemplate.aggregate({
+          _max: { updatedAt: true },
+          where: departmentId ? { departmentId } : { hospitalId },
+        }),
+      ]);
 
-  const staffTS = latestStaff?._max?.createdAt?.getTime() ?? 0;
-  const leaveTS = latestLeave?._max?.updatedAt?.getTime() ?? 0;
-  const demandTS = latestDemand?._max?.updatedAt?.getTime() ?? 0;
-  const templateTS = latestTemplate?._max?.updatedAt?.getTime() ?? 0;
+    const staffTS = latestStaff?._max?.createdAt?.getTime() ?? 0;
+    const leaveTS = latestLeave?._max?.updatedAt?.getTime() ?? 0;
+    const demandTS = latestDemand?._max?.updatedAt?.getTime() ?? 0;
+    const templateTS = latestTemplate?._max?.updatedAt?.getTime() ?? 0;
+    const latestGlobalChange = Math.max(staffTS, leaveTS, demandTS, templateTS);
 
-  const latestGlobalChange = Math.max(staffTS, leaveTS, demandTS, templateTS);
+    const schedules = rows.map((r) => {
+      const versionTime = r.versions[0]?.createdAt.getTime() ?? 0;
+      return {
+        id: r.id,
+        hospitalId: r.hospitalId,
+        departmentId: r.departmentId,
+        name: r.name ?? undefined,
+        status: r.status,
+        locked: r.locked,
+        createdBy: r.createdBy ?? undefined,
+        createdAt: r.createdAt.toISOString(),
+        updatedAt: r.updatedAt.toISOString(),
+        startDate: r.startDate.toISOString(),
+        endDate: r.endDate.toISOString(),
+        latestVersionCreatedAt:
+          r.versions[0]?.createdAt.toISOString() ?? undefined,
+        hasChangesDetected: latestGlobalChange > versionTime,
+      };
+    });
 
-  const response: Schedule[] = schedules.map((s) => {
-    const versionDate = s.versions[0]?.createdAt;
-    const versionTime = versionDate?.getTime() ?? 0;
-    return {
-      id: s.id,
-      hospitalId: s.hospitalId,
-      departmentId: s.departmentId,
-      name: s.name ?? undefined,
-      status: s.status as Schedule["status"],
-      locked: s.locked,
-      createdBy: s.createdBy ?? undefined,
-      createdAt: s.createdAt.toISOString(),
-      updatedAt: s.updatedAt.toISOString(),
-      startDate: s.startDate.toISOString(),
-      endDate: s.endDate.toISOString(),
-      latestVersionCreatedAt: s.versions[0]?.createdAt.toISOString(),
-      hasChangesDetected: latestGlobalChange > versionTime,
-    };
-  });
-
-  return NextResponse.json(response);
+    return NextResponse.json(schedules);
+  } catch (error) {
+    console.error("Error fetching schedules:", error);
+    return NextResponse.json(
+      { error: "Failed to fetch schedules" },
+      { status: 500 }
+    );
+  }
 }

@@ -48,7 +48,8 @@ export function LoginClient() {
       return;
     }
 
-    let role = data.user.user_metadata?.role;
+    let role = data.user.app_metadata?.role as string;
+
     if (!role) {
       try {
         const res = await fetch("/api/get-user-role", {
@@ -67,8 +68,6 @@ export function LoginClient() {
         return;
       }
     }
-
-    setLoading(false);
 
     switch (role) {
       case "scheduler":
