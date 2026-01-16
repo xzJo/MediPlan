@@ -25,6 +25,14 @@ import { toast } from "sonner";
 import { Loader } from "@/components/Loader";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useTranslations } from "next-intl";
+import { HelpCircle, Copy } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 
 /** Local helper types */
 type ConstraintSavePayload = Partial<DynamicConstraint> & { text?: string };
@@ -1870,6 +1878,25 @@ export default function DraftScheduleClient({
             >
               {isApplying ? t("buttons.applying") : t("buttons.apply")}
             </Button>
+            <Dialog>
+              <DialogTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 gray-500"
+                  aria-label="Constraint guidelines"
+                >
+                  <HelpCircle className="h-4 w-4" />
+                </Button>
+              </DialogTrigger>
+
+              <DialogContent className="max-w-3xl max-h-[80vh] overflow-y-auto">
+                <DialogHeader>
+                  <DialogTitle>{t("ConstraintGuideline")}</DialogTitle>
+                </DialogHeader>
+                <GuidelineContent />
+              </DialogContent>
+            </Dialog>
           </div>
 
           {/* Constraints list */}
@@ -1948,6 +1975,143 @@ export default function DraftScheduleClient({
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+function TemplateBlock({ text }: { text: string }) {
+  const handleCopy = async () => {
+    await navigator.clipboard.writeText(text);
+    toast.success("Template copied");
+  };
+
+  return (
+    <div className="relative rounded-md border bg-muted p-3 text-sm font-mono">
+      <pre className="whitespace-pre-wrap">{text}</pre>
+      <Button
+        variant="ghost"
+        size="icon"
+        onClick={handleCopy}
+        className="absolute top-2 right-2 h-7 w-7"
+      >
+        <Copy className="h-4 w-4" />
+      </Button>
+    </div>
+  );
+}
+
+function GuidelineContent() {
+  const g = useTranslations("guideline");
+  const constraints = [
+    {
+      key: "preferShiftType",
+      exampleKey: "examples.preferShiftType",
+      templateKey: "templates.preferShiftType",
+    },
+    {
+      key: "preferOffDays",
+      exampleKey: "examples.preferOffDays",
+      templateKey: "templates.preferOffDays",
+    },
+    {
+      key: "limitConsecutiveWorkingDays",
+      exampleKey: "examples.limitConsecutiveWorkingDays",
+      templateKey: "templates.limitConsecutiveWorkingDays",
+    },
+    {
+      key: "limitWeeklyMaxShifts",
+      exampleKey: "examples.limitWeeklyMaxShifts",
+      templateKey: "templates.limitWeeklyMaxShifts",
+    },
+    {
+      key: "limitConsecutiveShifts",
+      exampleKey: "examples.limitConsecutiveShifts",
+      templateKey: "templates.limitConsecutiveShifts",
+    },
+    {
+      key: "limitWeekendShifts",
+      exampleKey: "examples.limitWeekendShifts",
+      templateKey: "templates.limitWeekendShifts",
+    },
+    {
+      key: "forbidShiftType",
+      exampleKey: "examples.forbidShiftType",
+      templateKey: "templates.forbidShiftType",
+    },
+    {
+      key: "restrictShiftType",
+      exampleKey: "examples.restrictShiftType",
+      templateKey: "templates.restrictShiftType",
+    },
+    {
+      key: "avoidSchedulingTogether",
+      exampleKey: "examples.avoidSchedulingTogether",
+      templateKey: "templates.avoidSchedulingTogether",
+    },
+    {
+      key: "requireWorkingTogether",
+      exampleKey: "examples.requireWorkingTogether",
+      templateKey: "templates.requireWorkingTogether",
+    },
+    {
+      key: "minSkillCoverage",
+      exampleKey: "examples.minSkillCoverage",
+      templateKey: "templates.minSkillCoverage",
+    },
+    {
+      key: "maxSkillCoverage",
+      exampleKey: "examples.maxSkillCoverage",
+      templateKey: "templates.maxSkillCoverage",
+    },
+  ];
+
+  return (
+    <div className="space-y-6 text-sm">
+      {/* General Rules */}
+      <section className="space-y-2">
+        <h3 className="font-semibold text-base">{g("general.title")}</h3>
+        <ul className="list-disc pl-5 space-y-1">
+          <li>{g("general.oneConstraint")}</li>
+          <li>{g("general.verifyBeforeApply")}</li>
+        </ul>
+      </section>
+
+      {/* Supported Constraints */}
+      <section className="space-y-4">
+        <h3 className="font-semibold text-base">{g("constraints.title")}</h3>
+
+        {constraints.map((c) => (
+          <ConstraintItem
+            key={c.key}
+            title={g(`constraints.${c.key}`)}
+            example={g(c.exampleKey)}
+            template={g(c.templateKey)}
+          />
+        ))}
+      </section>
+    </div>
+  );
+}
+
+function ConstraintItem({
+  title,
+  example,
+  template,
+}: {
+  title: string;
+  example: string;
+  template: string;
+}) {
+  const g = useTranslations("guideline");
+  return (
+    <div className="space-y-2">
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-muted-foreground">
+          {g("example")}: {example}
+        </p>
+      </div>
+      <TemplateBlock text={template} />
     </div>
   );
 }

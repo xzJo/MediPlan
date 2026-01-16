@@ -947,7 +947,8 @@
       "leavesLoadFailed": "Failed to load approved leaves:",
       "saveConstraintFailed": "Failed to save constraint: {message}",
       "deleteConstraintFailed": "Failed to delete constraint"
-    }
+    },
+    "ConstraintGuideline": "Constraint guideline"
   },
 
   "CalendarView": {
@@ -1016,5 +1017,56 @@
       "export": "Export"
     },
     "noAssignments": "No assignments for this week"
+  },
+  "guideline": {
+    "general": {
+      "title": "General rules",
+      "oneConstraint": "Insert one constraint at a time.",
+      "verifyBeforeApply": "Verify constraints before applying them."
+    },
+    "constraints": {
+      "title": "Supported constraint types",
+      "preferShiftType": "Prefer shift type",
+      "preferOffDays": "Prefer off days",
+      "limitConsecutiveWorkingDays": "Limit consecutive working days",
+      "limitWeeklyMaxShifts": "Limit weekly maximum shifts",
+      "limitConsecutiveShifts": "Limit consecutive shifts",
+      "limitWeekendShifts": "Limit weekend shifts",
+      "forbidShiftType": "Forbid staff from specific shift types",
+      "restrictShiftType": "Restrict staff to specific shift types",
+      "avoidSchedulingTogether": "Avoid scheduling certain staff together",
+      "requireWorkingTogether": "Require certain staff to work together",
+      "minSkillCoverage": "Minimum skill coverage",
+      "maxSkillCoverage": "Maximum skill coverage"
+    },
+    "examples": {
+      "preferShiftType": "John prefers night shift.",
+      "preferOffDays": "John prefers Fridays off.",
+      "limitConsecutiveWorkingDays": "No more than 6 days in a row.",
+      "limitWeeklyMaxShifts": "Max 5 shifts per week.",
+      "limitConsecutiveShifts": "No more than 3 night shifts in a row.",
+      "limitWeekendShifts": "Max 2 weekend shifts per month.",
+      "forbidShiftType": "John must not work night shifts.",
+      "restrictShiftType": "John only works morning shifts.",
+      "avoidSchedulingTogether": "Do not schedule John and Doe together.",
+      "requireWorkingTogether": "John and Doe must work on the same shift whenever possible.",
+      "minSkillCoverage": "At least 1 senior per shift.",
+      "maxSkillCoverage": "No more than 2 juniors in the same shift."
+    },
+    "templates": {
+      "preferShiftType": "[Staff name] prefers [Shift type].",
+      "preferOffDays": "[Staff name] prefers [Day] off.",
+      "limitConsecutiveWorkingDays": "No staff should work more than [Number] consecutive days.",
+      "limitWeeklyMaxShifts": "Each staff can work at most [Number] shifts per week.",
+      "limitConsecutiveShifts": "No staff should work more than [Number] [Shift code] consecutively.",
+      "limitWeekendShifts": "Each staff can work at most [Number] weekend shifts per month.",
+      "forbidShiftType": "[Staff name] must not work [Shift code].",
+      "restrictShiftType": "[Staff name] only works [Shift code].",
+      "avoidSchedulingTogether": "Do not schedule [Staff name] and [Staff name] on the same shift.",
+      "requireWorkingTogether": "[Staff name] and [Staff name] should work on the same shift whenever possible.",
+      "minSkillCoverage": "Each shift must have at least [Number] [Level] staff.",
+      "maxSkillCoverage": "Each shift should have no more than [Number] [Level] staff."
+    },
+    "example": "Example"
   }
 }
