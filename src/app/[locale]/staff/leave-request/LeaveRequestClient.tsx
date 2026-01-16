@@ -41,7 +41,7 @@ type LeaveRequest = {
   };
 };
 
-type PageResponse = {
+export type PageResponse = {
   requests: LeaveRequest[];
   nextCursor: string | null;
   hasNextPage: boolean;
@@ -111,9 +111,10 @@ export default function LeaveRequestClient({
       getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
       initialData,
       initialPageParam: undefined,
-      staleTime: 60_000,
     });
 
+  console.log("data");
+  console.log(data);
   const requests = useMemo(
     () => data?.pages.flatMap((page: PageResponse) => page.requests) ?? [],
     [data]

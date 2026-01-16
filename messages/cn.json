@@ -726,6 +726,10 @@
       "requestSubmitted": "已提交请假申请",
       "requestCanceled": "已取消请假申请",
       "requestDeleted": "已删除请假申请"
+    },
+
+    "emptyState": {
+      "noRequests": "加载中…"
     }
   },
 

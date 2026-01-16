@@ -732,6 +732,10 @@
       "requestSubmitted": "Request submitted",
       "requestCanceled": "Request canceled",
       "requestDeleted": "Request deleted"
+    },
+
+    "emptyState": {
+      "noRequests": "Loading..."
     }
   },
 
