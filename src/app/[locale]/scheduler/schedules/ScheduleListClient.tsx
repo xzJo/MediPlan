@@ -4,13 +4,13 @@
 import React, { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRouter } from "next/navigation";
-import { apiGet, apiPost } from "@/lib/scheduleClient";
+import { apiPost } from "@/lib/scheduleClient";
 import { Button } from "@/components/ui/button";
 import { useFormatter, useTranslations } from "next-intl";
 import type { DateTimeFormatOptions } from "next-intl";
 import type { Schedule, UserContext } from "@/types/schedule";
 import { toast } from "sonner";
-import { MoreVertical } from "lucide-react";
+import { MoreVertical, AlertCircle } from "lucide-react";
 import {
   Dialog,
   DialogContent,
@@ -25,6 +25,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import { Card, CardContent } from "@/components/ui/card";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import {
   Select,
@@ -59,6 +60,7 @@ type ShiftDemand = {
 type ScheduleListClientProps = {
   initialSchedules: Schedule[];
   userContext: UserContext;
+  role: string;
 };
 
 /* ---------- Client-only date formatter ---------- */
@@ -110,6 +112,7 @@ function hasChanges(s: Schedule): boolean {
 export default function ScheduleListClient({
   initialSchedules,
   userContext,
+  role,
 }: ScheduleListClientProps) {
   const router = useRouter();
   const qc = useQueryClient();
@@ -127,19 +130,33 @@ export default function ScheduleListClient({
     loading: boolean;
   }>({ demands: [], templates: [], loading: false });
 
-  // React Query with server-provided initial data
-  const schedulesQuery = useQuery<Schedule[], Error>({
-    queryKey: ["schedules"],
-    queryFn: () => apiGet<Schedule[]>("/api/schedules"),
-    initialData: initialSchedules,
+  // React Query - fetch schedules from API
+  const {
+    data: schedules = [],
+    isLoading,
+    error,
+  } = useQuery<Schedule[]>({
+    queryKey: ["schedules", userContext.hospitalId, userContext.departmentId],
+    queryFn: async () => {
+      const params = new URLSearchParams();
+      if (userContext.departmentId) {
+        params.set("departmentId", userContext.departmentId);
+      }
+      params.set("role", role);
+
+      const res = await fetch(`/api/schedules?${params}`);
+      if (!res.ok) {
+        const errorData = await res.json().catch(() => ({}));
+        throw new Error(errorData.error || "Failed to load schedules");
+      }
+      return res.json();
+    },
+    initialData: initialSchedules.length > 0 ? initialSchedules : undefined,
     staleTime: 1000 * 60 * 5,
     refetchOnWindowFocus: false,
+    retry: 2,
   });
 
-  const schedules = React.useMemo(
-    () => schedulesQuery.data ?? [],
-    [schedulesQuery.data]
-  );
   const sortedSchedules = React.useMemo(() => {
     const now = new Date();
 
@@ -189,7 +206,6 @@ export default function ScheduleListClient({
     }
   }
 
-  // a small runtime extractor that is type-safe
   function extractIdFromCreateResponse(obj: unknown): string | undefined {
     if (obj === null || typeof obj !== "object") return undefined;
     const o = obj as Record<string, unknown>;
@@ -228,8 +244,7 @@ export default function ScheduleListClient({
 
     const base = `${formatDate(displayStart)}~${formatDate(end)}`;
 
-    // fetch all schedules to check for collisions
-    const existing = await apiGet<{ name?: string }[]>("/api/schedules");
+    const existing = schedules;
     const names = new Set(existing.map((s) => s.name));
 
     if (!names.has(base)) {
@@ -261,7 +276,6 @@ export default function ScheduleListClient({
       end.setHours(23, 59, 59, 999);
       ranges.push({ start, end });
     }
-    // Filter out used ranges
     const used = new Set(
       schedules.map(
         (s) =>
@@ -284,7 +298,6 @@ export default function ScheduleListClient({
       const dateFrom = formatDate(range.start);
       const dateTo = formatDate(range.end);
 
-      // PARALLEL FETCH: This reduces the 3.0s total wait to ~1.6s
       const [demandsRes, templatesRes] = await Promise.all([
         fetch(
           `/api/shift-demands?departmentId=${deptId}&dateFrom=${dateFrom}&dateTo=${dateTo}`
@@ -294,18 +307,17 @@ export default function ScheduleListClient({
 
       if (!demandsRes.ok || !templatesRes.ok) throw new Error("Failed to load");
 
-      // PARALLEL JSON PARSING
       const [demandsData, templatesData] = await Promise.all([
-        demandsRes.json() as Promise<{ demands: ShiftDemand[] }>,
-        templatesRes.json() as Promise<{ templates: ShiftTemplate[] }>,
+        demandsRes.json(),
+        templatesRes.json(),
       ]);
 
       setDemandData({
-        demands: (demandsData.demands || []).map((d) => ({
+        demands: (Array.isArray(demandsData) ? demandsData : []).map((d) => ({
           ...d,
           date: new Date(d.date).toISOString().slice(0, 10),
         })),
-        templates: templatesData.templates || [],
+        templates: Array.isArray(templatesData) ? templatesData : [],
         loading: false,
       });
     } catch (error) {
@@ -318,12 +330,45 @@ export default function ScheduleListClient({
     setCreateDialogOpen(true);
   }
 
-  // Edit or Export
   function onEdit(id: string) {
     router.push(`/scheduler/schedules/${id}/draft`);
   }
+
   function onExport(id: string) {
     window.open(`/api/schedules/${id}/export`, "_blank");
+  }
+
+  // Error state
+  if (error) {
+    return (
+      <div className="w-full lg:max-w-xxl">
+        <div className="mb-4">
+          <h1 className="text-2xl font-semibold">{t("title")}</h1>
+        </div>
+        <Card>
+          <CardContent className="p-8">
+            <div className="flex flex-col items-center justify-center text-center space-y-4">
+              <AlertCircle className="w-12 h-12 text-destructive" />
+              <div>
+                <h3 className="font-semibold text-lg">
+                  {t("states.loadError")}
+                </h3>
+                <p className="text-sm text-muted-foreground mt-1">
+                  {error.message}
+                </p>
+              </div>
+              <Button
+                onClick={() =>
+                  qc.invalidateQueries({ queryKey: ["schedules"] })
+                }
+              >
+                {t("buttons.retry")}
+              </Button>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+    );
   }
 
   return (
@@ -341,289 +386,288 @@ export default function ScheduleListClient({
         </Button>
       </div>
 
-      {schedulesQuery.isLoading && <div>{t("states.loading")}</div>}
-      {schedulesQuery.isError && (
-        <div className="text-red-600">{t("states.loadError")}</div>
+      {isLoading && <SchedulesSkeleton />}
+
+      {!isLoading && (
+        <Tabs defaultValue="drafts" className="w-full">
+          <TabsList className="inline-flex flex-wrap gap-2">
+            <TabsTrigger value="drafts">{t("tabs.drafts")}</TabsTrigger>
+            <TabsTrigger value="posted">{t("tabs.posted")}</TabsTrigger>
+            <TabsTrigger value="previous">{t("tabs.previous")}</TabsTrigger>
+          </TabsList>
+
+          {/* Drafts tab */}
+          <TabsContent value="drafts" className="mt-4">
+            {drafts.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                {t("empty.drafts")}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {drafts.map((s) => (
+                  <div
+                    key={s.id}
+                    className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium break-words">
+                        {s.name ?? t("fallbackName", { id: s.id })}
+                        {hasChanges(s) && (
+                          <span className="text-amber-900 text-xs ml-2">
+                            {t("alerts.changeDetection.title")}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {t("labels.lastEdited")}{" "}
+                        {s.updatedAt ? (
+                          <ClientDateTime
+                            date={s.updatedAt}
+                            options={fullDateTimeOptions}
+                          />
+                        ) : (
+                          "—"
+                        )}
+                        {s.startDate && s.endDate && (
+                          <>
+                            {" "}
+                            •{" "}
+                            <ClientDateTime
+                              date={s.startDate}
+                              options={shortDateOptions}
+                            />{" "}
+                            -{" "}
+                            <ClientDateTime
+                              date={s.endDate}
+                              options={shortDateOptions}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
+                        {t(`status.${s.status}`)}
+                      </span>
+                      <button
+                        className="px-2 py-1 border rounded text-xs sm:text-sm"
+                        onClick={() => onEdit(s.id)}
+                      >
+                        {t("buttons.edit")}
+                      </button>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="ml-1"
+                            aria-label={t("buttons.moreActions")}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() => setConfirmingId(s.id)}
+                          >
+                            {t("buttons.delete")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Posted (upcoming) tab */}
+          <TabsContent value="posted" className="mt-4">
+            {postedUpcoming.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                {t("empty.posted")}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {postedUpcoming.map((s) => (
+                  <div
+                    key={s.id}
+                    className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium break-words">
+                        {s.name ?? t("fallbackName", { id: s.id })}
+                        {hasChanges(s) && (
+                          <span className="text-amber-900 text-xs ml-2">
+                            {t("alerts.changeDetection.title")}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {t("labels.postedOn")}{" "}
+                        {s.updatedAt ? (
+                          <ClientDateTime
+                            date={s.updatedAt}
+                            options={fullDateTimeOptions}
+                          />
+                        ) : (
+                          "—"
+                        )}
+                        {s.startDate && s.endDate && (
+                          <>
+                            {" "}
+                            •{" "}
+                            <ClientDateTime
+                              date={s.startDate}
+                              options={shortDateOptions}
+                            />{" "}
+                            -{" "}
+                            <ClientDateTime
+                              date={s.endDate}
+                              options={shortDateOptions}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
+                        {t(`status.${s.status}`)}
+                      </span>
+                      <button
+                        className="px-2 py-1 border rounded text-xs sm:text-sm"
+                        onClick={() => onEdit(s.id)}
+                      >
+                        {t("buttons.open")}
+                      </button>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="ml-1"
+                            aria-label={t("buttons.moreActions")}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => onExport(s.id)}>
+                            {t("buttons.export")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() => setConfirmingId(s.id)}
+                          >
+                            {t("buttons.delete")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+
+          {/* Previous tab */}
+          <TabsContent value="previous" className="mt-4">
+            {previous.length === 0 ? (
+              <div className="text-sm text-muted-foreground">
+                {t("empty.previous")}
+              </div>
+            ) : (
+              <div className="flex flex-col gap-3">
+                {previous.map((s) => (
+                  <div
+                    key={s.id}
+                    className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
+                  >
+                    <div className="min-w-0">
+                      <div className="font-medium break-words">
+                        {s.name ?? t("fallbackName", { id: s.id })}
+                        {hasChanges(s) && (
+                          <span className="text-amber-900 text-xs ml-2">
+                            {t("alerts.changeDetection.title")}
+                          </span>
+                        )}
+                      </div>
+                      <div className="text-xs text-muted-foreground mt-1">
+                        {s.status === "POSTED"
+                          ? t("labels.postedOn")
+                          : t("labels.lastEdited")}{" "}
+                        {s.updatedAt ? (
+                          <ClientDateTime
+                            date={s.updatedAt}
+                            options={fullDateTimeOptions}
+                          />
+                        ) : (
+                          "—"
+                        )}
+                        {s.startDate && s.endDate && (
+                          <>
+                            {" "}
+                            •{" "}
+                            <ClientDateTime
+                              date={s.startDate}
+                              options={shortDateOptions}
+                            />{" "}
+                            -{" "}
+                            <ClientDateTime
+                              date={s.endDate}
+                              options={shortDateOptions}
+                            />
+                          </>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                      <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
+                        {t(`status.${s.status}`)}
+                      </span>
+                      <button
+                        className="px-2 py-1 border rounded text-xs sm:text-sm"
+                        onClick={() => onEdit(s.id)}
+                      >
+                        {t("buttons.open")}
+                      </button>
+
+                      <DropdownMenu>
+                        <DropdownMenuTrigger asChild>
+                          <Button
+                            variant="outline"
+                            size="icon"
+                            className="ml-1"
+                            aria-label={t("buttons.moreActions")}
+                          >
+                            <MoreVertical className="h-4 w-4" />
+                          </Button>
+                        </DropdownMenuTrigger>
+                        <DropdownMenuContent align="end">
+                          <DropdownMenuItem onClick={() => onExport(s.id)}>
+                            {t("buttons.export")}
+                          </DropdownMenuItem>
+                          <DropdownMenuItem
+                            className="text-red-600"
+                            onClick={() => setConfirmingId(s.id)}
+                          >
+                            {t("buttons.delete")}
+                          </DropdownMenuItem>
+                        </DropdownMenuContent>
+                      </DropdownMenu>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </TabsContent>
+        </Tabs>
       )}
 
-      {/* Tabs */}
-      <Tabs defaultValue="drafts" className="w-full">
-        <TabsList className="inline-flex flex-wrap gap-2">
-          <TabsTrigger value="drafts">{t("tabs.drafts")}</TabsTrigger>
-          <TabsTrigger value="posted">{t("tabs.posted")}</TabsTrigger>
-          <TabsTrigger value="previous">{t("tabs.previous")}</TabsTrigger>
-        </TabsList>
-
-        {/* Drafts tab */}
-        <TabsContent value="drafts" className="mt-4">
-          {drafts.length === 0 ? (
-            <div className="text-sm text-muted-foreground">
-              {t("empty.drafts")}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {drafts.map((s) => (
-                <div
-                  key={s.id}
-                  className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium break-words">
-                      {s.name ?? t("fallbackName", { id: s.id })}
-                      {hasChanges(s) && (
-                        <span className="text-amber-900 text-xs ml-2">
-                          {t("alerts.changeDetection.title")}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {t("labels.lastEdited")}{" "}
-                      {s.updatedAt ? (
-                        <ClientDateTime
-                          date={s.updatedAt}
-                          options={fullDateTimeOptions}
-                        />
-                      ) : (
-                        "—"
-                      )}
-                      {s.startDate && s.endDate && (
-                        <>
-                          {" "}
-                          •{" "}
-                          <ClientDateTime
-                            date={s.startDate}
-                            options={shortDateOptions}
-                          />{" "}
-                          -{" "}
-                          <ClientDateTime
-                            date={s.endDate}
-                            options={shortDateOptions}
-                          />
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                    <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
-                      {t(`status.${s.status}`)}
-                    </span>
-                    <button
-                      className="px-2 py-1 border rounded text-xs sm:text-sm"
-                      onClick={() => onEdit(s.id)}
-                    >
-                      {t("buttons.edit")}
-                    </button>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="ml-1"
-                          aria-label={t("buttons.moreActions")}
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem
-                          className="text-red-600"
-                          onClick={() => setConfirmingId(s.id)}
-                        >
-                          {t("buttons.delete")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        {/* Posted (upcoming) tab */}
-        <TabsContent value="posted" className="mt-4">
-          {postedUpcoming.length === 0 ? (
-            <div className="text-sm text-muted-foreground">
-              {t("empty.posted")}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {postedUpcoming.map((s) => (
-                <div
-                  key={s.id}
-                  className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium break-words">
-                      {s.name ?? t("fallbackName", { id: s.id })}
-                      {hasChanges(s) && (
-                        <span className="text-amber-900 text-xs ml-2">
-                          {t("alerts.changeDetection.title")}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {t("labels.postedOn")}{" "}
-                      {s.updatedAt ? (
-                        <ClientDateTime
-                          date={s.updatedAt}
-                          options={fullDateTimeOptions}
-                        />
-                      ) : (
-                        "—"
-                      )}
-                      {s.startDate && s.endDate && (
-                        <>
-                          {" "}
-                          •{" "}
-                          <ClientDateTime
-                            date={s.startDate}
-                            options={shortDateOptions}
-                          />{" "}
-                          -{" "}
-                          <ClientDateTime
-                            date={s.endDate}
-                            options={shortDateOptions}
-                          />
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                    <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
-                      {t(`status.${s.status}`)}
-                    </span>
-                    <button
-                      className="px-2 py-1 border rounded text-xs sm:text-sm"
-                      onClick={() => onEdit(s.id)}
-                    >
-                      {t("buttons.open")}
-                    </button>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="ml-1"
-                          aria-label={t("buttons.moreActions")}
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onExport(s.id)}>
-                          {t("buttons.export")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-red-600"
-                          onClick={() => setConfirmingId(s.id)}
-                        >
-                          {t("buttons.delete")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-
-        {/* Previous tab */}
-        <TabsContent value="previous" className="mt-4">
-          {previous.length === 0 ? (
-            <div className="text-sm text-muted-foreground">
-              {t("empty.previous")}
-            </div>
-          ) : (
-            <div className="flex flex-col gap-3">
-              {previous.map((s) => (
-                <div
-                  key={s.id}
-                  className="p-3 border rounded-md flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between"
-                >
-                  <div className="min-w-0">
-                    <div className="font-medium break-words">
-                      {s.name ?? t("fallbackName", { id: s.id })}
-                      {hasChanges(s) && (
-                        <span className="text-amber-900 text-xs ml-2">
-                          {t("alerts.changeDetection.title")}
-                        </span>
-                      )}
-                    </div>
-                    <div className="text-xs text-muted-foreground mt-1">
-                      {s.status === "POSTED"
-                        ? t("labels.postedOn")
-                        : t("labels.lastEdited")}{" "}
-                      {s.updatedAt ? (
-                        <ClientDateTime
-                          date={s.updatedAt}
-                          options={fullDateTimeOptions}
-                        />
-                      ) : (
-                        "—"
-                      )}
-                      {s.startDate && s.endDate && (
-                        <>
-                          {" "}
-                          •{" "}
-                          <ClientDateTime
-                            date={s.startDate}
-                            options={shortDateOptions}
-                          />{" "}
-                          -{" "}
-                          <ClientDateTime
-                            date={s.endDate}
-                            options={shortDateOptions}
-                          />
-                        </>
-                      )}
-                    </div>
-                  </div>
-                  <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-                    <span className="px-2 py-1 rounded bg-gray-100 text-xs sm:text-sm">
-                      {t(`status.${s.status}`)}
-                    </span>
-                    <button
-                      className="px-2 py-1 border rounded text-xs sm:text-sm"
-                      onClick={() => onEdit(s.id)}
-                    >
-                      {t("buttons.open")}
-                    </button>
-
-                    <DropdownMenu>
-                      <DropdownMenuTrigger asChild>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          className="ml-1"
-                          aria-label={t("buttons.moreActions")}
-                        >
-                          <MoreVertical className="h-4 w-4" />
-                        </Button>
-                      </DropdownMenuTrigger>
-                      <DropdownMenuContent align="end">
-                        <DropdownMenuItem onClick={() => onExport(s.id)}>
-                          {t("buttons.export")}
-                        </DropdownMenuItem>
-                        <DropdownMenuItem
-                          className="text-red-600"
-                          onClick={() => setConfirmingId(s.id)}
-                        >
-                          {t("buttons.delete")}
-                        </DropdownMenuItem>
-                      </DropdownMenuContent>
-                    </DropdownMenu>
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </TabsContent>
-      </Tabs>
-
+      {/* Create Dialog */}
       <Dialog
         open={createDialogOpen}
         onOpenChange={(open) => {
@@ -962,6 +1006,32 @@ export default function ScheduleListClient({
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </div>
+  );
+}
+
+/* ---------------- Loading Skeleton ---------------- */
+function SchedulesSkeleton() {
+  return (
+    <div className="w-full lg:max-w-xxl">
+      <div className="space-y-3">
+        {Array.from({ length: 3 }).map((_, i) => (
+          <Card key={i} className="shadow-none">
+            <CardContent className="px-3 py-0">
+              <div className="flex items-center justify-between">
+                <div className="space-y-2 flex-1">
+                  <div className="h-4 w-40 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                  <div className="h-3 w-32 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="h-5 w-12 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                  <div className="h-5 w-12 bg-gray-200 rounded animate-pulse dark:bg-gray-700" />
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+        ))}
+      </div>
     </div>
   );
 }

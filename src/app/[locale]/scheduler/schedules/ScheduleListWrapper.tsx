@@ -10,9 +10,11 @@ import type { UserContext } from "@/types/schedule";
 export default function ScheduleListWrapper({
   initialSchedules,
   userContext,
+  role,
 }: {
   initialSchedules: Schedule[];
   userContext: UserContext;
+  role: string;
 }) {
   const [queryClient] = useState(
     () =>
@@ -31,6 +33,7 @@ export default function ScheduleListWrapper({
       <ScheduleListClient
         initialSchedules={initialSchedules}
         userContext={userContext}
+        role={role}
       />
     </QueryClientProvider>
   );
