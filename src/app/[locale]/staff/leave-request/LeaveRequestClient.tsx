@@ -1,7 +1,13 @@
 "use client";
-
-import { useEffect, useState, useCallback, useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
+import type { InfiniteData } from "@tanstack/react-query";
+import { supabase } from "@/lib/supabaseClient";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,23 +17,15 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { toast } from "sonner";
-import { Loader } from "@/components/Loader";
-import { supabase } from "@/lib/supabaseClient";
+import { Pencil, Trash2, AlertCircle } from "lucide-react";
 import {
-  CreateFullDaySchema,
-  LeaveKind,
   LeaveStatus,
+  LeaveKind,
+  CreateFullDaySchema,
 } from "@/lib/schemas/leaveRequests";
-import { Pencil, Trash2, MoreVertical } from "lucide-react";
 
 type LeaveRequest = {
   id: string;
@@ -43,363 +41,439 @@ type LeaveRequest = {
   };
 };
 
-export default function LeaveRequestClient() {
+type PageResponse = {
+  requests: LeaveRequest[];
+  nextCursor: string | null;
+  hasNextPage: boolean;
+};
+
+interface LeaveRequestsClientProps {
+  initialData: InfiniteData<PageResponse, string | undefined>;
+  hospitalId: string;
+}
+
+export default function LeaveRequestClient({
+  initialData,
+  hospitalId,
+}: LeaveRequestsClientProps) {
   const t = useTranslations("LeaveRequests");
+  const queryClient = useQueryClient();
 
-  const [requests, setRequests] = useState<LeaveRequest[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState<string | null>(null);
-  const [hospitalId, setHospitalId] = useState<string | null>(null);
-
-  // Form state – full day only
-  const [formData, setFormData] = useState({
-    startDate: "",
-    endDate: "",
-    reason: "",
+  const [deleteDialog, setDeleteDialog] = useState<{
+    open: boolean;
+    requestId: string | null;
+  }>({
+    open: false,
+    requestId: null,
   });
 
-  const loadDepartmentAndHospitalId = useCallback(async () => {
-    try {
-      const res = await fetch("/api/whoami");
-      if (!res.ok) throw new Error("Failed to get user info");
-      const data = await res.json();
-      return {
-        hospitalId: data.hospitalId as string | null,
-      };
-    } catch (error) {
-      console.error(error);
-      return { hospitalId: null };
-    }
-  }, []);
-
-  const loadRequests = useCallback(async () => {
-    try {
-      const res = await fetch("/api/leave-requests");
-      if (!res.ok) throw new Error("Failed to load requests");
-      const data = await res.json();
-      setRequests(data.requests || []);
-    } catch (error) {
-      console.error(error);
-      toast.error(t("loadFailed"));
-    }
-  }, [t]);
-
-  useEffect(() => {
-    let isMounted = true;
-
-    const loadAllData = async () => {
-      setLoading(true);
-
-      const userContext = await loadDepartmentAndHospitalId();
-
-      if (isMounted) {
-        setHospitalId(userContext.hospitalId);
-      }
-      await loadRequests();
-
-      if (isMounted) {
-        setLoading(false);
-      }
+  const [dialog, setDialog] = useState<{
+    open: boolean;
+    requestId: string | null;
+    formData: {
+      startDate: string;
+      endDate: string;
+      reason: string;
     };
+  }>({
+    open: false,
+    requestId: null,
+    formData: { startDate: "", endDate: "", reason: "" },
+  });
 
-    loadAllData();
+  /* ---------------- infinite query ---------------- */
+  const { data, isLoading, isFetching, fetchNextPage, hasNextPage, error } =
+    useInfiniteQuery<
+      PageResponse,
+      Error,
+      InfiniteData<PageResponse, string | undefined>,
+      readonly ["leave-requests"],
+      string | undefined
+    >({
+      queryKey: ["leave-requests"] as const,
+      queryFn: async ({ pageParam }) => {
+        const params = new URLSearchParams();
+        params.set("limit", "20");
+        // Only set cursor if pageParam exists
+        if (pageParam) params.set("cursor", pageParam);
 
-    return () => {
-      isMounted = false;
-    };
-  }, [loadDepartmentAndHospitalId, loadRequests]);
+        const res = await fetch(`/api/leave-requests?${params.toString()}`);
+        if (!res.ok) {
+          const errData = await res
+            .json()
+            .catch(() => ({} as { error?: string }));
+          throw new Error(errData.error ?? "Failed to load leave requests");
+        }
+        // Explicitly type the returned JSON to PageResponse
+        const data: PageResponse = await res.json();
+        return data;
+      },
+      getNextPageParam: (lastPage) => lastPage.nextCursor ?? undefined,
+      initialData,
+      initialPageParam: undefined,
+      staleTime: 60_000,
+    });
 
-  // Realtime subscription
+  const requests = useMemo(
+    () => data?.pages.flatMap((page: PageResponse) => page.requests) ?? [],
+    [data]
+  );
+
+  /* ---------------- realtime updates ---------------- */
   useEffect(() => {
-    if (!hospitalId) return;
-
     const channel = supabase
       .channel(`leave-requests:hospital-${hospitalId}`)
-      // eslint-disable-next-line @typescript-eslint/no-unused-vars
-      .on("broadcast", { event: "*" }, (payload) => {
-        loadRequests(); // Reload data on any change
+      .on("broadcast", { event: "*" }, () => {
+        queryClient.invalidateQueries({
+          queryKey: ["leave-requests"] as const,
+        });
       })
       .subscribe();
 
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [loadRequests, hospitalId]);
+  }, [hospitalId, queryClient]);
 
-  const resetForm = () => {
-    setFormData({
-      startDate: "",
-      endDate: "",
-      reason: "",
-    });
-    setEditingId(null);
-  };
-
-  const handleSubmit = async () => {
-    try {
-      setSubmitting(true);
-
-      if (!formData.startDate) {
-        toast.error(t("errors.missingStartDate"));
-        return;
-      }
-
-      if (!formData.endDate) {
-        toast.error(t("errors.missingEndDate"));
-        return;
-      }
-
-      const data = {
-        kind: "FULL_DAY" as const,
-        startDate: formData.startDate,
-        endDate: formData.endDate,
-        reason: formData.reason || undefined,
+  /* ---------------- mutation ---------------- */
+  const mutation = useMutation({
+    mutationFn: async ({
+      requestId,
+      payload,
+      method,
+    }: {
+      requestId?: string;
+      payload: {
+        startDate: string;
+        endDate: string;
+        reason?: string;
       };
-
-      const validationResult = CreateFullDaySchema.safeParse(data);
-
-      if (!validationResult.success) {
-        console.error(
-          "[LeavePage] Validation error:",
-          validationResult.error.flatten()
-        );
-        toast.error(t("errors.validationFailed"));
-        return;
-      }
-
-      const method = editingId ? "PATCH" : "POST";
-      const url = editingId
-        ? `/api/leave-requests/${editingId}`
+      method: "POST" | "PATCH" | "DELETE";
+    }) => {
+      const url = requestId
+        ? `/api/leave-requests/${requestId}`
         : "/api/leave-requests";
 
       const res = await fetch(url, {
         method,
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(validationResult.data),
+        body: method === "DELETE" ? undefined : JSON.stringify(payload),
       });
 
       if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(errorData.error || t("errors.submitFailed"));
+        const errData = await res
+          .json()
+          .catch(() => ({} as { error?: string }));
+        throw new Error(errData.error ?? "Mutation failed");
       }
-
-      toast.success(
-        editingId ? t("toasts.requestUpdated") : t("toasts.requestSubmitted")
-      );
-      setShowForm(false);
-      resetForm();
-      await loadRequests();
-    } catch (error) {
-      console.error(error);
+    },
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ["leave-requests"] }),
+    onError: (err) =>
       toast.error(
-        error instanceof Error ? error.message : t("errors.submitFailed")
-      );
-    } finally {
-      setSubmitting(false);
+        err instanceof Error ? err.message : t("errors.mutationFailed")
+      ),
+  });
+
+  /* ---------------- helpers ---------------- */
+  const formatDate = (d: string) => {
+    const date = new Date(d);
+    return date.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
+
+  const handleOpenDialog = (request?: LeaveRequest) => {
+    setDialog({
+      open: true,
+      requestId: request?.id ?? null,
+      formData: {
+        startDate: request?.startDate.split("T")[0] ?? "",
+        endDate: request?.endDate?.split("T")[0] ?? "",
+        reason: request?.reason ?? "",
+      },
+    });
+  };
+
+  const handleSubmit = () => {
+    const { requestId, formData } = dialog;
+    if (!formData.startDate) {
+      toast.error(t("errors.missingStartDate"));
+      return;
     }
-  };
 
-  const handleAction = async (id: string, action: "cancel" | "delete") => {
-    const confirmMessage =
-      action === "cancel"
-        ? t("actions.confirmCancel")
-        : t("actions.confirmDelete");
-
-    if (!confirm(confirmMessage)) return;
-
-    try {
-      const method = action === "cancel" ? "PATCH" : "DELETE";
-      const body =
-        action === "cancel"
-          ? JSON.stringify({ status: "CANCELED" })
-          : undefined;
-
-      const res = await fetch(`/api/leave-requests/${id}`, {
-        method,
-        headers: body ? { "Content-Type": "application/json" } : undefined,
-        body,
-      });
-
-      if (!res.ok) {
-        const errorData = await res.json();
-        throw new Error(
-          errorData.error ||
-            (action === "cancel"
-              ? t("errors.cancelFailed")
-              : t("errors.deleteFailed"))
-        );
-      }
-
-      toast.success(
-        action === "cancel"
-          ? t("toasts.requestCanceled")
-          : t("toasts.requestDeleted")
-      );
-      await loadRequests();
-    } catch (error) {
-      console.error(error);
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : action === "cancel"
-          ? t("errors.cancelFailed")
-          : t("errors.deleteFailed")
-      );
+    if (!formData.endDate) {
+      toast.error(t("errors.missingEndDate"));
+      return;
     }
-  };
 
-  const formatDate = (dateStr: string) => {
-    // If you need locale-aware formatting per language you can use Intl.DateTimeFormat,
-    // but this keeps the behavior identical and lets the browser pick locale.
-    return new Date(dateStr).toLocaleDateString();
-  };
+    const data = {
+      kind: "FULL_DAY" as const,
+      startDate: formData.startDate,
+      endDate: formData.endDate,
+      reason: formData.reason || undefined,
+    };
 
-  const getStatusColor = (status: LeaveStatus) => {
-    switch (status) {
-      case "PENDING":
-        return "text-yellow-600";
-      case "APPROVED":
-        return "text-green-600";
-      case "REJECTED":
-        return "text-red-600";
-      case "CANCELED":
-        return "text-gray-600";
-      default:
-        return "text-gray-600";
+    const validationResult = CreateFullDaySchema.safeParse(data);
+
+    if (!validationResult.success) {
+      console.error(
+        "[LeavePage] Validation error:",
+        validationResult.error.flatten()
+      );
+      toast.error(t("errors.validationFailed"));
+      return;
     }
+
+    mutation.mutate({
+      requestId: requestId ?? undefined,
+      payload: validationResult.data,
+      method: requestId ? "PATCH" : "POST",
+    });
+
+    setDialog({
+      open: false,
+      requestId: null,
+      formData: { startDate: "", endDate: "", reason: "" },
+    });
   };
 
-  // only show full-day requests
-  const filteredRequests = useMemo(
-    () => requests.filter((req) => req.kind === "FULL_DAY"),
-    [requests]
-  );
+  const handleDelete = (id: string) => {
+    setDeleteDialog({ open: true, requestId: id });
+  };
 
-  if (loading) {
+  const statusColors: Record<LeaveStatus, string> = {
+    PENDING: "bg-yellow-100 text-yellow-800",
+    APPROVED: "bg-green-100 text-green-800",
+    REJECTED: "bg-red-100 text-red-800",
+    CANCELED: "bg-gray-100 text-gray-800",
+  };
+
+  /* ---------------- UI ---------------- */
+  if (error) {
     return (
-      <div className="w-full max-w-7xl mx-auto p-4 space-y-6">
-        <div className="flex justify-center">
-          <Loader fullscreen />
-        </div>
-      </div>
+      <Card className="border-red-200">
+        <CardContent className="pt-6">
+          <div className="flex items-center gap-2 text-red-600 mb-4">
+            <AlertCircle className="h-5 w-5" />
+            <span className="font-medium">{error.message}</span>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() =>
+              queryClient.invalidateQueries({
+                queryKey: ["leave-requests"] as const,
+              })
+            }
+          >
+            {t("actions.retry")}
+          </Button>
+        </CardContent>
+      </Card>
     );
   }
 
   return (
-    <div className="w-full lg:max-w-xxl lg:mx-0">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
-        <h1 className="text-2xl font-semibold">{t("title")}</h1>
-        <Button
-          onClick={() => {
-            resetForm();
-            setShowForm(true);
-          }}
-        >
-          {t("newLeaveButton")}
-        </Button>
+    <div className="space-y-4">
+      <div className="flex items-center justify-between">
+        <h1 className="text-2xl font-bold">{t("title")}</h1>
+        <Button onClick={() => handleOpenDialog()}>{t("actions.new")}</Button>
       </div>
 
-      <LeaveRequestsList
-        requests={filteredRequests}
-        onEdit={(id) => {
-          const req = requests.find((r) => r.id === id);
-          if (req) {
-            setFormData({
-              startDate: req.startDate.split("T")[0],
-              endDate: req.endDate?.split("T")[0] || "",
-              reason: req.reason || "",
-            });
-            setEditingId(id);
-            setShowForm(true);
-          }
-        }}
-        onAction={handleAction}
-        formatDate={formatDate}
-        getStatusColor={getStatusColor}
-        t={t}
-      />
+      <Card>
+        <CardContent className="p-0">
+          {isLoading ? (
+            <LeaveRequestsSkeleton />
+          ) : requests.length === 0 ? (
+            <div className="p-8 text-center text-gray-500">
+              <p>{t("emptyState.noRequests")}</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="min-w-[640px] w-full text-sm">
+                <thead className="border-b">
+                  <tr>
+                    <th className="p-3 text-left font-medium">
+                      {t("table.dates")}
+                    </th>
+                    <th className="p-3 text-left font-medium">
+                      {t("table.status")}
+                    </th>
+                    <th className="p-3 text-right font-medium"></th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {requests.map((r: LeaveRequest) => (
+                    <tr key={r.id} className="border-b hover:bg-gray-50">
+                      <td className="p-3">
+                        {formatDate(r.startDate)}
+                        {r.endDate && ` – ${formatDate(r.endDate)}`}
+                      </td>
+                      <td className="p-3">
+                        <span
+                          className={`inline-block px-2 py-1 text-xs rounded-full ${
+                            statusColors[r.status]
+                          }`}
+                        >
+                          {t(`statuses.${r.status}`)}
+                        </span>
+                      </td>
+                      <td className="p-3">
+                        <div className="flex gap-2 justify-end">
+                          {r.status !== "APPROVED" &&
+                            r.status !== "REJECTED" && (
+                              <>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleOpenDialog(r)}
+                                >
+                                  <Pencil className="h-4 w-4 mr-1" />
+                                  {t("actions.edit")}
+                                </Button>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleDelete(r.id)}
+                                >
+                                  <Trash2 className="h-4 w-4 mr-1" />
+                                  {t("actions.delete")}
+                                </Button>
+                              </>
+                            )}
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
 
-      {/* Form Dialog */}
+              {hasNextPage && (
+                <div className="p-4 flex justify-center border-t">
+                  <Button
+                    variant="outline"
+                    onClick={() => fetchNextPage()}
+                    disabled={isFetching}
+                    className="w-full sm:w-auto"
+                  >
+                    {isFetching ? t("actions.loading") : t("actions.loadMore")}
+                  </Button>
+                </div>
+              )}
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
       <Dialog
-        open={showForm}
-        onOpenChange={(open) => !open && setShowForm(false)}
+        open={dialog.open}
+        onOpenChange={(open) => setDialog((p) => ({ ...p, open }))}
       >
-        <DialogContent className="sm:max-w-md">
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>
-              {editingId ? t("dialog.editTitle") : t("dialog.newTitle")}
+              {dialog.requestId ? t("dialog.editTitle") : t("dialog.newTitle")}
             </DialogTitle>
           </DialogHeader>
 
           <div className="space-y-4">
             <div>
-              <Label htmlFor="startDate" className="block mb-1">
-                {t("fields.startDate")}
-              </Label>
+              <Label htmlFor="startDate">{t("fields.startDate")}</Label>
               <Input
                 id="startDate"
                 type="date"
-                value={formData.startDate}
+                value={dialog.formData.startDate}
                 onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    startDate: e.target.value,
+                  setDialog((p) => ({
+                    ...p,
+                    formData: { ...p.formData, startDate: e.target.value },
                   }))
                 }
-                min={new Date().toISOString().split("T")[0]}
               />
             </div>
 
             <div>
-              <Label htmlFor="endDate" className="block mb-1">
-                {t("fields.endDate")}
-              </Label>
+              <Label htmlFor="endDate">{t("fields.endDate")}</Label>
               <Input
                 id="endDate"
                 type="date"
-                value={formData.endDate}
+                value={dialog.formData.endDate}
                 onChange={(e) =>
-                  setFormData((prev) => ({
-                    ...prev,
-                    endDate: e.target.value,
+                  setDialog((p) => ({
+                    ...p,
+                    formData: { ...p.formData, endDate: e.target.value },
                   }))
                 }
-                min={formData.startDate}
               />
             </div>
 
             <div>
-              <Label htmlFor="reason" className="block mb-1">
-                {t("fields.reason")}
-              </Label>
-              <textarea
+              <Label htmlFor="reason">{t("fields.reason")}</Label>
+              <Input
                 id="reason"
-                value={formData.reason}
-                onChange={(
-                  e: React.ChangeEvent<HTMLTextAreaElement> // keep your original typing
-                ) =>
-                  setFormData((prev) => ({ ...prev, reason: e.target.value }))
+                value={dialog.formData.reason}
+                onChange={(e) =>
+                  setDialog((p) => ({
+                    ...p,
+                    formData: { ...p.formData, reason: e.target.value },
+                  }))
                 }
-                placeholder={t("placeholders.reason")}
-                rows={3}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm resize-none"
               />
             </div>
           </div>
 
-          <DialogFooter className="gap-2">
-            <Button variant="outline" onClick={() => setShowForm(false)}>
-              {t("buttons.cancel")}
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() =>
+                setDialog({
+                  open: false,
+                  requestId: null,
+                  formData: { startDate: "", endDate: "", reason: "" },
+                })
+              }
+            >
+              {t("actions.cancel")}
             </Button>
-            <Button onClick={handleSubmit} disabled={submitting}>
-              {submitting
-                ? t("buttons.submitting")
-                : editingId
-                ? t("buttons.update")
-                : t("buttons.submit")}
+            <Button onClick={handleSubmit}>
+              {dialog.requestId ? t("actions.update") : t("actions.submit")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={deleteDialog.open}
+        onOpenChange={(open) => setDeleteDialog((p) => ({ ...p, open }))}
+      >
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>{t("actions.confirmDelete")}</DialogTitle>
+          </DialogHeader>
+          <div className="py-4 text-sm text-gray-700">
+            {t("actions.confirmDeleteMessage")}
+          </div>
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() => setDeleteDialog({ open: false, requestId: null })}
+            >
+              {t("actions.cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => {
+                if (!deleteDialog.requestId) return;
+                mutation.mutate({
+                  requestId: deleteDialog.requestId,
+                  payload: { startDate: "1970-01-01", endDate: "1970-01-01" },
+                  method: "DELETE",
+                });
+                setDeleteDialog({ open: false, requestId: null });
+              }}
+            >
+              {t("actions.delete")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -408,118 +482,47 @@ export default function LeaveRequestClient() {
   );
 }
 
-function LeaveRequestsList({
-  requests,
-  onEdit,
-  onAction,
-  formatDate,
-  getStatusColor,
-  t,
-}: {
-  requests: LeaveRequest[];
-  onEdit: (id: string) => void;
-  onAction: (id: string, action: "cancel" | "delete") => void;
-  formatDate: (date: string) => string;
-  getStatusColor: (status: LeaveStatus) => string;
-  t: ReturnType<typeof useTranslations>;
-}) {
-  if (requests.length === 0) {
-    return (
-      <Card>
-        <CardContent className="flex items-center justify-center py-8">
-          <p className="text-muted-foreground">{t("table.empty")}</p>
-        </CardContent>
-      </Card>
-    );
-  }
-
+/* ---------------- Skeleton Loader ---------------- */
+function LeaveRequestsSkeleton() {
   return (
-    <Card>
-      <CardContent className="p-0">
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm border-collapse" role="table">
-            <thead>
-              <tr className="border-b">
-                <th className="text-left py-3 px-4 font-medium">
-                  {t("table.dates")}
-                </th>
-                <th className="text-left py-3 px-4 font-medium">
-                  {t("table.status")}
-                </th>
-                <th className="text-left py-3 px-4 font-medium">
-                  {t("table.reason")}
-                </th>
-                <th className="text-left py-3 px-4 font-medium text-right w-0" />
-              </tr>
-            </thead>
-            <tbody>
-              {requests.map((request) => (
-                <tr key={request.id} className="border-b hover:bg-gray-50">
-                  {/* Dates */}
-                  <td className="py-3 px-4">
-                    {formatDate(request.startDate)}
-                    {request.endDate &&
-                      request.endDate !== request.startDate && (
-                        <> - {formatDate(request.endDate)}</>
-                      )}
-                  </td>
-
-                  {/* Status */}
-                  <td className="py-3 px-4">
-                    <span
-                      className={`font-medium ${getStatusColor(
-                        request.status
-                      )}`}
-                    >
-                      {t(`statuses.${request.status}`)}
-                    </span>
-                  </td>
-
-                  {/* Reason with ellipsis */}
-                  <td className="py-3 px-4">
-                    <div
-                      className="max-w-xs truncate"
-                      title={request.reason ?? ""}
-                    >
-                      {request.reason || "-"}
-                    </div>
-                  </td>
-
-                  {/* Actions: three dots, small column */}
-                  <td className="py-3 px-2 text-right w-0">
-                    {request.status === "PENDING" && (
-                      <DropdownMenu>
-                        <DropdownMenuTrigger asChild>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            className="h-8 w-8 p-0"
-                          >
-                            <MoreVertical className="w-4 h-4" />
-                          </Button>
-                        </DropdownMenuTrigger>
-                        <DropdownMenuContent align="end">
-                          <DropdownMenuItem onClick={() => onEdit(request.id)}>
-                            <Pencil className="w-4 h-4 mr-2" />
-                            {t("actions.edit")}
-                          </DropdownMenuItem>
-                          <DropdownMenuItem
-                            onClick={() => onAction(request.id, "delete")}
-                            className="text-red-600"
-                          >
-                            <Trash2 className="w-4 h-4 mr-2" />
-                            {t("actions.delete")}
-                          </DropdownMenuItem>
-                        </DropdownMenuContent>
-                      </DropdownMenu>
-                    )}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      </CardContent>
-    </Card>
+    <div className="overflow-x-auto">
+      <table className="min-w-[640px] w-full text-sm">
+        <thead className="border-b">
+          <tr>
+            <th className="p-3">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse" />
+            </th>
+            <th className="p-3">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse" />
+            </th>
+            <th className="p-3">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse" />
+            </th>
+            <th className="p-3">
+              <div className="h-4 w-20 bg-gray-200 rounded animate-pulse ml-auto" />
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {Array.from({ length: 5 }).map((_, i) => (
+            <tr key={i} className="border-b">
+              <td className="p-3">
+                <div className="h-4 w-32 bg-gray-200 rounded animate-pulse" />
+              </td>
+              <td className="p-3">
+                <div className="h-4 w-36 bg-gray-200 rounded animate-pulse" />
+              </td>
+              <td className="p-3">
+                <div className="h-6 w-20 bg-gray-200 rounded-full animate-pulse" />
+              </td>
+              <td className="p-3 flex gap-2 justify-end">
+                <div className="h-8 w-20 bg-gray-200 rounded animate-pulse" />
+                <div className="h-8 w-20 bg-gray-200 rounded animate-pulse" />
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }

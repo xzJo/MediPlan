@@ -695,7 +695,12 @@
       "edit": "编辑",
       "delete": "删除",
       "confirmCancel": "确定要取消这条请假申请吗？",
-      "confirmDelete": "确定要删除这条请假申请吗？"
+      "confirmDelete": "删除请假申请",
+      "confirmDeleteMessage": "确认删除请假申请吗？",
+      "new": "请假",
+      "cancel": "取消",
+      "update": "更新",
+      "submit": "提交"
     },
 
     "statuses": {
@@ -1009,7 +1014,7 @@
     "buttons": {
       "export": "导出"
     },
-    "noAssignments": "本周没有排班"
+    "noAssignments": "排班结果尚未出炉"
   },
   "guideline": {
     "general": {

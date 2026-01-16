@@ -4,7 +4,6 @@
 import { useEffect } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { supabase } from "@/lib/supabaseClient";
-import Loader from "@/components/Loader";
 
 export default function StaffDashboard() {
   const router = useRouter();
@@ -40,5 +39,5 @@ export default function StaffDashboard() {
     checkRole();
   }, [router, pathname]);
 
-  return <Loader fullscreen />;
+  return;
 }

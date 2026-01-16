@@ -1,11 +1,16 @@
 "use client";
 
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import CalendarView from "@/app/[locale]/scheduler/schedules/[id]/draft/components/CalendarView";
 import type { Assignment } from "@/types/schedule";
 import { Button } from "@/components/ui/button";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { useTranslations } from "next-intl";
+import SchedulerSkeleton from "./SchedulerSkeleton";
+
+/* ------------------------------------------------------------------ */
+/* Types */
+/* ------------------------------------------------------------------ */
 
 type WhoAmIResponse = {
   user: { id: string } | null;
@@ -15,9 +20,23 @@ type WhoAmIResponse = {
   error: string | null;
 };
 
+type StaffLite = {
+  id: string;
+  name?: string;
+};
+
+type TemplateLite = {
+  id: string;
+  code?: string;
+};
+
+/* ------------------------------------------------------------------ */
+/* Utils */
+/* ------------------------------------------------------------------ */
+
 const getCurrentWeekMonday = (): Date => {
   const now = new Date();
-  const day = now.getDay(); // 0=Sun, 1=Mon, ..., 6=Sat
+  const day = now.getDay(); // 0=Sun, 1=Mon
   const diff = day === 0 ? -6 : 1 - day;
   const monday = new Date(now);
   monday.setDate(now.getDate() + diff);
@@ -35,6 +54,7 @@ const toLocalYMD = (d: Date): string => {
 const formatWeekRange = (start: Date): string => {
   const end = new Date(start);
   end.setDate(start.getDate() + 6);
+
   const startStr = start.toLocaleDateString(undefined, {
     month: "short",
     day: "numeric",
@@ -43,84 +63,59 @@ const formatWeekRange = (start: Date): string => {
     month: "short",
     day: "numeric",
   });
-  const year = start.getFullYear();
-  return `${startStr} – ${endStr}, ${year}`;
+
+  return `${startStr} – ${endStr}, ${start.getFullYear()}`;
 };
 
-const fetchAssignments = async (
-  start: Date,
-  end: Date
-): Promise<Assignment[]> => {
-  const startStr = toLocalYMD(start);
-  const endStr = toLocalYMD(end);
+/* ------------------------------------------------------------------ */
+/* Memoized Calendar */
+/* ------------------------------------------------------------------ */
 
-  const res = await fetch(
-    `/api/staff/schedules?start=${startStr}&end=${endStr}`
-  );
+const MemoCalendarView = React.memo(CalendarView);
 
-  if (!res.ok) {
-    throw new Error("Failed to fetch assignments");
-  }
-
-  const data: { assignments: Assignment[] } = await res.json();
-  return data.assignments;
-};
+/* ------------------------------------------------------------------ */
+/* Component */
+/* ------------------------------------------------------------------ */
 
 export default function StaffSchedulesPageClient() {
   const t = useTranslations("StaffSchedules");
 
   const [staffId, setStaffId] = useState<string | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
+  const [authLoading, setAuthLoading] = useState<boolean>(true);
+
   const [weekStart, setWeekStart] = useState<Date>(getCurrentWeekMonday);
   const [assignments, setAssignments] = useState<Assignment[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [allStaff, setAllStaff] = useState<{ id: string; name?: string }[]>([]);
-  const [allTemplates, setAllTemplates] = useState<
-    { id: string; code?: string }[]
-  >([]);
+  const [allStaff, setAllStaff] = useState<StaffLite[]>([]);
+  const [allTemplates, setAllTemplates] = useState<TemplateLite[]>([]);
+  const [loading, setLoading] = useState<boolean>(true);
 
-  useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      try {
-        const start = weekStart;
-        const end = new Date(weekStart);
-        end.setDate(weekStart.getDate() + 6);
+  /* ------------------------------------------------------------------ */
+  /* Derived week range */
+  /* ------------------------------------------------------------------ */
 
-        const startStr = toLocalYMD(start);
-        const endStr = toLocalYMD(end);
-
-        const res = await fetch(
-          `/api/staff/schedules?start=${startStr}&end=${endStr}`
-        );
-        const data = await res.json();
-
-        setAssignments(data.assignments);
-        setAllStaff(data.staff || []);
-        setAllTemplates(data.templates || []);
-      } catch (error) {
-        console.error("Error loading schedule data:", error);
-      } finally {
-        setLoading(false);
-      }
-    };
-    void loadData();
+  const weekRange = useMemo(() => {
+    const end = new Date(weekStart);
+    end.setDate(weekStart.getDate() + 6);
+    return { start: weekStart, end };
   }, [weekStart]);
+
+  /* ------------------------------------------------------------------ */
+  /* Auth: whoami */
+  /* ------------------------------------------------------------------ */
 
   useEffect(() => {
     const loadWhoAmI = async () => {
       try {
         const res = await fetch("/api/whoami", { credentials: "include" });
-        const data = (await res.json()) as WhoAmIResponse;
-
-        if (!data.user || !data.staffId) {
-          // optional: redirect or show error
+        if (!res.ok) {
           setStaffId(null);
-        } else {
-          setStaffId(data.staffId);
+          return;
         }
-      } catch (e) {
-        console.error("whoami failed", e);
+
+        const data = (await res.json()) as WhoAmIResponse;
+        setStaffId(data.staffId);
+      } catch (err) {
+        console.error("whoami failed", err);
         setStaffId(null);
       } finally {
         setAuthLoading(false);
@@ -130,89 +125,117 @@ export default function StaffSchedulesPageClient() {
     void loadWhoAmI();
   }, []);
 
+  /* ------------------------------------------------------------------ */
+  /* Load weekly schedule */
+  /* ------------------------------------------------------------------ */
+
   useEffect(() => {
-    const loadAssignments = async () => {
+    const controller = new AbortController();
+
+    const loadWeekData = async () => {
       setLoading(true);
       try {
-        const start = weekStart;
-        const end = new Date(weekStart);
-        end.setDate(weekStart.getDate() + 6);
-        const data = await fetchAssignments(start, end);
-        setAssignments(data);
-      } catch (error) {
-        console.error("Error fetching assignments:", error);
-        setAssignments([]);
+        const startStr = toLocalYMD(weekRange.start);
+        const endStr = toLocalYMD(weekRange.end);
+
+        const res = await fetch(
+          `/api/staff/schedules?start=${startStr}&end=${endStr}`,
+          { signal: controller.signal }
+        );
+
+        if (!res.ok) {
+          throw new Error("Failed to fetch schedules");
+        }
+
+        const data: {
+          assignments: Assignment[];
+          staff?: StaffLite[];
+          templates?: TemplateLite[];
+        } = await res.json();
+
+        setAssignments(data.assignments);
+        setAllStaff(data.staff ?? []);
+        setAllTemplates(data.templates ?? []);
+      } catch (err) {
+        if ((err as Error).name !== "AbortError") {
+          console.error(err);
+          setAssignments([]);
+        }
       } finally {
         setLoading(false);
       }
     };
-    void loadAssignments();
-  }, [weekStart]);
+
+    void loadWeekData();
+    return () => controller.abort();
+  }, [weekRange]);
+
+  /* ------------------------------------------------------------------ */
+  /* Navigation */
+  /* ------------------------------------------------------------------ */
 
   const goPrevWeek = () => {
     setWeekStart((prev) => {
-      const newDate = new Date(prev);
-      newDate.setDate(prev.getDate() - 7);
-      return newDate;
+      const d = new Date(prev);
+      d.setDate(prev.getDate() - 7);
+      return d;
     });
   };
 
   const goNextWeek = () => {
     setWeekStart((prev) => {
-      const newDate = new Date(prev);
-      newDate.setDate(prev.getDate() + 7);
-      return newDate;
+      const d = new Date(prev);
+      d.setDate(prev.getDate() + 7);
+      return d;
     });
   };
 
-  const templates: Array<{
-    id: string;
-    code?: string | null;
-    startMinute?: number;
-    endMinute?: number;
-  }> = []; // Not needed for read-only view
+  /* ------------------------------------------------------------------ */
+  /* Export */
+  /* ------------------------------------------------------------------ */
 
-  function downloadCSV(assignments: Assignment[]) {
-    if (!assignments.length) return;
+  const downloadCSV = (rows: Assignment[]) => {
+    if (!rows.length) return;
 
     const headers = ["Date", "Staff Name", "Template Code"];
+    const body = rows.map((a) => [a.date, a.staffName, a.templateCode]);
 
-    const rows = assignments.map((a) => [a.date, a.staffName, a.templateCode]);
+    const csv = [headers, ...body].map((r) => r.join(",")).join("\n");
 
-    const csvContent = [
-      headers.join(","),
-      ...rows.map((r) => r.join(",")),
-    ].join("\n");
-
-    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
     const url = URL.createObjectURL(blob);
+
     const link = document.createElement("a");
     link.href = url;
-    link.setAttribute("download", `schedule_${toLocalYMD(weekStart)}.csv`);
+    link.download = `schedule_${toLocalYMD(weekRange.start)}.csv`;
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
-  }
+  };
 
-  function onExport() {
-    const startStr = toLocalYMD(weekStart);
-    const end = new Date(weekStart);
-    end.setDate(weekStart.getDate() + 6);
-    const endStr = toLocalYMD(end);
+  const onExport = async () => {
+    try {
+      const startStr = toLocalYMD(weekRange.start);
+      const endStr = toLocalYMD(weekRange.end);
 
-    fetch(`/api/staff/schedules?start=${startStr}&end=${endStr}`)
-      .then((res) => {
-        if (!res.ok) throw new Error("Failed to fetch assignments");
-        return res.json();
-      })
-      .then((data: { assignments: Assignment[] }) => {
-        downloadCSV(data.assignments);
-      })
-      .catch((err) => {
-        console.error(err);
-        alert("Failed to export schedule");
-      });
-  }
+      const res = await fetch(
+        `/api/staff/schedules?start=${startStr}&end=${endStr}`
+      );
+      if (!res.ok) {
+        throw new Error("Failed to export");
+      }
+
+      const data: { assignments: Assignment[] } = await res.json();
+      downloadCSV(data.assignments);
+    } catch (err) {
+      console.error(err);
+      alert("Failed to export schedule");
+    }
+  };
+
+  /* ------------------------------------------------------------------ */
+  /* Render */
+  /* ------------------------------------------------------------------ */
 
   return (
     <div className="w-full lg:max-w-xxl lg:mx-0 px-3 sm:px-4 md:px-0">
@@ -223,64 +246,53 @@ export default function StaffSchedulesPageClient() {
         </h1>
       </div>
 
-      {/* Week Navigation Row */}
-      <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 sm:gap-4 mb-4">
-        <div className="flex items-center gap-2 sm:gap-3">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={goPrevWeek}
-            className="h-8 w-8 sm:h-9 sm:w-9"
-          >
-            <ChevronLeft className="h-4 w-4 sm:h-5 sm:w-5" />
+      {/* Week navigation */}
+      <div className="flex flex-col sm:flex-row items-center justify-center sm:justify-between gap-3 mb-4">
+        <div className="flex items-center gap-2">
+          <Button variant="ghost" size="icon" onClick={goPrevWeek}>
+            <ChevronLeft className="h-4 w-4" />
           </Button>
 
-          <div className="text-base sm:text-lg font-medium min-w-[180px] sm:min-w-[220px] text-center">
+          <div className="text-base sm:text-lg font-medium min-w-[200px] text-center">
             {formatWeekRange(weekStart)}
           </div>
 
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={goNextWeek}
-            className="h-8 w-8 sm:h-9 sm:w-9"
-          >
-            <ChevronRight className="h-4 w-4 sm:h-5 sm:w-5" />
+          <Button variant="ghost" size="icon" onClick={goNextWeek}>
+            <ChevronRight className="h-4 w-4" />
           </Button>
         </div>
-        <Button variant="outline" onClick={() => onExport()}>
+
+        <Button variant="outline" onClick={onExport}>
           {t("buttons.export")}
         </Button>
       </div>
 
       {authLoading ? (
-        <div className="text-center py-6 text-muted-foreground">
-          {t("loading")}
+        <div className="py-6">
+          <SchedulerSkeleton />
         </div>
       ) : !staffId ? (
         <div className="text-center py-6 text-muted-foreground">
           Unauthorized
         </div>
       ) : loading ? (
-        <div className="text-center py-6 text-muted-foreground">
-          {t("loading")}
+        <div className="py-6">
+          <SchedulerSkeleton />
         </div>
       ) : assignments.length === 0 ? (
         <div className="text-center py-6 text-muted-foreground">
           {t("noAssignments")}
         </div>
       ) : (
-        <CalendarView
+        <MemoCalendarView
           scheduleId=""
           assignments={assignments}
           templates={allTemplates}
           staff={allStaff}
-          locked={true}
+          locked
           currentStaffId={staffId}
-          scheduleStartDate={weekStart}
-          scheduleEndDate={
-            new Date(new Date(weekStart).setDate(weekStart.getDate() + 6))
-          }
+          scheduleStartDate={weekRange.start}
+          scheduleEndDate={weekRange.end}
           viewMode="SHIFT"
         />
       )}

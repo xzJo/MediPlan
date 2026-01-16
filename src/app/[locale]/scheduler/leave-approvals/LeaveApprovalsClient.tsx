@@ -206,7 +206,14 @@ export default function LeaveApprovalsClient({
   });
 
   /* ---------------- helpers ---------------- */
-  const formatDate = (d: string) => new Date(d).toLocaleDateString();
+  const formatDate = (d: string) => {
+    const date = new Date(d);
+    return date.toLocaleDateString("en-GB", {
+      day: "2-digit",
+      month: "short",
+      year: "numeric",
+    });
+  };
 
   const handleDecision = () => {
     if (!decisionDialog.requestId || !decisionDialog.action) return;
