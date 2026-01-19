@@ -877,7 +877,8 @@
       "demandCheckMessage": "Review the shift demands for the selected range. ",
       "shift": "Shift",
       "editShiftDemand": "Edit shift demand",
-      "proceed": "Proceed"
+      "proceed": "Proceed",
+      "noTemplates": "No shift templates found for this department. Please create templates first in 'Manage shifts'."
     }
   },
 
