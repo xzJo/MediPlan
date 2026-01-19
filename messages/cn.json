@@ -870,7 +870,8 @@
       "demandCheckMessage": "查看所选范围内的排班需求。",
       "shift": "班次",
       "editShiftDemand": "编辑排班需求",
-      "proceed": "继续"
+      "proceed": "继续",
+      "noTemplates": "该科室未找到班次模板。请先在“班次管理”中创建模板。"
     }
   },
 

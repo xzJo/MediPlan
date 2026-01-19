@@ -302,7 +302,7 @@ export default function ScheduleListClient({
         fetch(
           `/api/shift-demands?departmentId=${deptId}&dateFrom=${dateFrom}&dateTo=${dateTo}`
         ),
-        fetch(`/api/shift-templates?departmentId=${deptId}`),
+        fetch(`/api/shift-templates?departmentId=${deptId}&pageSize=1000`),
       ]);
 
       if (!demandsRes.ok || !templatesRes.ok) throw new Error("Failed to load");
@@ -313,11 +313,16 @@ export default function ScheduleListClient({
       ]);
 
       setDemandData({
-        demands: (Array.isArray(demandsData) ? demandsData : []).map((d) => ({
+        demands: (Array.isArray(demandsData?.demands)
+          ? demandsData.demands
+          : []
+        ).map((d: ShiftDemand) => ({
           ...d,
           date: new Date(d.date).toISOString().slice(0, 10),
         })),
-        templates: Array.isArray(templatesData) ? templatesData : [],
+        templates: Array.isArray(templatesData?.templates)
+          ? templatesData.templates
+          : [],
         loading: false,
       });
     } catch (error) {
@@ -706,6 +711,10 @@ export default function ScheduleListClient({
                     <div className="text-sm text-muted-foreground">
                       {t("states.loading")}
                     </div>
+                  ) : demandData.templates.length === 0 ? (
+                    <div className="text-sm text-muted-foreground">
+                      {t("createScheduleDialog.noTemplates")}
+                    </div>
                   ) : (
                     <div className="overflow-x-auto -mx-6 md:-mx-8">
                       <div className="inline-block min-w-full px-6 md:px-8">
@@ -800,15 +809,6 @@ export default function ScheduleListClient({
                   value={selectedRange ?? ""}
                   onValueChange={(value) => {
                     setSelectedRange(value);
-                    if (value) {
-                      const index = Number.parseInt(value, 10);
-                      const availableRanges = getAvailableRanges(schedules);
-                      const range = availableRanges[index];
-                      if (range) {
-                        loadDemandData(range);
-                        setShowDemandCheck(true);
-                      }
-                    }
                   }}
                 >
                   <SelectTrigger>

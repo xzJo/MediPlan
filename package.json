@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev --turbo --port 3000",
     "build": "prisma generate && next build",
-    "start": "next start",
+    "start": "next start -p 5000",
     "lint": "next lint",
     "test": "jest",
     "test:watch": "jest --watch",
