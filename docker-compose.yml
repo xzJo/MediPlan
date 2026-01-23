@@ -1,0 +1,23 @@
+# Repository: https://github.com/KangYiYao19/MediPlan
+
+services:
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile/Dockerfile
+    ports:
+      - "5000:5000"
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+    env_file:
+      - .env.local
+  python-worker:
+    build:
+      context: ./workers/python-worker
+    environment:
+      DATABASE_URL: ${DATABASE_URL}
+      REDIS_URL: ${REDIS_URL}
+      REDIS_QUEUE: "schedule_jobs"
+    env_file:
+      - ./workers/python-worker/.env
